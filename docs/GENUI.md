@@ -1187,7 +1187,7 @@ lint does not run. After those errors are fixed, the lint would report
 6. A new component with `surfaces` requires an explicit `"surface"` parity case,
    a case in the `GenUIRenderer` switch, a TS component in
    `src/components/genui/components/`, and a translation in `genui.json`
-   (en/pt-BR/es/zh-CN). Prompts filter the catalog by surface; `validate_ui` receives
+   (en/pt-BR/es/zh-CN/fr). Prompts filter the catalog by surface; `validate_ui` receives
    the surface resolved by the backend (it is not a model argument).
 7. A breaking change (removing a component/prop or changing action semantics):
    increment the contract `version`, accept reads of the previous version for

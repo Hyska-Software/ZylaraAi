@@ -1,0 +1,1576 @@
+{
+  "permissions": {
+    "autonomousWarningTitle": "Mode autonome activé",
+    "autonomousWarning": "Le mode autonome n’a pas d’arrêt de confirmation : les commandes, les modifications, l’accès aux secrets et le contrôle de l’ordinateur s’exécutent sans demander d’approbation. Le mode Plan, lorsqu’il est actif, exige toujours l’approbation du plan."
+  },
+  "cache": {
+    "state": {
+      "cold": {
+        "label": "Froid",
+        "description": "Première requête de l’époque : il n’y a encore aucun préfixe à réutiliser."
+      },
+      "warming": {
+        "label": "Préchauffage",
+        "description": "Le fournisseur écrit encore le préfixe dans le cache."
+      },
+      "stable": {
+        "label": "Stable",
+        "description": "Les requêtes en régime établi lisent le préfixe depuis le cache."
+      },
+      "degraded": {
+        "label": "Cache perdu",
+        "description": "Le préfixe persistant a changé et le cache a été invalidé."
+      },
+      "unsupported": {
+        "label": "Non signalé",
+        "description": "Le fournisseur/passerelle ne signale pas de cache pour ce modèle."
+      },
+      "provider_policy": {
+        "label": "Règle du fournisseur",
+        "description": "Le fournisseur ne réutilise pas cette requête en raison de ses propres règles de cache."
+      }
+    },
+    "break": {
+      "first_request": "Première requête de l’époque",
+      "system_prompt": "Invite système modifiée",
+      "tool_definitions": "Définitions d’outils modifiées",
+      "history_rewrite": "Historique réécrit",
+      "head_trim": "Ancien historique tronqué",
+      "compaction": "Contexte compacté",
+      "model_switch": "Modèle ou fournisseur modifié",
+      "protocol_fallback": "Protocole de transport modifié",
+      "attachments": "Pièces jointes modifiées",
+      "config_change": "Configuration modifiée",
+      "plugin_config_changed": "Configuration du plugin modifiée",
+      "ttl_expired": "Cache expiré (TTL)",
+      "provider_policy": "Règle du fournisseur"
+    }
+  },
+  "goal": {
+    "status": {
+      "working": "En cours",
+      "automatic": "Automatique",
+      "manual": "Manuel",
+      "paused": "En pause",
+      "completed": "Terminé",
+      "blocked": "Bloqué",
+      "fallback": "Objectif"
+    },
+    "adjective": {
+      "active": "actif",
+      "paused": "en pause",
+      "completed": "terminé",
+      "blocked": "bloqué"
+    },
+    "pause": {
+      "user": "Mis en pause par vous",
+      "error": "Mis en pause après une erreur",
+      "max_rounds": "Limite de tours atteinte",
+      "stalled": "Aucun progrès en 3 tours",
+      "interrupted": "Tour précédent interrompu"
+    },
+    "round": "Tour {{current}} sur {{max}}",
+    "continuation": {
+      "no_goal": "Définissez un objectif pour cette session.",
+      "not_code": "Les objectifs n’existent que dans les sessions de la disposition Code.",
+      "completed": "Objectif terminé.",
+      "blocked": "Objectif bloqué.",
+      "paused": "Objectif en pause.",
+      "not_armed": "La poursuite automatique est désactivée.",
+      "max_rounds": "Limite de tours atteinte.",
+      "plan_mode": "Le mode Plan est actif : approuvez le plan pour continuer.",
+      "pending_approval": "Il y a une approbation ou une question en attente.",
+      "busy": "Un tour est déjà en cours dans cette session.",
+      "no_workspace": "Ouvrez un dossier pour travailler sur l’objectif.",
+      "interrupted": "Le dernier tour a été interrompu. Reprenez pour continuer.",
+      "unknown": "Impossible de continuer : {{reason}}",
+      "fallback": "Impossible de continuer."
+    },
+    "progress": {
+      "rounds": "{{rounds}}/{{max}} tours",
+      "finished_one": "{{count}} terminé",
+      "finished_other": "{{count}} terminés",
+      "duration": "{{seconds}} s"
+    },
+    "outcome": {
+      "done": "Terminé",
+      "cancelled": "Annulé",
+      "error": "Erreur",
+      "interrupted": "Interrompu",
+      "running": "En cours"
+    },
+    "dialog": {
+      "title": {
+        "create": "Définir un objectif",
+        "edit": "Modifier l’objectif"
+      },
+      "description": {
+        "create": "Décrivez le résultat attendu. L’agent y travaille par tours jusqu’à ce qu’il l’atteigne, qu’il soit bloqué ou qu’il atteigne la limite.",
+        "edit": "Ajustez le résultat attendu, la limite de tours et la poursuite automatique."
+      },
+      "existingBlocking": "Un objectif est déjà {{status}} dans cette session. Fermez l’objectif actuel pour en créer un autre, ou modifiez celui qui existe.",
+      "completedReplaced": "L’objectif terminé sera remplacé par le nouveau.",
+      "field": {
+        "title": "Titre",
+        "optional": "facultatif",
+        "objective": "Objectif",
+        "maxRounds": "Limite de tours"
+      },
+      "titlePlaceholder": "Ex. : Corriger le calcul des intérêts",
+      "titleHint": "Sans titre, nous utilisons la première ligne de l’objectif.",
+      "objectivePlaceholder": "Décrivez le résultat attendu, avec des critères d’acceptation…",
+      "objectiveHint": "L’objectif seul décide quand l’agent s’arrête : terminé, bloqué ou hors limite.",
+      "autoContinue": {
+        "label": "Poursuivre automatiquement",
+        "locked": "La poursuite est réactivée lorsque vous reprenez l’objectif.",
+        "description": "L’agent continue après chaque tour réussi."
+      },
+      "maxRoundsHint": "Entre 1 et {{max}}. Par défaut : {{preset}}.",
+      "warning": "Chaque tour est un tour complet et consomme des jetons du fournisseur. L’objectif se met en pause de lui-même en cas d’erreur, après 3 tours sans progrès ou lorsqu’il atteint la limite.",
+      "danger": {
+        "heading": "Zone de danger",
+        "description": "La fermeture supprime l’objectif et arrête les tours automatiques.",
+        "close": "Fermer l’objectif",
+        "confirmGroup": "Confirmer la fermeture de l’objectif",
+        "confirmDescription": "L’historique des tours est conservé, mais la session se retrouve sans objectif. Cette action est irréversible.",
+        "confirm": "Confirmer la fermeture",
+        "back": "Retour"
+      },
+      "action": {
+        "createWithoutStart": "Créer sans démarrer",
+        "createAndStart": "Créer et démarrer",
+        "editObjective": "Modifier l’objectif"
+      },
+      "error": {
+        "objectiveRequired": "Décrivez l’objectif de cette session.",
+        "objectiveTooLong": "L’objectif doit contenir au maximum {{max}} caractères.",
+        "titleTooLong": "Le titre doit contenir au maximum {{max}} caractères.",
+        "maxRounds": "Utilisez une limite comprise entre 1 et {{max}} tours.",
+        "create": "Impossible de créer l’objectif. Si un objectif actif existe déjà, modifiez-le au lieu d’en créer un autre.",
+        "save": "Impossible d’enregistrer l’objectif. Rechargez la session et réessayez.",
+        "delete": "Impossible de fermer l’objectif. Réessayez."
+      }
+    },
+    "toast": {
+      "created": "Objectif créé",
+      "createdAuto": "Le premier tour continue automatiquement à la fin du tour en cours.",
+      "createdManual": "À la fin du tour en cours, démarrez le tour depuis le panneau de l’objectif.",
+      "roundNotStarted": "Objectif créé, mais le tour n’a pas démarré",
+      "roundNotStartedDescription": "Vérifiez que la session est active dans Code et qu’aucune approbation ni question n’est en attente.",
+      "startRoundFailed": "Impossible de démarrer le tour",
+      "startRoundFailedDescription": "Vérifiez que la session est active dans Code, sans approbations en attente ni mode Plan.",
+      "copied": "Objectif copié",
+      "copyFailed": "Impossible de copier l’objectif"
+    },
+    "panel": {
+      "region": "Objectif de la session",
+      "loading": "Chargement de l’objectif…",
+      "empty": {
+        "title": "Aucun objectif dans cette session",
+        "description": "Définissez un résultat à long terme. L’agent y travaille par tours et continue jusqu’à ce qu’il l’atteigne, qu’il soit bloqué ou qu’il atteigne la limite. Utilisez <strong>/goal</strong> dans la zone de saisie et décrivez la tâche dans le message suivant."
+      },
+      "createWithGoal": "Créer avec /goal",
+      "newGoal": "Nouvel objectif (/goal)",
+      "closeGoal": "Fermer l’objectif",
+      "pausedFallback": "Objectif en pause.",
+      "blocked": "Objectif bloqué — résolvez le blocage et reprenez.",
+      "objectiveHeading": "Objectif",
+      "copyObjective": "Copier l’objectif",
+      "objectiveRegion": "Objectif complet",
+      "noDescription": "Objectif sans description.",
+      "roundsHeading": "Historique des tours",
+      "roundsLoading": "Chargement des tours…",
+      "roundsError": "Impossible de charger l’historique des tours.",
+      "roundsEmpty": "Aucun tour pour l’instant — les tours de l’objectif apparaissent ici.",
+      "footer": "Le statut est défini par le backend et reflète ce qui est enregistré dans la session. Objectif {{status}} · révision {{revision}}.",
+      "summary": {
+        "rounds": "Tours",
+        "roundsValue": "{{current}} sur {{max}}",
+        "totalTime": "Durée totale",
+        "tokens": "Jetons",
+        "cost": "Coût",
+        "lastActivity": "Dernière activité"
+      },
+      "roundLabel": "Tour {{index}}",
+      "roundFiles_one": "{{count}} fichier",
+      "roundFiles_other": "{{count}} fichiers",
+      "roundTokens": "~{{tokens}} jetons",
+      "roundNoSummary": "Aucun résumé pour ce tour"
+    }
+  },
+  "calendar": {
+    "months": {
+      "january": "janvier",
+      "february": "février",
+      "march": "mars",
+      "april": "avril",
+      "may": "mai",
+      "june": "juin",
+      "july": "juillet",
+      "august": "août",
+      "september": "septembre",
+      "october": "octobre",
+      "november": "novembre",
+      "december": "décembre"
+    },
+    "weekdays": {
+      "sunday": "dimanche",
+      "monday": "lundi",
+      "tuesday": "mardi",
+      "wednesday": "mercredi",
+      "thursday": "jeudi",
+      "friday": "vendredi",
+      "saturday": "samedi"
+    },
+    "weekdayShort": {
+      "sunday": "dim.",
+      "monday": "lun.",
+      "tuesday": "mar.",
+      "wednesday": "mer.",
+      "thursday": "jeu.",
+      "friday": "ven.",
+      "saturday": "sam."
+    },
+    "weekdayHeaders": {
+      "sunday": "DIM",
+      "monday": "LUN",
+      "tuesday": "MAR",
+      "wednesday": "MER",
+      "thursday": "JEU",
+      "friday": "VEN",
+      "saturday": "SAM"
+    },
+    "monthYear": "{{month}} {{year}}",
+    "dayLabel": "{{weekday}} {{day}} {{month}} {{year}}",
+    "weekRangeSameMonth": "{{startDay}} – {{endDay}} {{month}} {{year}}",
+    "weekRangeTwoMonths": "{{startDay}} {{startMonth}} – {{endDay}} {{endMonth}} {{year}}",
+    "weekRangeTwoYears": "{{startDay}} {{startMonth}} {{startYear}} – {{endDay}} {{endMonth}} {{endYear}}",
+    "schedule": {
+      "every": "Chaque {{amount}}",
+      "eventTask": "Sur événement : statut de tâche",
+      "eventChannel": "Sur événement : message de canal",
+      "daily": "{{days}} à {{time}}"
+    },
+    "days": {
+      "all": "Tous les jours",
+      "weekdays": "Lun. au ven.",
+      "weekend": "Sam. et dim.",
+      "none": "Aucun jour"
+    },
+    "next": {
+      "paused": "En pause",
+      "event": "En attente d’événement",
+      "pending": "En attente",
+      "in": "dans {{duration}}"
+    },
+    "last": {
+      "never": "Jamais exécuté",
+      "now": "maintenant",
+      "ago": "il y a {{duration}}"
+    },
+    "status": {
+      "ok": "Terminé",
+      "error": "Erreur",
+      "blocked": "Bloqué",
+      "running": "En cours",
+      "queued": "En file",
+      "retry": "Nouvelle tentative en file"
+    }
+  },
+  "git": {
+    "aria": "Actions Git",
+    "sync": "Synchroniser",
+    "refresh": "Actualiser le statut",
+    "fetch": "Récupérer",
+    "pull": "Pull",
+    "push": "Push",
+    "fetchBusy": "Récupération…",
+    "pullBusy": "Pull en cours…",
+    "pushBusy": "Push en cours…",
+    "fetchSuccess": "Mises à jour récupérées",
+    "pullSuccess": "Pull terminé",
+    "pushSuccess": "Push terminé",
+    "syncSuccess": "Synchronisation terminée",
+    "fetchError": "Impossible de récupérer les mises à jour",
+    "pullError": "Impossible de faire un pull",
+    "pushError": "Impossible de faire un push",
+    "connectionHint": "Vérifiez la connexion et le dépôt distant configuré.",
+    "openWorkspace": "Ouvrez un espace de travail pour synchroniser",
+    "notRepo": "Ce n’est pas un dépôt Git",
+    "actionsHint": "Actions Git (fetch, pull, push)"
+  },
+  "branches": {
+    "triggerAria": "Branche actuelle {{name}}. Changer de branche",
+    "triggerAriaNone": "Sélectionner une branche",
+    "triggerTitle": "Changer de branche",
+    "none": "Aucune branche",
+    "dialogAria": "Branches Git",
+    "searchAria": "Rechercher des branches",
+    "searchPlaceholder": "Rechercher des branches…",
+    "clearSearch": "Effacer la recherche",
+    "listAria": "Branches du dépôt",
+    "groups": {
+      "local": "Locale",
+      "remote": "Distante · {{remote}}"
+    },
+    "remoteBadge": "distante",
+    "gone": "supprimée",
+    "current": "Actuelle : {{name}}",
+    "detached": "HEAD détachée",
+    "count_one": "{{count}} branche",
+    "count_other": "{{count}} branches",
+    "loading": "Chargement des branches…",
+    "loadError": "Impossible de charger les branches",
+    "retry": "Réessayer",
+    "empty": "Aucune branche dans ce dépôt",
+    "emptyHint": "Créez la première branche à partir du bouton ci-dessous.",
+    "emptyQuery": "Aucune branche trouvée",
+    "emptyQueryHint": "Aucune branche ne correspond à « {{name}} ». Vous pouvez la créer ci-dessous.",
+    "checkingOut": "Changement de branche",
+    "switched": "Basculé sur {{name}}",
+    "switchError": "Impossible de changer de branche",
+    "switchErrorHint": "Vérifiez les modifications non validées qui entrent en conflit avec la branche cible.",
+    "openWorkspace": "Ouvrez un espace de travail pour changer de branche",
+    "fetch": "Récupérer les branches",
+    "fetchTooltip": "Récupère depuis le dépôt distant pour mettre à jour la liste des branches",
+    "new": "Nouvelle branche",
+    "newHint": "Créer une nouvelle branche à partir de celle sélectionnée",
+    "newFromSearch": "Créer la branche « {{name}} »",
+    "newAria": "Nom de la nouvelle branche",
+    "newPlaceholder": "feature/my-branch",
+    "newFromCurrent": "Démarre sur la HEAD actuelle",
+    "create": "Créer et basculer",
+    "created": "Branche {{name}} créée",
+    "createError": "Impossible de créer la branche"
+  },
+  "terminal": {
+    "error": {
+      "limit": "Limite de 4 terminaux ouverts. Fermez un onglet pour en ouvrir un autre.",
+      "noWorkspace": "Ouvrez un dossier pour utiliser le terminal.",
+      "workspaceMissing": "Le dossier de l’espace de travail n’est pas disponible sur le disque.",
+      "conversationNotFound": "La session de ce terminal n’existe plus.",
+      "conversation": "Impossible de lire la session de ce terminal.",
+      "spawn": "Impossible de démarrer le shell système.",
+      "read": "Le terminal a perdu sa connexion au processus.",
+      "write": "Impossible d’envoyer des données au terminal.",
+      "resize": "Impossible de redimensionner le terminal.",
+      "notFound": "Ce terminal a déjà été fermé.",
+      "exited": "Le processus de ce terminal est déjà terminé.",
+      "close": "Impossible de fermer le processus du terminal.",
+      "kill": "Impossible de tuer le processus du terminal.",
+      "fallback": "Impossible de terminer l’opération du terminal."
+    },
+    "writeError": "Erreur d’écriture dans le terminal",
+    "hostLabel": "Terminal interactif",
+    "title": "Terminal {{index}}",
+    "exitNotice": "[processus terminé{{detail}}]",
+    "exitCode": " (code {{code}})",
+    "tabClosed": "{{title}} (fermé)",
+    "tabsAria": "Terminaux ouverts",
+    "tabTitleWithCwd": "{{title}} — {{cwd}}",
+    "closeTabAria": "Fermer {{title}}",
+    "closeTabTitle": "Fermer l’onglet et arrêter le shell",
+    "clear": "Effacer le terminal",
+    "kill": "Tuer le processus",
+    "restart": "Redémarrer le terminal",
+    "limitHint": "Limite de {{limit}} terminaux. Fermez un onglet pour en ouvrir un autre.",
+    "newTab": "Nouveau terminal",
+    "empty": {
+      "title": "Aucun terminal ouvert",
+      "description": "Le terminal s’exécute dans le dossier de l’espace de travail."
+    },
+    "open": "Ouvrir un terminal",
+    "connecting": "Connexion au shell…",
+    "noneActive": "Aucun terminal actif",
+    "killing": "Arrêt…",
+    "running": "En cours · {{cols}}×{{rows}}",
+    "exited": "Terminé",
+    "exitedCode": "Terminé ({{code}})"
+  },
+  "trust": {
+    "title": "Faire confiance à ce dossier ?",
+    "description": "L’agent pourra lire, modifier et exécuter des commandes dans :",
+    "body": "Les instructions du projet (<code>AGENTS.md</code>/<code>CLAUDE.md</code>) et les compétences locales seront chargées dans l’invite. Vous pourrez modifier la confiance plus tard dans les options de l’espace de travail.",
+    "readOnly": "L’ouverture en lecture seule accorde uniquement la lecture : aucune modification, aucune commande et aucune instruction du dépôt.",
+    "openReadOnly": "Ouvrir en lecture seule",
+    "confirm": "Faire confiance"
+  },
+  "welcome": {
+    "suggestion": {
+      "explain": {
+        "title": "Expliquer le code",
+        "description": "Comprendre un extrait et ses risques avant de le modifier.",
+        "prompt": "Expliquez ce que fait le code ci-dessous et signalez les risques :\n\n```\n\n```"
+      },
+      "bug": {
+        "title": "Trouver un bug",
+        "description": "Enquêter sur la cause probable et proposer une correction.",
+        "prompt": "Enquêtez sur la cause probable de cette erreur et proposez un plan de correction :\n\n```\n\n```"
+      },
+      "tests": {
+        "title": "Écrire des tests",
+        "description": "Couvrir le chemin nominal et les cas limites.",
+        "prompt": "Écrivez des tests pour le code ci-dessous, en couvrant les cas limites :\n\n```\n\n```"
+      }
+    },
+    "suggestionsLabel": "Suggestions",
+    "recents": "Espaces de travail récents",
+    "active": {
+      "title": "Démarrer une session d’agent",
+      "description": "Décrivez une tâche de code — expliquer, corriger, tester ou refactorer — dans cet espace de travail."
+    },
+    "dirty": "Modifications non validées",
+    "noFolder": {
+      "title": "Commencer avec un dossier",
+      "description": "Ouvrez un dossier pour que l’agent puisse lire, modifier et exécuter des commandes ici."
+    },
+    "loadingWorkspaces": "Chargement des espaces de travail",
+    "openFolder": "Ouvrir un dossier…",
+    "loadError": "Impossible de charger les espaces de travail : {{error}}",
+    "empty": "Aucun dossier ouvert. Choisissez un répertoire sur votre ordinateur pour commencer."
+  },
+  "cards": {
+    "goalBlocker": "Cette session a déjà un objectif {{status}}. Terminez ou fermez l’objectif actuel avant d’exécuter le plan comme objectif.",
+    "keepPlanning": "Continuez à planifier.",
+    "announcement": {
+      "plan": "Plan en attente d’approbation.",
+      "approval": "Approbation requise.",
+      "question": "L’agent a posé une question.",
+      "mcpSetup": "La configuration du serveur MCP nécessite une vérification."
+    },
+    "openEnvironment": "Ouvrir l’environnement pour aider",
+    "assistHint": "Prenez le contrôle et rendez-le dans le panneau avant de répondre."
+  },
+  "addChat": {
+    "title": "Ajouter une session Chat",
+    "description": "Choisissez une conversation Chat pour travailler aussi dans Code. Elle reste disponible dans les deux dispositions.",
+    "searchPlaceholder": "Rechercher des sessions Chat…",
+    "searchAria": "Rechercher des sessions Chat",
+    "listAria": "Sessions Chat disponibles",
+    "empty": {
+      "title": "Aucune session Chat disponible",
+      "description": "Toutes les conversations Chat sont déjà dans Code, ou vous n’avez pas encore de conversation Chat."
+    },
+    "noResults": {
+      "title": "Aucune session trouvée",
+      "description": "Aucune conversation Chat ne correspond à « {{query}} »."
+    },
+    "clearSearch": "Effacer la recherche",
+    "addAria": "Ajouter {{title}} à Code",
+    "adding": "Ajout de la session",
+    "error": "Impossible d’ajouter la session à Code. Réessayez.",
+    "errorToast": "Impossible d’ajouter la session à Code",
+    "count_zero": "{{count}} sessions disponibles",
+    "count_one": "{{count}} session disponible",
+    "count_other": "{{count}} sessions disponibles"
+  },
+  "turnSummary": {
+    "region": "Résumé du tour",
+    "files_one": "{{count}} fichier modifié",
+    "files_other": "{{count}} fichiers modifiés",
+    "changedFilesAria": "Fichiers modifiés",
+    "openDiff": "Ouvrir le diff de {{path}}",
+    "showLess": "Afficher moins",
+    "showAll": "Les {{count}} fichiers"
+  },
+  "codeDiff": {
+    "label": "Diff",
+    "staged": "Diff (indexé)",
+    "loading": "Chargement du diff",
+    "reload": "Recharger le diff",
+    "error": "Impossible de charger le diff."
+  },
+  "codeFile": {
+    "readError": "Impossible de lire le fichier."
+  },
+  "plan": {
+    "previewPath": "Plan.md",
+    "tabTitle": "Plan"
+  },
+  "panelData": {
+    "filesError": "Impossible de lire l’arborescence des fichiers.",
+    "gitError": "Impossible de lire le statut Git.",
+    "commitsError": "Impossible de lire les commits récents.",
+    "noWorkspaceDiff": "Ouvrez un espace de travail pour voir le diff.",
+    "diffError": "Impossible de charger le diff."
+  },
+  "workspaces": {
+    "toast": {
+      "reorderError": "Impossible de réorganiser les projets",
+      "bindError": "Impossible de lier la session à l’espace de travail",
+      "pickError": "Impossible d’ouvrir le sélecteur de dossier",
+      "openError": "Impossible d’ouvrir le dossier",
+      "trusted": "Dossier approuvé",
+      "readOnly": "Dossier ouvert en lecture seule",
+      "trustedDescription": "L’agent peut lire, modifier et exécuter des commandes dans cet espace de travail.",
+      "readOnlyDescription": "L’agent peut uniquement lire les fichiers tant que vous n’approuvez pas le dossier.",
+      "trustError": "Impossible de mettre à jour l’approbation du dossier",
+      "cancelError": "Impossible d’annuler l’ouverture du dossier",
+      "renameError": "Impossible de renommer l’espace de travail",
+      "updateError": "Impossible d’enregistrer le nom ou l’icône du projet",
+      "iconError": "Impossible de charger l’icône sélectionnée",
+      "removeError": "Impossible de supprimer l’espace de travail",
+      "refreshError": "Impossible de mettre à jour l’espace de travail"
+    }
+  },
+  "sidebar": {
+    "aria": "Sessions",
+    "newSession": "Nouvelle session",
+    "close": "Fermer la barre latérale",
+    "openFolder": "Ouvrir un dossier",
+    "addChat": "Ajouter une session Chat",
+    "searchAction": "Rechercher",
+    "plugins": "Plugins",
+    "apps": "Applications",
+    "skills": "Compétences",
+    "runningAgents": {
+      "aria": "Agents en cours",
+      "open": "Ouvrir {{name}} (en cours)"
+    },
+    "workspacesHeading": "Espaces de travail",
+    "searchWorkspaces": "Rechercher des espaces de travail",
+    "filter": "Filtrer les espaces de travail",
+    "searchAria": "Rechercher des espaces de travail par nom, chemin ou session",
+    "searchPlaceholder": "Rechercher des espaces de travail…",
+    "clearSearch": "Effacer la recherche",
+    "clearFilters": "Effacer les filtres",
+    "addWorkspace": "Ajouter un espace de travail",
+    "count": "{{visible}} sur {{total}} espaces de travail",
+    "loading": "Chargement des espaces de travail",
+    "loadError": "Impossible de charger les espaces de travail.",
+    "empty": {
+      "title": "Aucun espace de travail ouvert",
+      "description": "Ouvrez un dossier pour que l’agent puisse lire, modifier et exécuter des commandes."
+    },
+    "openFolderCta": "Ouvrir un dossier…",
+    "noResults": {
+      "title": "Aucun espace de travail trouvé",
+      "description": "Ajustez la recherche ou les filtres pour afficher d’autres espaces de travail."
+    },
+    "sessions_one": "{{count}} session",
+    "sessions_other": "{{count}} sessions",
+    "unassigned": "Aucun espace de travail",
+    "newUnassignedSession": "Nouvelle session sans espace de travail",
+    "expandUnassigned": "Déplier les sessions sans espace de travail",
+    "collapseUnassigned": "Replier les sessions sans espace de travail",
+    "settings": "Paramètres",
+    "session": {
+      "sharedAria": "{{title}}, session Chat partagée avec Code",
+      "sharedTitle": "Session Chat partagée avec Code",
+      "fromChat": "Depuis Chat",
+      "running": "En cours",
+      "options": "Options de {{title}}",
+      "unpin": "Désépingler",
+      "pin": "Épingler",
+      "rename": "Renommer",
+      "export": "Exporter",
+      "removeFromCode": "Retirer de Code",
+      "delete": "Supprimer"
+    },
+    "workspace": {
+      "optionsAria": "Options de l’espace de travail {{name}}",
+      "optionsTitle": "Options de l’espace de travail",
+      "newSession": "Nouvelle session",
+      "openTerminal": "Ouvrir le terminal",
+      "refresh": "Actualiser",
+      "openExplorer": "Ouvrir dans l’Explorateur",
+      "copyPath": "Copier le chemin",
+      "rename": "Renommer",
+      "edit": "Modifier le projet",
+      "remove": "Retirer de Zylara",
+      "expand": "Déplier les sessions de {{name}}",
+      "collapse": "Replier les sessions de {{name}}",
+      "noSessions": "Espace de travail {{name}} sans sessions",
+      "dirty": "Modifications non validées",
+      "untrustedTitle": "Dossier non approuvé — l’agent est en lecture seule",
+      "readOnlyBadge": "Lecture seule",
+      "sessionsAria": "Sessions de {{name}}",
+      "emptySessions": "Aucune session pour l’instant — utilisez « Nouvelle session » dans le menu de l’espace de travail.",
+      "loadMore_one": "Afficher {{count}} session de plus",
+      "loadMore_other": "Afficher {{count}} sessions de plus"
+    },
+    "renameWorkspace": {
+      "title": "Renommer l’espace de travail",
+      "description": "Le nouveau nom s’applique uniquement dans Zylara ; le dossier sur le disque conserve le même chemin.",
+      "nameAria": "Nom de l’espace de travail"
+    },
+    "editWorkspace": {
+      "title": "Modifier le projet",
+      "description": "Modifiez le nom et l’icône affichés dans la barre latérale. Le dossier sur le disque conserve son chemin.",
+      "nameAria": "Nom du projet",
+      "chooseIcon": "Choisir une image",
+      "removeIcon": "Retirer l’icône",
+      "previewAria": "Icône actuelle du projet"
+    },
+    "removeWorkspace": {
+      "title": "Retirer l’espace de travail de Zylara ?",
+      "description": "Le dossier <path>{{path}}</path> ne sera pas supprimé. Les sessions restent dans l’historique, mais ne sont plus regroupées sous cet espace de travail.",
+      "remove": "Retirer"
+    },
+    "renameSession": {
+      "title": "Renommer la session",
+      "aria": "Renommer la session",
+      "placeholder": "Titre de la session"
+    },
+    "deleteSession": {
+      "title": "Supprimer la conversation",
+      "description": "« {{title}} » sera supprimée définitivement. Cette action est irréversible.",
+      "descriptionNoTitle": "La conversation sera supprimée définitivement. Cette action est irréversible."
+    },
+    "toast": {
+      "exportSuccess": "Conversation exportée",
+      "exportError": "Impossible d’exporter",
+      "removeFromCodeError": "Impossible de retirer la session de Code",
+      "removeFromCodeSuccess": "Session retirée de Code",
+      "removeFromCodeDescription": "Elle reste disponible dans Chat.",
+      "explorerError": "Impossible d’ouvrir le dossier dans l’Explorateur",
+      "pathCopied": "Chemin copié",
+      "copyPathError": "Impossible de copier le chemin"
+    },
+    "filters": {
+      "all": "Tous",
+      "git": "Avec git",
+      "noGit": "Sans git",
+      "untrusted": "Non approuvé",
+      "withSessions": "Avec sessions",
+      "empty": "Sans sessions"
+    }
+  },
+  "header": {
+    "newSession": "Nouvelle session",
+    "pendingApproval_one": "{{count}} demande en attente de votre décision",
+    "pendingApproval_other": "{{count}} demandes en attente de votre décision",
+    "pendingApprovalBadge": "En attente d’approbation",
+    "goalBadge": {
+      "running": "Objectif ouvert : tour {{current}} sur {{max}} en cours",
+      "paused": "Objectif ouvert : en pause",
+      "pausedWithReason": "Objectif ouvert : en pause ({{reason}})",
+      "blocked": "Objectif ouvert : bloqué",
+      "active": "Objectif ouvert : actif, tour {{current}} sur {{max}}",
+      "activeAuto": "Objectif ouvert : actif, tour {{current}} sur {{max}}, poursuite automatique",
+      "activeManual": "Objectif ouvert : actif, tour {{current}} sur {{max}}, poursuite manuelle",
+      "visiblePaused": "En pause",
+      "visibleBlocked": "Bloqué"
+    },
+    "workspace": {
+      "none": "Aucun espace de travail",
+      "aria": "Espace de travail {{name}}",
+      "ariaDirty": "Espace de travail {{name}}, modifications non validées",
+      "ariaWithBranch": "Espace de travail {{name}}, branche {{branch}}",
+      "ariaWithBranchDirty": "Espace de travail {{name}}, branche {{branch}}, modifications non validées",
+      "ariaNone": "Aucun espace de travail — ouvrir un dossier",
+      "openFolderTitle": "Ouvrir un dossier dans lequel l’agent peut travailler",
+      "dirty": "Modifications non validées",
+      "refresh": "Actualiser",
+      "openExplorer": "Ouvrir dans l’Explorateur",
+      "copyPath": "Copier le chemin",
+      "revokeTrust": "Révoquer l’approbation",
+      "trust": "Approuver le dossier",
+      "noneLinked": "Aucun dossier lié",
+      "openFolder": "Ouvrir un dossier…",
+      "switch": "Changer d’espace de travail"
+    },
+    "panel": {
+      "show": "Afficher le panneau de fichiers",
+      "hide": "Masquer le panneau de fichiers",
+      "widen": "Élargissez la fenêtre pour voir le panneau de fichiers"
+    },
+    "addTab": "Nouvel onglet",
+    "terminal": "Terminal",
+    "tabsTablist": "Onglets ouverts",
+    "closeTab": "Fermer {{title}}",
+    "subagent": {
+      "explore": "exploration",
+      "review": "révision",
+      "general": "général",
+      "worker": "exécutant",
+      "tabLabel": "Sous-agent {{description}}"
+    },
+    "fileTab": "Fichier {{path}}",
+    "fileTabGit": "{{status}}{{staged}}",
+    "planTab": {
+      "label": "Plan approuvé de la session",
+      "visible": "Plan",
+      "close": "Fermer le plan"
+    },
+    "goalTab": {
+      "label": "Objectif de la session",
+      "visible": "Objectif",
+      "close": "Fermer l’objectif"
+    },
+    "diffTab": {
+      "label": "Diff de {{path}}",
+      "title": "Diff : {{path}}",
+      "visible": "Diff",
+      "close": "Fermer le diff de {{path}}"
+    },
+    "commitsTab": {
+      "label": "Historique des commits",
+      "visible": "Commits",
+      "close": "Fermer l’historique des commits"
+    },
+    "pullRequestsTab": {
+      "label": "Pull requests",
+      "visible": "Pull requests",
+      "close": "Fermer les pull requests"
+    },
+    "pullRequestTab": {
+      "label": "Pull request #{{number}}"
+    },
+    "issuesTab": {
+      "label": "Tickets",
+      "visible": "Tickets",
+      "close": "Fermer les tickets"
+    },
+    "issueTab": {
+      "label": "Ticket #{{number}}"
+    },
+    "toast": {
+      "bindWorkspaceError": "Impossible de changer l’espace de travail de la session",
+      "pathCopied": "Chemin copié",
+      "copyPathError": "Impossible de copier le chemin",
+      "trusted": "Dossier approuvé",
+      "trustRevoked": "Approbation révoquée",
+      "trustedDescription": "L’agent peut lire, modifier et exécuter des commandes.",
+      "trustRevokedDescription": "L’agent repasse en lecture seule dans cet espace de travail.",
+      "trustError": "Impossible de mettre à jour l’approbation du dossier"
+    }
+  },
+  "panel": {
+    "tabs": {
+      "files": "Fichiers",
+      "changes": "Modifications",
+      "changesCount_one": "Modifications ({{count}} fichier)",
+      "changesCount_other": "Modifications ({{count}} fichiers)",
+      "terminal": "Terminal"
+    },
+    "aria": "Panneau des fichiers et des modifications",
+    "tablist": "Contenu du panneau",
+    "addTab": "Ajouter un onglet au panneau",
+    "launcher": {
+      "aria": "Raccourcis du panneau"
+    },
+    "refresh": "Actualiser le panneau",
+    "refreshTooltip": "Actualiser",
+    "collapse": "Replier le panneau",
+    "workspaceNone": "Aucun espace de travail",
+    "commitsHistory": "Historique",
+    "commitsHistoryAria": "Afficher l’historique des commits",
+    "empty": {
+      "noWorkspaceTitle": "Aucun espace de travail ouvert",
+      "noWorkspaceDescription": "Ouvrez un dossier dans la barre latérale pour que l’agent puisse lire, modifier et exécuter des commandes ici."
+    },
+    "toast": {
+      "openFolderError": "Impossible d’ouvrir le dossier"
+    },
+    "resizer": "Redimensionner le panneau des fichiers"
+  },
+  "tree": {
+    "menu": {
+      "aria": "Actions sur le fichier",
+      "newFile": "Nouveau fichier",
+      "newFolder": "Nouveau dossier",
+      "openToSide": "Ouvrir sur le côté",
+      "copyPath": "Copier le chemin",
+      "copyRelativePath": "Copier le chemin relatif",
+      "reveal": "Afficher dans l’Explorateur",
+      "download": "Télécharger",
+      "cut": "Couper",
+      "paste": "Coller",
+      "pasteRoot": "Coller à la racine",
+      "rename": "Renommer",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer"
+    },
+    "dialog": {
+      "newFileTitle": "Nouveau fichier",
+      "newFolderTitle": "Nouveau dossier",
+      "renameTitle": "Renommer",
+      "nameLabel": "Nom",
+      "namePlaceholder": "Saisissez un nom",
+      "inLabel": "Dans {{path}}",
+      "invalidName": "Utilisez un nom sans barres obliques ni barres obliques inverses.",
+      "create": "Créer",
+      "renameAction": "Renommer",
+      "cancel": "Annuler",
+      "deleteTitle": "Supprimer {{name}} ?",
+      "deleteDescription": "Cela retire l’entrée de l’espace de travail et ne peut pas être annulé.",
+      "deleteConfirm": "Supprimer"
+    },
+    "toast": {
+      "created": "{{name}} créé",
+      "renamed": "Renommé en {{name}}",
+      "duplicated": "Dupliqué en {{name}}",
+      "deleted": "{{name}} supprimé",
+      "copiedAbsolute": "Chemin absolu copié",
+      "copiedRelative": "Chemin relatif copié",
+      "copyError": "Impossible de copier le chemin",
+      "revealed": "Ouvert dans l’Explorateur",
+      "downloaded": "{{name}} téléchargé",
+      "moved_one": "{{count}} élément déplacé vers {{target}}",
+      "moved_other": "{{count}} éléments déplacés vers {{target}}",
+      "moveError": "Impossible de déplacer les éléments",
+      "error": "Impossible d’effectuer l’action"
+    },
+    "dnd": {
+      "root": "racine",
+      "many_one": "{{count}} élément",
+      "many_other": "{{count}} éléments"
+    },
+    "a11y": {
+      "cut_one": "{{count}} élément coupé. Placez le focus sur un dossier et appuyez sur Ctrl+V pour le déplacer.",
+      "cut_other": "{{count}} éléments coupés. Placez le focus sur un dossier et appuyez sur Ctrl+V pour les déplacer.",
+      "moved_one": "{{count}} élément déplacé vers {{target}}",
+      "moved_other": "{{count}} éléments déplacés vers {{target}}"
+    },
+    "filterPlaceholder": "Filtrer les fichiers…",
+    "filterAria": "Filtrer les fichiers",
+    "clearFilter": "Effacer le filtre",
+    "expandAll": "Développer tous les dossiers",
+    "collapseAll": "Replier tous les dossiers",
+    "loading": "Chargement des fichiers",
+    "loadingTree": "Chargement de l’arborescence",
+    "loadingDir": "Chargement de {{name}}",
+    "errorTitle": "Impossible de lire le dossier",
+    "emptySearchTitle": "Aucun fichier ne correspond à la recherche",
+    "emptySearchDescription": "Affinez la recherche ou effacez le filtre pour afficher l’arborescence.",
+    "emptyTitle": "Aucun fichier à afficher",
+    "emptyDescription": "L’arborescence de l’espace de travail s’affiche ici lorsque le dossier est disponible.",
+    "aria": "Arborescence des fichiers de l’espace de travail",
+    "gitStatus": "Statut Git : {{status}}",
+    "count": "Affichage de {{visible}} sur {{total}} fichiers — affinez la recherche",
+    "badge": {
+      "modified": "Modifié",
+      "added": "Ajouté",
+      "deleted": "Supprimé",
+      "renamed": "Renommé",
+      "copied": "Copié",
+      "conflicted": "En conflit",
+      "untracked": "Non suivi",
+      "ignored": "Ignoré"
+    }
+  },
+  "gitStatus": {
+    "typeChanged": "Type modifié",
+    "staged": " · indexé",
+    "stagedAndUnstaged": " · indexé et non indexé",
+    "gutterAdded": "Ligne ajoutée",
+    "gutterModified": "Ligne modifiée",
+    "gutterDeleted": "Lignes supprimées ici"
+  },
+  "diff": {
+    "loading": "Chargement du diff",
+    "copied": "Patch copié",
+    "copy": "Copier le patch",
+    "copyError": "Impossible de copier le patch",
+    "errorTitle": "Impossible de charger le diff",
+    "binaryTitle": "Fichier binaire",
+    "binaryDescription": "Ce fichier n’a pas de diff textuel. Ouvrez-le dans un éditeur externe pour examiner la modification.",
+    "emptyTitle": "Aucune différence à afficher",
+    "emptyDescription": "Le fichier n’a aucune modification de texte en attente.",
+    "groupAria": "Diff de {{path}}",
+    "hunkAria": "Bloc de diff : {{header}}",
+    "collapseHunk": "Replier le bloc",
+    "showMore_one": "Afficher plus ({{count}} ligne)",
+    "showMore_other": "Afficher plus ({{count}} lignes)"
+  },
+  "preview": {
+    "markdown": {
+      "document": "Document",
+      "code": "Code",
+      "modeAria": "Mode d’affichage Markdown"
+    },
+    "diff": {
+      "loading": "Chargement des modifications",
+      "error": "Impossible de charger les modifications",
+      "summaryAria": "Ajouts : {{added}}, suppressions : {{removed}}",
+      "removed_one": "{{count}} ligne supprimée ici",
+      "removed_other": "{{count}} lignes supprimées ici",
+      "addedLine": "Ligne ajoutée",
+      "modifiedLine": "Ligne modifiée"
+    },
+    "copyError": "Impossible de copier le chemin",
+    "loading": "Chargement du fichier",
+    "errorTitle": "Impossible d’ouvrir le fichier",
+    "noneTitle": "Aucun fichier sélectionné",
+    "noneDescription": "Choisissez un fichier dans l’onglet Fichiers pour afficher l’aperçu.",
+    "lineInfo_one": "{{count}} ligne · {{size}}",
+    "lineInfo_other": "{{count}} lignes · {{size}}",
+    "omitted": {
+      "title": "Aperçu indisponible",
+      "description": "Le fichier fait {{size}} — trop volumineux pour l’aperçu intégré. Ouvrez-le dans un éditeur externe pour le consulter."
+    },
+    "unsupported": {
+      "title": "Format sans aperçu",
+      "description": "Ce format ({{size}}) n’a pas d’aperçu intégré. Ouvrez-le dans un éditeur externe pour inspecter le contenu."
+    },
+    "binary": {
+      "title": "Fichier binaire",
+      "description": "Aucun aperçu texte n’est disponible pour ce fichier ({{size}}). Ouvrez-le dans un éditeur externe pour inspecter le contenu."
+    },
+    "encoding": "Encodage {{encoding}} détecté — le contenu peut afficher des caractères altérés.",
+    "truncated": "Aperçu tronqué : affichage d’une partie de {{size}}. Ouvrez-le dans un éditeur externe pour voir le fichier entier.",
+    "markdownEmpty": "Markdown vide.",
+    "markdownRegion": "Aperçu Markdown",
+    "emptyFile": "Fichier vide.",
+    "contentAria": "Contenu de {{path}}",
+    "wrapOn": "Retour à la ligne activé",
+    "wrap": "Retour à la ligne",
+    "pathCopied": "Chemin copié",
+    "copyPath": "Copier le chemin",
+    "reload": "Recharger le fichier",
+    "openExternal": "Ouvrir dans un éditeur externe"
+  },
+  "editor": {
+    "content": "Contenu de {{path}}",
+    "header": {
+      "saved": "Enregistré",
+      "unsaved": "Non enregistré",
+      "saving": "Enregistrement…",
+      "saveFailed": "Échec de l’enregistrement",
+      "dirty": "Modifications non enregistrées",
+      "position": "Ligne {{line}}, col. {{column}}",
+      "tabDirty": "{{name}} (non enregistré)"
+    },
+    "actions": {
+      "save": "Enregistrer",
+      "saveAs": "Enregistrer sous",
+      "saveAll": "Tout enregistrer",
+      "reload": "Recharger depuis le disque",
+      "revert": "Annuler les modifications",
+      "find": "Rechercher",
+      "replace": "Remplacer",
+      "goToLine": "Aller à la ligne",
+      "viewDiff": "Voir les modifications",
+      "reveal": "Afficher dans le gestionnaire de fichiers",
+      "more": "Plus d’actions d’édition"
+    },
+    "find": {
+      "label": "Rechercher dans le fichier",
+      "replaceLabel": "Rechercher et remplacer dans le fichier",
+      "findPlaceholder": "Rechercher",
+      "replacePlaceholder": "Remplacer par",
+      "next": "Occurrence suivante",
+      "previous": "Occurrence précédente",
+      "close": "Fermer la recherche",
+      "caseSensitive": "Respecter la casse",
+      "wholeWord": "Mot entier",
+      "regex": "Utiliser une expression régulière",
+      "matchCount": "{{current}} sur {{total}}",
+      "noMatches": "Aucun résultat",
+      "limited": "Affichage des 10 000 premiers résultats",
+      "invalid": "Expression non valide",
+      "replaceOne": "Remplacer",
+      "replaceAll": "Tout remplacer"
+    },
+    "goto": {
+      "label": "Aller à la ligne",
+      "placeholder": "Ligne"
+    },
+    "conflict": {
+      "title": "Fichier modifié sur le disque",
+      "description": "Le fichier a été modifié en dehors de l’éditeur. Rechargez-le pour obtenir la nouvelle version ou conservez vos modifications et écrasez-le.",
+      "reload": "Recharger depuis le disque",
+      "keepMine": "Conserver ma version"
+    },
+    "saveAs": {
+      "title": "Enregistrer sous",
+      "description": "Nom de la copie de {{path}}. Elle est créée dans l’espace de travail et l’onglet la suit.",
+      "exists": "Un fichier existe déjà à {{path}}"
+    },
+    "close": {
+      "title": "Modifications non enregistrées",
+      "description": "{{path}} contient des modifications non enregistrées.",
+      "descriptionMany": "{{files}} fichiers contiennent des modifications non enregistrées.",
+      "warning": "Abandonner supprime définitivement les modifications.",
+      "save": "Enregistrer et fermer",
+      "discard": "Abandonner et fermer",
+      "cancel": "Annuler"
+    },
+    "errors": {
+      "load": "Impossible d’ouvrir le fichier",
+      "save": "Impossible d’enregistrer le fichier",
+      "saveAs": "Impossible d’enregistrer la copie",
+      "saveBanner": "Le dernier enregistrement a échoué"
+    },
+    "highlighting": "Coloration du fichier volumineux…"
+  },
+  "image": {
+    "controls": "Commandes de l’image",
+    "dimensionsTitle": "Dimensions de l’image en pixels",
+    "zoomOut": "Zoom arrière",
+    "zoomIn": "Zoom avant",
+    "fit": "Ajuster à la fenêtre",
+    "actual": "Taille réelle",
+    "failedTitle": "Impossible de décoder l’image",
+    "failedDescription": "Le navigateur ne peut pas afficher ce format. Utilisez « Recharger le fichier » ou ouvrez-le dans un éditeur externe.",
+    "region": "Aperçu de l’image {{path}}"
+  },
+  "pdf": {
+    "errorTitle": "Impossible d’afficher le PDF",
+    "toolbar": "Commandes du PDF",
+    "prev": "Page précédente",
+    "next": "Page suivante",
+    "pageInfo": "Page {{page}} sur {{total}}",
+    "loading": "Chargement…",
+    "zoomOut": "Zoom arrière",
+    "zoomIn": "Zoom avant",
+    "fitWidth": "Ajuster à la largeur",
+    "rendering": "Rendu de la page",
+    "region": "Aperçu du PDF {{path}}",
+    "loadingPdf": "Chargement du PDF",
+    "loadingPdfText": "Chargement du PDF…",
+    "canvasAria": "Page {{page}} sur {{total}} du PDF {{path}}",
+    "renderError": "Impossible d’afficher cette page."
+  },
+  "commit": {
+    "section": "Commit",
+    "linesTitle": "Lignes ajoutées et supprimées",
+    "targetAria": "Cible du commit",
+    "target": {
+      "all": "Tout",
+      "staged": "Indexés ({{count}})",
+      "selection": "Sélection ({{count}})"
+    },
+    "messageAria": "Message de commit",
+    "messagePlaceholder": "Message de commit…",
+    "suggestAria": "Suggérer un message",
+    "suggestTooltip": "Suggérer un message avec l’IA",
+    "scope": {
+      "staged": "Indexés ({{count}})",
+      "selection": "Sélection ({{count}})",
+      "all": "Tout"
+    },
+    "menuAria": "Plus d’options de commit",
+    "menu": {
+      "commit": "Commit",
+      "staged": "Commiter l’index",
+      "all": "Commiter tout",
+      "selection": "Commiter la sélection",
+      "amend": "Commit (Amend)",
+      "push": "Commit et push",
+      "sync": "Commit et synchronisation"
+    },
+    "button": "Commit",
+    "recent": "Commits récents",
+    "recentWithCount": "Commits récents ({{count}})",
+    "loading": "Chargement des commits",
+    "loadingText": "Chargement des commits…",
+    "empty": {
+      "title": "Aucun commit pour l’instant",
+      "description": "Les commits de l’espace de travail apparaissent ici."
+    },
+    "error": {
+      "load": "Impossible de charger les commits récents.",
+      "create": "Impossible de créer le commit"
+    },
+    "reason": {
+      "openWorkspace": "Ouvrir un espace de travail pour commiter",
+      "notRepo": "Pas un dépôt Git",
+      "noChanges": "Aucune modification à commiter",
+      "noStaged": "Aucun fichier indexé",
+      "noSelection": "Sélectionner des fichiers dans la liste",
+      "noMessage": "Saisir le message de commit",
+      "noHead": "Aucun commit à amender pour l’instant"
+    },
+    "suggestEmpty": "La suggestion est vide — saisissez le message de commit.",
+    "suggestError": "Impossible de suggérer un message.",
+    "success": "Commit créé",
+    "successWithHash": "Commit créé ({{hash}})",
+    "successAmend": "Commit amendé",
+    "successAmendWithHash": "Commit amendé ({{hash}})",
+    "recentListAria": "Commits récents"
+  },
+  "changesFilter": {
+    "label": {
+      "lastTurn": "Dernier tour",
+      "uncommitted": "Non commité",
+      "unstaged": "Non indexé",
+      "staged": "Indexé",
+      "commit": "Commit {{hash}}",
+      "branch": "Branche {{name}}"
+    },
+    "aria": "Filtrer les modifications",
+    "noCommitsInWorkspace": "Aucun commit dans l’espace de travail",
+    "chooseCommit": "Choisir un commit",
+    "commit": "Commit",
+    "loadingCommits": "Chargement des commits…",
+    "noCommit": "Aucun commit",
+    "compareBranch": "Comparer avec une branche",
+    "branch": "Branche",
+    "loadingBranches": "Chargement des branches…",
+    "noOtherBranch": "Aucune autre branche"
+  },
+  "changes": {
+    "groups": {
+      "staged": "Indexé",
+      "unstaged": "Non indexé",
+      "untracked": "Nouveau",
+      "session": "De la session",
+      "commit": "Commit",
+      "branch": "Branche"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "Aucun espace de travail sélectionné",
+        "description": "Ouvrez un dossier pour voir les modifications de code."
+      },
+      "lastTurn": {
+        "title": "Aucune modification au dernier tour",
+        "description": "Les modifications de l’agent lors du dernier tour apparaissent ici."
+      },
+      "staged": {
+        "title": "Aucun fichier indexé pour le commit",
+        "description": "Indexez des fichiers depuis la liste des fichiers non indexés pour les préparer."
+      },
+      "unstaged": {
+        "title": "Aucun fichier hors de l’index",
+        "description": "Les modifications qui ne sont pas encore indexées apparaissent ici."
+      },
+      "commit": {
+        "title": "Aucun fichier dans ce commit",
+        "description": "Le commit sélectionné n’a modifié aucun fichier."
+      },
+      "branch": {
+        "title": "Aucune différence avec {{base}}",
+        "description": "Les modifications depuis l’ancêtre commun avec cette branche apparaissent ici."
+      },
+      "uncommitted": {
+        "title": "Aucune modification en attente"
+      }
+    },
+    "loadCommitError": "Impossible de charger le commit.",
+    "compareError": "Impossible de comparer avec la branche.",
+    "loadBranchesError": "Impossible de charger les branches.",
+    "noOtherBranchToast": "Il n’y a aucune autre branche à comparer",
+    "loadBranchesToastError": "Impossible de charger les branches",
+    "noWorkspaceDiff": "Ouvrez un espace de travail pour voir le diff.",
+    "loadDiffError": "Impossible de charger le diff.",
+    "stageError": "Impossible de mettre à jour l’index",
+    "stageSuccess_one": "{{count}} fichier indexé",
+    "stageSuccess_other": "{{count}} fichiers indexés",
+    "unstageSuccess_one": "{{count}} fichier retiré de l’index",
+    "unstageSuccess_other": "{{count}} fichiers retirés de l’index",
+    "stageAllError": "Impossible d’indexer les fichiers",
+    "unstageAllError": "Impossible de retirer les fichiers de l’index",
+    "revertSuccess": "Fichier rétabli",
+    "revertError": "Impossible de rétablir le fichier",
+    "blockedReason": "Résolvez les conflits de fusion avant de commiter",
+    "back": "Retour aux modifications",
+    "diffHeader": "Diff du fichier",
+    "notRepoTitle": "Pas un dépôt Git.",
+    "notRepoDescription": "Les modifications de la session restent disponibles ; initialisez un dépôt pour commiter.",
+    "conflicts": "Conflits de fusion — résolvez-les avant de commiter.",
+    "count_one": "{{count}} fichier",
+    "count_other": "{{count}} fichiers",
+    "unstageAll": "Tout désindexer",
+    "stageAll": "Tout indexer",
+    "stageAllConflictTitle": "Résoudre les conflits de fusion avant d’indexer tout",
+    "stageAllTitle": "Ajoute les modifications visibles à l’index",
+    "discardAll": "Annuler toutes les modifications",
+    "discardConflictTitle": "Résoudre les conflits de fusion avant d’annuler toutes les modifications",
+    "discardAllError": "Impossible d’annuler les modifications",
+    "discardStagedSuccess_one": "{{count}} fichier indexé annulé",
+    "discardStagedSuccess_other": "{{count}} fichiers indexés annulés",
+    "discardUnstagedSuccess_one": "{{count}} fichier annulé",
+    "discardUnstagedSuccess_other": "{{count}} fichiers annulés",
+    "discardDialog": {
+      "titleStaged": "Annuler les modifications indexées ?",
+      "titleUnstaged": "Annuler toutes les modifications ?",
+      "descriptionStaged_one": "{{count}} fichier indexé revient au dernier commit. Les modifications non indexées sont conservées. Cette action est irréversible.",
+      "descriptionStaged_other": "{{count}} fichiers indexés reviennent au dernier commit. Les modifications non indexées sont conservées. Cette action est irréversible.",
+      "descriptionUnstaged_one": "Les modifications dans {{count}} fichier non indexé sont perdues et les nouveaux fichiers sont supprimés. Cette action est irréversible.",
+      "descriptionUnstaged_other": "Les modifications dans {{count}} fichiers non indexés sont perdues et les nouveaux fichiers sont supprimés. Cette action est irréversible.",
+      "confirmStaged": "Annuler les indexées",
+      "confirmUnstaged": "Tout annuler"
+    },
+    "branchButton": "Voir le diff de la branche",
+    "origin": "Origine : {{origin}}",
+    "badge": {
+      "both": "agent + git",
+      "session": "agent",
+      "sessionTitle": "session",
+      "sessionGitTitle": "session + git"
+    },
+    "unstageFile": "Retirer {{path}} de l’index",
+    "stageFile": "Indexer {{path}}",
+    "revertFile": "Rétablir {{path}}",
+    "revertDialog": {
+      "title": "Rétablir le fichier ?",
+      "description": "Les modifications de {{path}} reviennent à l’état précédent. Cette action est irréversible.",
+      "descriptionGeneric": "Les modifications reviennent à l’état précédent. Cette action est irréversible.",
+      "confirm": "Rétablir"
+    }
+  },
+  "commits": {
+    "status": {
+      "A": "Ajouté",
+      "M": "Modifié",
+      "D": "Supprimé",
+      "R": "Renommé",
+      "C": "Copié",
+      "T": "Type modifié"
+    },
+    "loadListError": "Impossible de charger les commits.",
+    "loadingList": "Chargement des commits",
+    "loadingListText": "Chargement des commits…",
+    "errorTitle": "Impossible de lire les commits",
+    "empty": {
+      "title": "Aucun commit pour l’instant",
+      "description": "Les commits de cet espace de travail apparaissent ici ; créez le premier commit depuis l’onglet Modifications."
+    },
+    "listAria": "Commits de l’espace de travail",
+    "fileAria": "Fichier {{path}}",
+    "binaryBadge": "binaire",
+    "binaryDiff": "Fichier binaire — aucun diff textuel.",
+    "loadDetailError": "Impossible de charger le commit.",
+    "loadingDetail": "Chargement du commit",
+    "loadingDetailText": "Chargement du commit…",
+    "detailErrorTitle": "Impossible d’ouvrir le commit",
+    "backToCommits": "Retour aux commits",
+    "detailAria": "Détails du commit",
+    "copySha": "Copier le SHA du commit",
+    "shaCopied": "SHA du commit copié",
+    "shaCopyError": "Impossible de copier le SHA",
+    "files_one": "{{count}} fichier",
+    "files_other": "{{count}} fichiers",
+    "collapseDiffs": "Réduire les diffs",
+    "expandDiffs": "Développer les diffs",
+    "truncated": "Diff trop volumineux : le patch a été tronqué par la limite de sortie.",
+    "noFiles": "Ce commit n’a modifié aucun fichier (commit de fusion ou vide).",
+    "header": "Historique des commits",
+    "all": "tous",
+    "graphAria": "Graphe des commits de l’espace de travail",
+    "toolbarAria": "Barre d’outils de l’historique des commits",
+    "searchAria": "Rechercher des commits",
+    "searchPlaceholder": "Rechercher un message, un auteur ou un SHA",
+    "clearSearch": "Effacer la recherche",
+    "filterAria": "Filtrer les commits",
+    "filterAllAuthors": "Tous les auteurs",
+    "filterAllRefs": "Branche actuelle (HEAD)",
+    "filterAllBranches": "Toutes les branches",
+    "filterAuthorTitle": "Auteur",
+    "filterRefTitle": "Révision",
+    "filterMergesOnly": "Fusions uniquement",
+    "filterNoResults": "Aucun commit ne correspond aux filtres",
+    "viewAria": "Vue de l’historique",
+    "viewList": "Liste",
+    "viewGraph": "Graphe",
+    "refresh": "Actualiser les commits",
+    "openDiff": "Ouvrir le diff",
+    "createBranch": "Créer une branche depuis le commit",
+    "branchDialogTitle": "Créer une branche depuis le commit",
+    "branchDialogDescription": "La nouvelle branche commence à {{hash}}.",
+    "branchNameLabel": "Nom de la branche",
+    "branchNamePlaceholder": "feat/my-branch",
+    "branchCreate": "Créer et basculer",
+    "branchCancel": "Annuler",
+    "branchSuccess": "Branche {{name}} créée",
+    "branchError": "Impossible de créer la branche"
+  },
+  "store": {
+    "approvalUnavailable": "Cette approbation n’est plus disponible",
+    "refreshing": "Mise à jour de l’état de la session…",
+    "approvalError": "Impossible de répondre à l’approbation",
+    "answerError": "Impossible d’envoyer la réponse",
+    "mcpSetupExpired": "Cette demande de configuration MCP a expiré. Demandez à l’agent de rouvrir la carte de configuration ou modifiez le serveur dans les Paramètres.",
+    "permissionError": "Impossible de changer le mode d’autorisation",
+    "planModeError": "Impossible de changer le mode Plan",
+    "creatorModeError": "Impossible de changer le mode Créateur de plugins",
+    "goalCreateError": "Impossible de créer l’objectif",
+    "goalChanged": "L’objectif a changé lors d’une autre action",
+    "goalUpdateError": "Impossible de mettre à jour l’objectif",
+    "jobKillError": "Impossible d’arrêter le processus",
+    "turnReverted": "Tour rétabli",
+    "turnRevertError": "Impossible de rétablir le tour",
+    "fileReverted": "Fichier rétabli : {{path}}",
+    "fileRevertError": "Impossible de rétablir le fichier",
+    "compactError": "Impossible de compacter le contexte"
+  },
+  "github": {
+    "actionError": "Échec de l’action GitHub",
+    "actions": "Actions",
+    "apply": "Appliquer",
+    "cancel": "Annuler",
+    "checks": {
+      "failure": "Échec des vérifications",
+      "neutral": "Vérifications neutres",
+      "none": "Aucune vérification",
+      "pending": "Vérifications en cours",
+      "success": "Vérifications réussies"
+    },
+    "comments": {
+      "delete": "Supprimer le commentaire",
+      "deleted": "Commentaire supprimé",
+      "empty": "Aucun commentaire pour l’instant",
+      "error": "Impossible d’envoyer le commentaire",
+      "placeholder": "Écrire un commentaire…",
+      "submit": "Commenter",
+      "updated": "Commentaire mis à jour",
+      "confirmDelete": "Supprimer ce commentaire ?",
+      "edit": "Modifier",
+      "save": "Enregistrer"
+    },
+    "connect": {
+      "createToken": "Créer un jeton",
+      "description": "Zylara communique avec GitHub depuis le backend ; le jeton est stocké dans le fichier d’identifiants de cette machine.",
+      "disconnected": "GitHub non connecté",
+      "error": "Impossible de se connecter à GitHub",
+      "placeholder": "ghp_… ou github_pat_…",
+      "requiredDescription": "Connectez un compte GitHub pour lister les pull requests et les issues de ce dépôt.",
+      "scopes": "Nécessite la portée repo (plus read:org pour les équipes).",
+      "submit": "Connecter",
+      "success": "Connecté en tant que {{login}}",
+      "title": "Connecter GitHub",
+      "tokenLabel": "Jeton d’accès personnel"
+    },
+    "emptyOptions": "Rien à sélectionner",
+    "filters": {
+      "all": "Tout",
+      "anyLabel": "N’importe quel libellé",
+      "anyMilestone": "N’importe quel jalon",
+      "assignedToMe": "Assignés à moi",
+      "closeReason": "Motif de clôture",
+      "closed": "Fermés",
+      "label": "Libellé",
+      "milestone": "Jalon",
+      "mine": "Les miens",
+      "open": "Ouverts",
+      "reasonCompleted": "Terminé",
+      "reasonNotPlanned": "Non prévu",
+      "reviewRequested": "Relecture demandée",
+      "searchPlaceholder": "Rechercher par titre…",
+      "sort": "Tri",
+      "sortComments": "Plus de commentaires",
+      "sortCreated": "Les plus récents",
+      "sortUpdated": "Mis à jour récemment",
+      "state": "État"
+    },
+    "issue": {
+      "activity": {
+        "assigned": "a assigné {{assignee}}",
+        "closed": "a fermé cette issue",
+        "crossReferenced": "a mentionné cela dans",
+        "demilestoned": "a retiré le jalon {{milestone}}",
+        "empty": "Aucune activité pour l’instant",
+        "labeled": "a ajouté le libellé {{label}}",
+        "locked": "a verrouillé la conversation",
+        "milestoned": "a ajouté le jalon {{milestone}}",
+        "pinned": "a épinglé cette issue",
+        "referenced": "a référencé cela dans le commit",
+        "renamed": "a renommé l’issue de {{from}} en {{to}}",
+        "reopened": "a rouvert cette issue",
+        "truncated": "L’activité plus ancienne est masquée (limite de pagination)",
+        "unassigned": "a désassigné {{assignee}}",
+        "unlabeled": "a retiré le libellé {{label}}",
+        "unlocked": "a déverrouillé la conversation",
+        "unpinned": "a désépinglé cette issue"
+      },
+      "aria": "Issue #{{number}}",
+      "closeAction": "Fermer l’issue",
+      "closeCompleted": "Terminé",
+      "closed": "Issue fermée",
+      "closeDescription": "Le motif est enregistré dans l’historique de l’issue.",
+      "closeNotPlanned": "Non prévu",
+      "closeReason": "Motif",
+      "edit": "Modifier l’issue",
+      "editDescription": "Mettre à jour le titre et la description.",
+      "linkedPulls": "Pull requests liées",
+      "lock": "Verrouiller la conversation",
+      "locked": "Verrouillée",
+      "lockedSuccess": "Conversation verrouillée",
+      "milestone": "Jalon",
+      "noBody": "Aucune description",
+      "noMilestone": "Aucun jalon",
+      "notFound": "Issue introuvable",
+      "reopenAction": "Rouvrir l’issue",
+      "reopened": "Issue rouverte",
+      "sections": "Sections de l’issue",
+      "tabs": {
+        "activity": "Activité",
+        "conversation": "Conversation"
+      },
+      "unlock": "Déverrouiller la conversation",
+      "unlockedSuccess": "Conversation déverrouillée",
+      "updateError": "Impossible de mettre à jour l’issue"
+    },
+    "issues": {
+      "emptyDescription": "Aucune issue ne correspond à ces filtres.",
+      "emptyTitle": "Aucune issue",
+      "new": "Nouvelle issue",
+      "title": "Issues"
+    },
+    "loading": "Chargement depuis GitHub…",
+    "menu": {
+      "account": "Compte",
+      "connect": "Connecter GitHub…",
+      "disconnect": "Déconnecter",
+      "issues": "Issues",
+      "newIssue": "Nouvelle issue…",
+      "newPullRequest": "Nouvelle pull request…",
+      "pullRequests": "Pull requests",
+      "title": "GitHub"
+    },
+    "newIssue": {
+      "assignees": "Assignés",
+      "assigneesCount": "{{count}} sélectionnés",
+      "body": "Description",
+      "bodyPlaceholder": "Décrivez le problème ou la suggestion (Markdown)",
+      "description": "Crée l’issue dans ce dépôt.",
+      "error": "Impossible de créer l’issue",
+      "labels": "Libellés",
+      "labelsCount": "{{count}} sélectionnés",
+      "submit": "Créer l’issue",
+      "success": "Issue #{{number}} créée",
+      "title": "Nouvelle issue"
+    },
+    "newPr": {
+      "base": "Branche de base",
+      "body": "Description",
+      "bodyPlaceholder": "Expliquez la modification (Markdown)",
+      "description": "Ouvre une pull request depuis une branche déjà poussée sur le dépôt distant.",
+      "draft": "Créer comme brouillon",
+      "error": "Impossible de créer la pull request",
+      "fieldTitle": "Titre",
+      "head": "Branche source",
+      "missing": "Poussez la branche source avant d’ouvrir la pull request",
+      "submit": "Créer la pull request",
+      "success": "Pull request #{{number}} créée",
+      "title": "Nouvelle pull request",
+      "titlePlaceholder": "Résumé court de la modification"
+    },
+    "openOnGitHub": "Ouvrir sur GitHub",
+    "pagination": {
+      "next": "Suivant",
+      "page": "Page {{page}}",
+      "previous": "Précédent"
+    },
+    "pr": {
+      "aria": "Pull request #{{number}}",
+      "assignees": "Assignés",
+      "checkout": "Extraire la branche",
+      "checkoutSuccess": "Branche {{branch}} extraite",
+      "checks": {
+        "contexts": "Vérifications de statut",
+        "details": "Détails",
+        "empty": "Aucune vérification signalée",
+        "runs": "Vérifications",
+        "state": {
+          "failure": "Échoué",
+          "neutral": "Neutre",
+          "pending": "En cours",
+          "success": "Réussi"
+        },
+        "summary": "{{passed}} réussies · {{failed}} échouées · {{pending}} en attente"
+      },
+      "clearAssignees": "Effacer les assignés",
+      "clearLabels": "Effacer les libellés",
+      "clearReviewers": "Effacer les relecteurs",
+      "closeAction": "Fermer la pull request",
+      "closed": "Pull request fermée",
+      "convertToDraft": "Convertir en brouillon",
+      "draftSuccess": "Pull request convertie en brouillon",
+      "commits": {
+        "empty": "Aucun commit"
+      },
+      "edit": "Modifier la pull request",
+      "editDescription": "Mettre à jour le titre, la description et la branche de base.",
+      "fileCount": "{{count}} fichiers",
+      "files": {
+        "binary": "Binaire ou trop volumineux pour être affiché",
+        "empty": "Aucun fichier modifié",
+        "truncated": "Certains fichiers modifiés ou diffs sont masqués (limite de fichiers ou budget de taille)"
+      },
+      "labels": "Libellés",
+      "merge": {
+        "behind": "Cette branche n’est pas à jour par rapport à la branche de base",
+        "branchDeleted": "La branche source a été supprimée",
+        "branchNotDeleted": "La branche source n’a pas pu être supprimée",
+        "checking": "Vérification de la possibilité de fusion…",
+        "commitMessage": "Message de commit",
+        "commitTitle": "Titre du commit",
+        "conflicts": "Cette pull request présente des conflits",
+        "deleteBranch": "Supprimer la branche source après la fusion",
+        "merge": "Créer un commit de fusion",
+        "method": "Méthode",
+        "notMergeable": "GitHub indique que cette pull request ne peut pas être fusionnée",
+        "options": "Options de fusion",
+        "rebase": "Rebaser et fusionner",
+        "squash": "Squasher et fusionner",
+        "submit": "Fusionner",
+        "success": "Pull request fusionnée"
+      },
+      "noBody": "Aucune description",
+      "notFound": "Pull request introuvable",
+      "ready": "Marquer comme prête pour la relecture",
+      "readySuccess": "Pull request prête pour la relecture",
+      "reopenAction": "Rouvrir la pull request",
+      "reopened": "Pull request rouverte",
+      "review": "Relecture",
+      "reviewApprove": "Approuver",
+      "reviewBody": "Commentaire de relecture",
+      "reviewComment": "Commenter uniquement",
+      "reviewDescription": "Soumettre une relecture à cette pull request.",
+      "reviewDecision": {
+        "approved": "Approuvée",
+        "blocked": "Modifications demandées : GitHub peut bloquer la fusion jusqu’à ce que la relecture soit mise à jour",
+        "changes_requested": "Modifications demandées",
+        "review_required": "Relecture requise",
+        "summary": "{{approved}} approuvées · {{changes}} modifications demandées"
+      },
+      "reviewError": "Impossible de soumettre la relecture",
+      "reviewers": "Relecteurs",
+      "reviewRequestChanges": "Demander des modifications",
+      "reviewsTitle": "Relectures",
+      "reviewSubmit": "Soumettre la relecture",
+      "reviewSuccess": "Relecture soumise",
+      "saved": "Enregistré",
+      "sections": "Sections de la pull request",
+      "tabs": {
+        "checks": "Vérifications",
+        "commits": "Commits",
+        "conversation": "Conversation",
+        "files": "Fichiers"
+      },
+      "tabTitle": "Pull request",
+      "updateBranch": "Mettre à jour la branche",
+      "updateBranchSuccess": "Branche mise à jour",
+      "updateError": "Impossible de mettre à jour la pull request"
+    },
+    "prs": {
+      "emptyDescription": "Aucune pull request ne correspond à ces filtres.",
+      "emptyTitle": "Aucune pull request",
+      "new": "Nouvelle pull request",
+      "title": "Pull requests"
+    },
+    "refresh": "Actualiser",
+    "repoUnknown": "Aucun dépôt GitHub",
+    "retry": "Réessayer",
+    "review": {
+      "approved": "Approuvée",
+      "changesRequested": "Modifications demandées",
+      "commented": "Commentée",
+      "dismissed": "Rejetée",
+      "pending": "En attente"
+    },
+    "save": "Enregistrer",
+    "state": {
+      "closed": "Fermée",
+      "completed": "Terminé",
+      "draft": "Brouillon",
+      "merged": "Fusionnée",
+      "notPlanned": "Non prévu",
+      "open": "Ouverte"
+    },
+    "users": {
+      "empty": "Aucun utilisateur disponible"
+    },
+    "form": {
+      "title": "Titre",
+      "body": "Description"
+    },
+    "pickers": {
+      "clear": "Effacer la sélection"
+    }
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "window": {
+    "install": "Installer Zylara",
+    "uninstall": "Désinstaller Zylara"
+  },
+  "loading": {
+    "spinner": "Chargement de l’installateur",
+    "preparing": "Préparation de l’installateur…"
+  },
+  "screens": {
+    "welcome": "Bienvenue",
+    "scope": "Portée",
+    "location": "Destination",
+    "options": "Options",
+    "progress": "Installation",
+    "progressUninstall": "Désinstallation",
+    "finish": "Terminé",
+    "confirmUninstall": "Supprimer",
+    "error": "Erreur"
+  },
+  "shell": {
+    "close": "Fermer l’installateur",
+    "steps": "Étapes",
+    "mode": {
+      "install": "Installation",
+      "uninstall": "Désinstallation"
+    },
+    "local": {
+      "title": "Installation locale",
+      "description": "Vos données restent sur cet ordinateur. Rien ne nous est envoyé."
+    }
+  },
+  "language": {
+    "label": "Langue"
+  },
+  "common": {
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "back": "Retour",
+    "continue": "Continuer",
+    "openLog": "Ouvrir le journal"
+  },
+  "welcome": {
+    "eyebrowUpdate": "Mise à jour",
+    "eyebrowWelcome": "Bienvenue",
+    "titleUpdate": "Mettre à jour Zylara",
+    "titleInstall": "Installer Zylara",
+    "subtitle": "Chat pour ordinateur avec agents, documents et code.",
+    "versionAvailable": "Version {{version}} disponible",
+    "version": "Version {{version}}",
+    "currentInstall": "Installation actuelle\u00A0: {{version}} dans {{path}}",
+    "duration": "L’installation prend moins d’une minute.",
+    "badgeUpdate": "Mise à jour",
+    "badgeReady": "Prêt",
+    "features": {
+      "models": {
+        "title": "Vos modèles",
+        "description": "OpenCode, OpenAI et Anthropic au même endroit."
+      },
+      "local": {
+        "title": "Priorité au local",
+        "description": "Conversations et fichiers restent sur votre ordinateur."
+      },
+      "complete": {
+        "title": "Complet",
+        "description": "Bibliothèque, code, terminal et compétences inclus."
+      },
+      "updates": {
+        "title": "Mises à jour faciles",
+        "description": "Lancez le nouvel installateur quand vous voulez."
+      }
+    },
+    "keepData": "La mise à jour conserve vos conversations, fichiers, paramètres et clés API.",
+    "hint": "En continuant, vous pourrez choisir où et pour qui installer.",
+    "update": "Mettre à jour Zylara",
+    "continue": "Continuer"
+  },
+  "scope": {
+    "eyebrow": "Étape 1 sur 3",
+    "title": "Pour qui installons-nous\u00A0?",
+    "description": "Choisissez la portée. L’option pour moi ne demande pas de droits administrateur\u00A0; l’option pour tous les utilisateurs rend Zylara disponible pour tout compte de cet ordinateur.",
+    "radiogroup": "Portée de l’installation",
+    "user": {
+      "title": "Pour moi uniquement",
+      "description": "Installe dans {{path}}. Ne demande pas de droits administrateur."
+    },
+    "machine": {
+      "title": "Pour tous les utilisateurs",
+      "description": "Installe dans {{path}}. Windows demandera des droits administrateur."
+    },
+    "elevateWarning": "Si vous continuez, l’installateur va rouvrir avec des droits administrateur pour créer les raccourcis et enregistrer l’application pour tous les utilisateurs.",
+    "conflicting": {
+      "title": "Une installation existe déjà dans une autre portée.",
+      "description": "{{scope}} dans {{path}} (v{{version}}). Supprimez cette installation avant de continuer."
+    },
+    "hint": "Vous pourrez changer de dossier à l’étape suivante."
+  },
+  "location": {
+    "eyebrow": "Étape 2 sur 3",
+    "title": "Où installer\u00A0?",
+    "description": "Le dossier sera créé s’il n’existe pas encore. Zylara a besoin d’un lecteur local pour la base de données et les points de contrôle.",
+    "label": "Dossier d’installation",
+    "browse": "Parcourir…",
+    "browseTitle": "Choisir le dossier d’installation",
+    "scope": "Portée",
+    "required": "Espace requis",
+    "free": "{{size}} libres sur le lecteur de destination.",
+    "adminWarning": "Le dossier Program Files exige des droits administrateur.",
+    "hint": "Les données de vos conversations sont conservées séparément du dossier de l’application."
+  },
+  "options": {
+    "eyebrowUpdate": "Mise à jour",
+    "eyebrow": "Étape 3 sur 3",
+    "titleUpdate": "Confirmer la mise à jour",
+    "title": "Ajuster les détails",
+    "descriptionUpdate": "Zylara {{version}} sera installé par-dessus la version {{existingVersion}}. Vos données seront préservées.",
+    "description": "Choisissez comment Zylara doit apparaître dans Windows. Vous pourrez modifier les raccourcis plus tard dans le dossier d’installation.",
+    "conflicting": {
+      "title": "Il existe une autre installation de Zylara.",
+      "description": "{{scope}} dans {{path}} (v{{version}}). Supprimez cette installation avant de continuer."
+    },
+    "running": {
+      "title": "Zylara est ouvert",
+      "description": "Fermez l’application avant de continuer pour éviter des fichiers verrouillés.",
+      "close": "Fermer maintenant"
+    },
+    "desktopShortcut": {
+      "title": "Raccourci sur le Bureau",
+      "description": "Crée un raccourci pour ouvrir Zylara."
+    },
+    "startMenuShortcut": {
+      "title": "Raccourci du menu Démarrer",
+      "description": "Ajoute Zylara au menu Démarrer et à la recherche Windows."
+    },
+    "launchAfterInstall": {
+      "title": "Ouvrir Zylara une fois terminé",
+      "description": "Lance l’application dès que l’installation est terminée."
+    },
+    "destination": "Destination\u00A0:",
+    "scope": "Portée\u00A0:",
+    "hintElevate": "Lors de l’installation, Windows demandera des droits administrateur.",
+    "hintDefault": "L’installation ne supprime ni ne modifie vos conversations existantes.",
+    "installUpdate": "Mettre à jour maintenant",
+    "install": "Installer Zylara"
+  },
+  "progress": {
+    "eyebrowUninstall": "Suppression",
+    "eyebrow": "Installation",
+    "titleUninstall": "Suppression de Zylara",
+    "title": "Installation de Zylara",
+    "description": "Gardez cette fenêtre ouverte. L’installateur applique les modifications en toute sécurité.",
+    "preparing": "Préparation…",
+    "progressUninstall": "Progression de la désinstallation",
+    "progress": "Progression de l’installation",
+    "details": "Détails de l’installation",
+    "noDetails": "Aucun détail pour l’instant.",
+    "hint": "Vous pouvez annuler avant le début de la copie des fichiers."
+  },
+  "finish": {
+    "titleUninstall": "Zylara supprimé",
+    "titleLaunched": "Tout est prêt",
+    "titleDone": "Installation terminée",
+    "descriptionUninstallPurge": "L’application et les données de l’utilisateur ont été supprimées de cet ordinateur.",
+    "descriptionUninstall": "L’application a été supprimée. Vos conversations, fichiers et paramètres ont été conservés.",
+    "descriptionLaunched": "Zylara a été installé et est déjà ouvert. Beau travail\u00A0!",
+    "descriptionDone": "Zylara est prêt à l’emploi. Vous pouvez l’ouvrir maintenant ou depuis le bureau.",
+    "openLaunched": "Ouvrir Zylara",
+    "open": "Ouvrir Zylara maintenant",
+    "openFolder": "Ouvrir le dossier"
+  },
+  "uninstall": {
+    "eyebrow": "Désinstallation",
+    "title": "Supprimer Zylara\u00A0?",
+    "description": "L’application sera supprimée de cet ordinateur. Vous pouvez choisir si les conversations, fichiers et paramètres doivent aussi être supprimés.",
+    "purge": {
+      "label": "Supprimer aussi mes données",
+      "description": "Supprime les conversations, pièces jointes, artefacts, paramètres et clés API enregistrés sur cet ordinateur. Cette action est irréversible."
+    },
+    "purgeWarning": "Les clés API seront supprimées. Vous devrez les configurer à nouveau si vous réinstallez Zylara.",
+    "dataTitle": "Données sur cet ordinateur",
+    "dataKept": "conservées",
+    "dataRemoved": "supprimées",
+    "runningNote": "Zylara est ouvert. Le désinstalleur le ferme avant de supprimer les fichiers, pour que rien ne reste verrouillé.",
+    "infoConfirm": "Confirmez à nouveau pour supprimer l’application et toutes les données de l’utilisateur actuel. Cette action est définitive.",
+    "infoNext": "À l’étape suivante, vous confirmerez la suppression des données. Vos fichiers restent protégés d’ici là.",
+    "infoDefault": "Vos conversations, fichiers et paramètres sont conservés par défaut.",
+    "hint": "La suppression de l’application n’affecte pas les autres comptes de cet ordinateur.",
+    "confirm": "Confirmer la suppression",
+    "remove": "Supprimer Zylara"
+  },
+  "uninstallIntro": {
+    "eyebrow": "Désinstalleur",
+    "title": "Désinstaller Zylara",
+    "description": "Supprimez l’application de cet ordinateur. Vos conversations et fichiers sont conservés sauf si vous demandez leur suppression.",
+    "version": "Zylara {{version}}",
+    "size": "Sur le disque",
+    "location": "Installé pour",
+    "keepsTitle": "Conservé par défaut",
+    "keepsItem": "Conversations, pièces jointes, artefacts, paramètres et clés API.",
+    "keepsKeys": "Réinstaller Zylara plus tard restaure tout exactement tel quel.",
+    "removesTitle": "Toujours supprimé",
+    "removesApp": "Les fichiers de l’application dans le dossier d’installation.",
+    "removesRegistry": "Les raccourcis du menu Démarrer et du bureau, ainsi que l’entrée Applications et fonctionnalités.",
+    "hint": "Rien n’est supprimé tant que vous n’avez pas confirmé sur l’écran suivant.",
+    "continue": "Continuer"
+  },
+  "errorScreen": {
+    "eyebrow": "Un problème est survenu",
+    "titleUninstall": "Impossible de supprimer",
+    "title": "Impossible d’installer",
+    "description": "L’opération a été interrompue. Consultez les détails ci-dessous et réessayez.",
+    "problem": "L’installateur a rencontré un problème",
+    "unknown": "Erreur inconnue.",
+    "technical": "Détails techniques",
+    "logFallback": "Consulter le journal complet.",
+    "hint": "Le journal complet se trouve dans le dossier temporaire de Windows.",
+    "retry": "Réessayer"
+  },
+  "errors": {
+    "generic": "Impossible de terminer l’opération.",
+    "notInstalled": "Zylara n’est pas installé pour cet utilisateur.",
+    "loadTitle": "Impossible d’ouvrir l’installateur"
+  },
+  "steps": {
+    "install": {
+      "prepare": "Valider la destination et les autorisations",
+      "closeApp": "Fermer Zylara en cours d’exécution",
+      "copy": "Copier les fichiers de l’application",
+      "shortcuts": "Créer les raccourcis",
+      "register": "Enregistrer le désinstalleur",
+      "launch": "Démarrer Zylara"
+    },
+    "uninstall": {
+      "prepare": "Valider l’installation",
+      "closeApp": "Fermer Zylara en cours d’exécution",
+      "removeFiles": "Supprimer les fichiers de l’application",
+      "removeRegistry": "Supprimer le registre et les raccourcis",
+      "removeData": "Supprimer les données de l’utilisateur",
+      "cleanup": "Terminer"
+    }
+  },
+  "scopeLabel": {
+    "user": "Pour moi uniquement",
+    "machine": "Tous les utilisateurs"
+  },
+  "pathError": {
+    "empty": "Choisissez un dossier d’installation.",
+    "absolute": "Utilisez un chemin absolu sur un lecteur local, comme C:\\Program Files\\Zylara.",
+    "parent": "Le chemin ne peut pas contenir «\u00A0..\u00A0».",
+    "root": "Choisissez un dossier dans le lecteur, et non la racine."
+  }
+}

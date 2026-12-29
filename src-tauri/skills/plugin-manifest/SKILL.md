@@ -2210,7 +2210,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
 - `promptSections`: package-relative `file`; requires `agent.prompt`; each
   section is capped by the contract prompt limits.
 - `skills`: package-relative skill directories; requires `agent.skills`.
-- `locales`: package-relative locale directories; `locales/{en,pt-BR,es,zh-CN}.json`.
+- `locales`: package-relative locale directories; `locales/{en,pt-BR,es,zh-CN,fr}.json`.
 - `providers`: `baseUrl` must be HTTPS; at least one model; model ids/names
   non-empty; only `openai-chat` protocol; `providers` permission.
 - `artifactViewers`: unique ids, non-empty MIME types, `entry` (sandbox) or

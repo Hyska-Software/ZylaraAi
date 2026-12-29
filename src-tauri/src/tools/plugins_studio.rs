@@ -569,6 +569,7 @@ fn write_locales(plugin_dir: &Path, name: &str) -> anyhow::Result<()> {
         ("pt-BR", "Abrir"),
         ("es", "Abrir"),
         ("zh-CN", "打开"),
+        ("fr", "Ouvrir"),
     ] {
         std::fs::write(
             plugin_dir.join("locales").join(format!("{locale}.json")),

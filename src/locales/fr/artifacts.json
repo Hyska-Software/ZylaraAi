@@ -1,0 +1,289 @@
+{
+  "kinds": {
+    "markdown": {
+      "label": "Markdown",
+      "description": "Document Markdown"
+    },
+    "code": {
+      "label": "Code",
+      "description": "Fichier de code source"
+    },
+    "text": {
+      "label": "Texte",
+      "description": "Texte brut"
+    },
+    "html": {
+      "label": "HTML",
+      "description": "Page HTML"
+    },
+    "csv": {
+      "label": "CSV",
+      "description": "Feuille de calcul CSV"
+    },
+    "json": {
+      "label": "JSON",
+      "description": "Données JSON"
+    },
+    "svg": {
+      "label": "SVG",
+      "description": "Graphique vectoriel"
+    },
+    "image": {
+      "label": "Image",
+      "description": "Image"
+    },
+    "pdf": {
+      "label": "PDF",
+      "description": "Document PDF"
+    },
+    "docx": {
+      "label": "Document",
+      "description": "Document Word"
+    },
+    "xlsx": {
+      "label": "Feuille de calcul",
+      "description": "Feuille de calcul Excel"
+    },
+    "pptx": {
+      "label": "Présentation",
+      "description": "Présentation PowerPoint"
+    },
+    "audio": {
+      "label": "Audio",
+      "description": "Fichier audio"
+    },
+    "video": {
+      "label": "Vidéo",
+      "description": "Fichier vidéo"
+    },
+    "archive": {
+      "label": "Archive",
+      "description": "Paquet ZIP"
+    },
+    "binary": {
+      "label": "Fichier",
+      "description": "Fichier binaire"
+    }
+  },
+  "card": {
+    "open": "Ouvrir",
+    "openNamed": "Ouvrir {{name}}",
+    "previewAlt": "Aperçu de {{name}}",
+    "openExternalNamed": "Ouvrir {{name}} dans l’application par défaut",
+    "saveAs": "Enregistrer sous…",
+    "saveNamed": "Enregistrer {{name}} sous…",
+    "saveSuccess": "Fichier enregistré",
+    "saveError": "Impossible d’enregistrer le fichier",
+    "openError": "Impossible d’ouvrir le fichier",
+    "subtitle": "{{kind}} · {{size}}",
+    "share": "Partager avec l’agent",
+    "shareNamed": "Partager {{name}} avec un agent",
+    "shareSuccess": "Fichier partagé avec l’agent"
+  },
+  "share": {
+    "title": "Partager avec un agent",
+    "description": "Copie ce fichier dans l’espace de travail de l’agent sélectionné. La copie est explicite et consignée dans la piste d’audit.",
+    "target": "Conversation d’agent cible",
+    "path": "Chemin de destination",
+    "pathPlaceholder": "reports/relatorio.pdf",
+    "pathHint": "Relatif à l’espace de travail de l’agent. Les chemins absolus et la remontée dans les dossiers parents sont refusés.",
+    "empty": "Aucune conversation d’agent disponible",
+    "unknownAgent": "Agent inconnu",
+    "cancel": "Annuler",
+    "confirm": "Copier le fichier"
+  },
+  "list": {
+    "ariaLabel": "Artefacts de la conversation",
+    "emptyTitle": "Aucun artefact dans cette conversation",
+    "emptyDescription": "Lorsque le modèle crée un fichier, il apparaît ici avec un aperçu et des actions."
+  },
+  "preview": {
+    "errorTitle": "Impossible de charger l’aperçu"
+  },
+  "panel": {
+    "title": "Artefacts",
+    "ariaLabel": "Panneau des artefacts",
+    "close": "Fermer",
+    "closeLabel": "Fermer le panneau des artefacts",
+    "viewList": "Voir la liste",
+    "viewListLabel": "Voir la liste des artefacts",
+    "previous": "Artefact précédent",
+    "next": "Artefact suivant",
+    "saveAs": "Enregistrer sous…",
+    "openExternal": "Ouvrir dans l’application par défaut",
+    "delete": "Supprimer",
+    "deleteLabel": "Supprimer l’artefact",
+    "deleteConfirm": "Supprimer «\u00a0{{name}}\u00a0»\u00a0? Cette action est irréversible.",
+    "deleteSuccess": "Artefact supprimé",
+    "deleteError": "Impossible de supprimer l’artefact",
+    "loading": "Chargement de l’artefact…",
+    "loadingLabel": "Chargement de l’artefact",
+    "loadErrorTitle": "Impossible de charger l’artefact",
+    "noContent": "Contenu de l’artefact introuvable.",
+    "retry": "Réessayer",
+    "count_one": "{{current}} sur {{total}} artefact",
+    "count_other": "{{current}} sur {{total}} artefacts",
+    "createdAt": "Créé le {{date}}",
+    "listHint": "Sélectionnez «\u00a0Ouvrir\u00a0» pour voir l’aperçu",
+    "listCount_one": "{{count}} artefact",
+    "listCount_other": "{{count}} artefacts",
+    "countUnknown_one": "— artefact",
+    "countUnknown_other": "— artefacts",
+    "dockedTooltip": "Afficher le panneau en flottant au-dessus de la conversation",
+    "overlayTooltip": "Ancrer le panneau à côté de la conversation",
+    "dockDisabledTooltip": "Élargissez la fenêtre pour ancrer le panneau",
+    "resize": "Redimensionner le panneau des artefacts"
+  },
+  "code": {
+    "toolbar": "Contrôles du code",
+    "wrap": "Retour à la ligne",
+    "noWrap": "Défilement horizontal",
+    "empty": "Rien à afficher.",
+    "lineCount_one": "{{count}} ligne",
+    "lineCount_other": "{{count}} lignes"
+  },
+  "csv": {
+    "empty": "CSV vide.",
+    "truncated": "Affichage des {{shown}} premières lignes sur {{total}}."
+  },
+  "markdown": {
+    "viewAria": "Mode d’affichage Markdown",
+    "document": "Document",
+    "code": "Code",
+    "previewAria": "Aperçu Markdown",
+    "empty": "Markdown vide."
+  },
+  "json": {
+    "viewAria": "Mode d’affichage JSON",
+    "tree": "Arborescence",
+    "code": "Code",
+    "empty": "JSON vide.",
+    "noJson": "Aucun contenu JSON à afficher.",
+    "invalid": "JSON invalide — affichage du contenu d’origine.",
+    "treeAria": "Arborescence JSON de {{name}}",
+    "treeLabel": "Arborescence JSON",
+    "truncated": "Aperçu tronqué — JSON trop volumineux",
+    "lineCount_one": "{{count}} ligne",
+    "lineCount_other": "{{count}} lignes",
+    "items_one": "{{count}} élément",
+    "items_other": "{{count}} éléments",
+    "keys_one": "{{count}} clé",
+    "keys_other": "{{count}} clés",
+    "characters_one": "({{count}} caractère)",
+    "characters_other": "({{count}} caractères)",
+    "expand": "Développer {{label}}",
+    "collapse": "Réduire {{label}}"
+  },
+  "archive": {
+    "loading": "Lecture de l’archive…",
+    "empty": "Archive vide.",
+    "listError": "Impossible de lister les entrées de l’archive.",
+    "summaryTitle": "Résumé du contenu",
+    "entriesAria": "Entrées de l’archive",
+    "summary_one": "{{count}} fichier · {{size}}",
+    "summary_other": "{{count}} fichiers · {{size}}",
+    "directorySummary_one": " · {{count}} dossier",
+    "directorySummary_other": " · {{count}} dossiers",
+    "showing": "Affichage de {{shown}} entrées sur {{total}}",
+    "files_one": "{{count}} fichier",
+    "files_other": "{{count}} fichiers",
+    "folders_one": "{{count}} dossier",
+    "folders_other": "{{count}} dossiers"
+  },
+  "binary": {
+    "saveAs": "Enregistrer sous…",
+    "open": "Ouvrir",
+    "retry": "Réessayer",
+    "previewUnavailable": "aperçu indisponible",
+    "subtitle": "{{kind}} · {{size}}",
+    "subtitleUnavailable": "{{kind}} · {{size}} · aperçu indisponible",
+    "subtitleWithFormat": "{{kind}} · {{format}} · {{size}}",
+    "subtitleWithFormatUnavailable": "{{kind}} · {{format}} · {{size}} · aperçu indisponible",
+    "readError": "Impossible de lire les premiers octets\u00a0: {{message}}",
+    "readingBytes": "Lecture des premiers octets",
+    "readingBytesEllipsis": "Lecture des premiers octets…",
+    "firstBytesAria": "Premiers octets du fichier",
+    "firstBytes": "{{count}} premiers octets",
+    "totalSize": "{{size}} au total",
+    "hexdumpLabel": "Premiers {{count}} octets du fichier {{name}}"
+  },
+  "hexdump": {
+    "defaultLabel": "Dump hexadécimal des premiers octets",
+    "empty": "Aucun octet à afficher."
+  },
+  "audio": {
+    "largeDetail": "Fichier trop volumineux pour une lecture intégrée\u00a0; utilisez Ouvrir/Enregistrer.",
+    "fileSizeTitle": "Taille du fichier",
+    "durationTitle": "Durée de l’audio",
+    "durationUnknown": "Durée —",
+    "playerAria": "Lecteur audio de {{name}}",
+    "playError": "Impossible de lire l’audio\u00a0; utilisez Ouvrir/Enregistrer.",
+    "localPlayback": "Lecture locale dans le lecteur natif.",
+    "formatFallback": "AUDIO"
+  },
+  "video": {
+    "fileSizeTitle": "Taille du fichier",
+    "durationTitle": "Durée de la vidéo",
+    "durationUnknown": "Durée —",
+    "playerAria": "Lecteur vidéo de {{name}}",
+    "playError": "Impossible de lire la vidéo\u00a0; utilisez Ouvrir/Enregistrer.",
+    "formatFallback": "VIDÉO"
+  },
+  "image": {
+    "toolbarAria": "Contrôles de l’image",
+    "stageAria": "Vue de l’image",
+    "zoomOut": "Zoom arrière",
+    "zoomIn": "Zoom avant",
+    "dimensionsTitle": "Dimensions de l’image en pixels",
+    "fit": "Ajuster à la fenêtre",
+    "actual": "Taille réelle",
+    "loading": "Chargement de l’image…",
+    "noData": "L’image ne contient aucune donnée à afficher.",
+    "decodeError": "Impossible de décoder l’image.",
+    "svgNotRecognized": "Balisage non reconnu comme SVG\u00a0; affichage en texte.",
+    "svgToolbarAria": "Contrôles SVG",
+    "svgStageAria": "Vue SVG"
+  },
+  "pdf": {
+    "noData": "Ce PDF ne contient pas les données nécessaires à l’aperçu.",
+    "renderErrorTitle": "Impossible d’afficher le PDF",
+    "retry": "Réessayer",
+    "toolbarAria": "Contrôles du PDF",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "pageStatus": "Page {{page}} sur {{total}}",
+    "loadingShort": "Chargement…",
+    "zoomOut": "Zoom arrière",
+    "zoomIn": "Zoom avant",
+    "rendering": "Rendu de la page",
+    "previewAria": "Aperçu du PDF",
+    "loading": "Chargement du PDF",
+    "loadingEllipsis": "Chargement du PDF…",
+    "canvasAria": "Page {{page}} sur {{total}} du PDF {{name}}",
+    "pageRenderError": "Impossible d’afficher cette page.",
+    "cancelled": "Rendu du PDF annulé.",
+    "decodeEmpty": "PDF sans données à afficher."
+  },
+  "docx": {
+    "loading": "Chargement du document…"
+  },
+  "xlsx": {
+    "loading": "Chargement de la feuille de calcul…",
+    "empty": "Feuille de calcul vide.",
+    "noRows": "Aucune ligne de données.",
+    "truncated": "Aperçu tronqué\u00a0: affichage d’une partie seulement des lignes de cette feuille de calcul.",
+    "noSheets": "Le classeur ne contient aucune feuille à afficher.",
+    "tabsAria": "Feuilles du fichier",
+    "sheetDefault": "Feuille {{index}}"
+  },
+  "pptx": {
+    "loading": "Chargement de la présentation…",
+    "empty": "La présentation ne contient aucune diapositive à afficher.",
+    "slide": "Diapositive {{position}}",
+    "withNotes": "avec notes",
+    "slideNoText": "Diapositive sans texte",
+    "notes": "Notes du présentateur\u00a0:",
+    "simplified": "Aperçu simplifié\u00a0: affiche le texte des diapositives sans la disposition ni le thème d’origine.",
+    "slidesAria": "Diapositives de la présentation"
+  }
+}

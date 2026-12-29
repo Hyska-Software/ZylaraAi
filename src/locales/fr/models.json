@@ -1,0 +1,262 @@
+{
+  "effort": {
+    "none": "Désactivé",
+    "minimal": "Minimal",
+    "low": "Faible",
+    "medium": "Moyen",
+    "high": "Élevé",
+    "xhigh": "Très élevé",
+    "max": "Maximum"
+  },
+  "effortDescriptions": {
+    "none": "Aucun raisonnement étendu.",
+    "minimal": "Presque direct\u00A0; le moins de raisonnement.",
+    "low": "Rapide, pour les tâches simples.",
+    "medium": "Un équilibre entre vitesse et profondeur.",
+    "high": "Réfléchit davantage avant de répondre\u00A0; idéal pour les problèmes complexes.",
+    "xhigh": "Effort très élevé\u00A0; réponses plus lentes et plus détaillées.",
+    "max": "L’effort maximal disponible\u00A0; plus lent et plus de jetons.",
+    "fallback": "Ajuste la réflexion du modèle avant sa réponse."
+  },
+  "reasoning": {
+    "shortOff": "désactivé",
+    "shortOn": "activé",
+    "noControl": "Aucun contrôle du raisonnement",
+    "thinkingOff": "Réflexion désactivée",
+    "default": "Par défaut",
+    "thinkingOn": "Réflexion activée",
+    "effortLabel": "Raisonnement {{effort}}",
+    "budget": "Budget {{value}}"
+  },
+  "price": {
+    "free": "Gratuit",
+    "freeShort": "gratuit",
+    "pair": "{{input}} / {{output}}"
+  },
+  "badges": {
+    "free": "Gratuit",
+    "vision": "Vision",
+    "reasoning": "Raisonnement",
+    "open": "Ouvert",
+    "preview": "Aperçu",
+    "unavailable": "Indisponible",
+    "disabled": "Désactivé"
+  },
+  "capabilities": {
+    "free": "Gratuit",
+    "freeTitle": "Modèle gratuit sur la passerelle",
+    "vision": "Vision",
+    "visionTitle": "Accepte {{modalities}}",
+    "attachments": "pièces jointes",
+    "reasoning": "Raisonnement",
+    "reasoningTitle": "Expose un contrôle du mode réflexion",
+    "open": "Ouvert",
+    "openTitle": "Poids ouverts",
+    "preview": "Aperçu",
+    "previewTitle": "Modèle en aperçu",
+    "unavailable": "Indisponible",
+    "unavailableTitle": "Ce modèle n’est pas disponible sur la passerelle",
+    "disabled": "Désactivé",
+    "disabledTitle": "Fournisseur désactivé sur la passerelle"
+  },
+  "family": {
+    "other": "Autre"
+  },
+  "filters": {
+    "favorites": {
+      "label": "Favoris",
+      "title": "Afficher uniquement les modèles favoris"
+    },
+    "vision": {
+      "label": "Vision",
+      "title": "Modèles qui acceptent les images/pièces jointes"
+    },
+    "reasoning": {
+      "label": "Raisonnement",
+      "title": "Modèles dotés d’un contrôle de la réflexion"
+    },
+    "free": {
+      "label": "Gratuit",
+      "title": "Modèles gratuits sur la passerelle"
+    }
+  },
+  "groups": {
+    "favorites": "Favoris",
+    "providerFamily": "{{provider}} · {{family}}"
+  },
+  "budget": {
+    "fast": {
+      "label": "Rapide",
+      "description": "Environ 4\u00A0000 jetons de raisonnement."
+    },
+    "balanced": {
+      "label": "Équilibré",
+      "description": "Environ 8\u00A0000 jetons de raisonnement."
+    },
+    "deep": {
+      "label": "Approfondi",
+      "description": "Environ 16\u00A0000 jetons de raisonnement."
+    },
+    "max": {
+      "label": "Maximum",
+      "description": "Environ 32\u00A0000 jetons de raisonnement."
+    },
+    "custom": {
+      "label": "{{budget}} jetons",
+      "description": "Budget déclaré par le modèle."
+    }
+  },
+  "thinking": {
+    "offLabel": "Désactivé",
+    "offDescription": "Répond directement, sans raisonnement étendu.",
+    "onLabel": "Activé",
+    "onDescription": "Active le raisonnement du modèle, sans réglage de l’effort.",
+    "alwaysEffort": "Ce modèle réfléchit toujours\u00A0; choisissez le niveau d’effort.",
+    "alwaysBudget": "Ce modèle réfléchit toujours\u00A0; choisissez le budget de jetons.",
+    "noControl": "Ce modèle n’expose pas de contrôle du raisonnement.",
+    "noReasoningHint": "Ce modèle n’expose pas de contrôle du raisonnement",
+    "defaultLabel": "Par défaut",
+    "headlineNoControl": "Aucun contrôle du raisonnement",
+    "headlineOff": "Réflexion désactivée",
+    "headlineDefault": "Par défaut du modèle",
+    "headlineEffort": "Raisonnement {{effort}}",
+    "headlineOn": "Réflexion activée",
+    "headlineBudget": "Budget de raisonnement de {{value}} jetons",
+    "budgetK": "{{value}}k",
+    "modeLabel": "Mode réflexion",
+    "backToList": "Retour à la liste des modèles",
+    "empty": "Ce modèle n’expose pas de contrôle du raisonnement.",
+    "budgetLabel": "Budget",
+    "budgetSliderAria": "Budget de raisonnement en jetons",
+    "budgetSliderLabel": "Budget de raisonnement",
+    "budgetRange": "De {{min}} à {{max}} jetons réservés au raisonnement.",
+    "tokens": "{{value}} jetons",
+    "sliderAria": "Niveau de réflexion",
+    "sliderLabel": "Raisonnement",
+    "resetAria": "Réinitialiser le niveau de réflexion sur la valeur par défaut du modèle",
+    "sliderModel": "{{model}}"
+  },
+  "details": {
+    "context": "Contexte",
+    "maxOutput": "Sortie max",
+    "cost": "Coût (1\u00A0M de jetons)",
+    "input": "Entrée",
+    "protocol": "Protocole",
+    "knowledge": "Connaissances jusqu’à",
+    "release": "Sortie"
+  },
+  "modalities": {
+    "text": "Texte",
+    "image": "Image",
+    "pdf": "PDF",
+    "audio": "Audio",
+    "video": "Vidéo"
+  },
+  "protocols": {
+    "openai-chat": "OpenAI Chat",
+    "openai-responses": "OpenAI Responses",
+    "anthropic": "Anthropic Messages",
+    "google": "Google Gemini",
+    "acp": "Agent Client Protocol (ACP)"
+  },
+  "status": {
+    "unavailable": "Indisponible sur la passerelle — il ne peut pas être utilisé.",
+    "disabled": "Fournisseur désactivé sur la passerelle — il ne peut pas être utilisé.",
+    "beta": "Modèle en aperçu\u00A0: il peut changer ou quitter le catalogue.",
+    "free": "Modèle gratuit sur la passerelle, avec des limites d’utilisation."
+  },
+  "keys": {
+    "settings": "Clé configurée",
+    "env": "Clé via une variable d’environnement",
+    "opencodeCli": "Clé OpenCode CLI",
+    "chatgpt": "Compte ChatGPT connecté",
+    "chatgptPlan": "Abonnement ChatGPT connecté",
+    "chatgptExpired": "Session ChatGPT expirée",
+    "noChatgpt": "Aucun compte ChatGPT",
+    "noKey": "Aucune clé API"
+  },
+  "detail": {
+    "emptyTitle": "Sélectionner un modèle",
+    "emptyDescription": "Les détails et le mode réflexion s’affichent ici.",
+    "favoriteAdd": "Ajouter {{name}} aux favoris",
+    "favoriteRemove": "Retirer {{name}} des favoris",
+    "estimated": "Estimé",
+    "estimatedTitle": "Modèle listé par votre compte\u00A0: capacités estimées.",
+    "planIncluded": "Inclus dans votre abonnement ChatGPT",
+    "planUsageNote": "L’utilisation est décomptée de la limite partagée de votre abonnement.",
+    "manageUsage": "Gérer l’utilisation",
+    "accountReauth": "Votre session ChatGPT a expiré. Reconnectez-vous pour continuer à utiliser l’abonnement.",
+    "accountReauthAction": "Se reconnecter",
+    "accountPlanDisabled": "Votre compte ChatGPT est connecté, mais l’utilisation de l’abonnement n’est pas activée pour cette application.",
+    "accountPlanDisabledAction": "Activer l’utilisation de l’abonnement",
+    "accountSignIn": "Connectez votre compte ChatGPT pour utiliser ces modèles avec votre abonnement.",
+    "accountSignInAction": "Connecter le compte ChatGPT",
+    "planNotActive": "L’utilisation de l’abonnement n’est pas activée pour ce compte. Activez-la pour utiliser les modèles sans payer par jeton.",
+    "planNotActiveAction": "Activer l’utilisation de l’abonnement",
+    "missingKey": "Aucune clé API pour {{provider}}. Configurez-la dans Paramètres › Fournisseurs.",
+    "configure": "Configurer",
+    "apiKeyNote": "Vous pouvez aussi utiliser ce fournisseur en collant une clé API OpenAI.",
+    "unavailableTitle": "Indisponible sur la passerelle — il ne peut pas être utilisé.",
+    "disabledTitle": "Désactivé sur la passerelle — il ne peut pas être utilisé."
+  },
+  "row": {
+    "favoriteAdd": "Ajouter {{name}} aux favoris",
+    "favoriteRemove": "Retirer {{name}} des favoris",
+    "favoriteRemoveShort": "Retirer des favoris",
+    "favoriteAddShort": "Ajouter aux favoris",
+    "estimatedTitle": "Modèle listé par votre compte\u00A0: capacités estimées."
+  },
+  "list": {
+    "emptyTitle": "Aucun modèle trouvé",
+    "emptyHint": "Essayez un autre terme ou effacez les filtres."
+  },
+  "search": {
+    "placeholder": "Rechercher des modèles…",
+    "clear": "Effacer la recherche"
+  },
+  "picker": {
+    "title": "Sélectionner un modèle",
+    "description": "Recherchez par nom, famille, identifiant ou capacité et ajustez la réflexion avant de confirmer.",
+    "searchAria": "Rechercher des modèles",
+    "filtersAria": "Filtres de modèles",
+    "planBadge": "Abonnement ChatGPT",
+    "planBadgeTitle": "Modèles inclus dans votre abonnement ChatGPT",
+    "allProviders": "Tous les fournisseurs",
+    "providersAria": "Fournisseurs",
+    "acpBadge": "ACP",
+    "acpTitle": "Agent ACP",
+    "resultsAria": "Résultats de recherche de modèles",
+    "providerModelsAria": "Modèles du fournisseur",
+    "detailsAria": "Détails du modèle",
+    "footerNavigate": "naviguer",
+    "footerUse": "utiliser",
+    "footerClose": "fermer",
+    "inUse": "Utilisé",
+    "useModel": "Utiliser ce modèle",
+    "lockedHint": "Vous pouvez ajuster le mode réflexion avec le bouton ✦ dans la zone de saisie.",
+    "noResultsTitle": "Aucun modèle trouvé",
+    "noResultsHint": "Essayez un autre terme ou ajustez les filtres.",
+    "noModelsTitle": "Aucun modèle disponible",
+    "noModelsHint": "Le catalogue de ce fournisseur est vide pour le moment.",
+    "clearSearchAndFilters": "Effacer la recherche et les filtres",
+    "emptyPillHint": "Essayez un autre terme ou recherchez par fournisseur.",
+    "clearSearch": "Effacer la recherche",
+    "allProvidersTitle": "Recherche dans tous les fournisseurs",
+    "modelsAria": "Modèles",
+    "providerAria": "Fournisseur",
+    "thinkingStep": "appliquer",
+    "chooseStep": "choisir",
+    "kbdNavigate": "Naviguer",
+    "kbdApply": "Appliquer",
+    "kbdClose": "Fermer",
+    "selectModel": "Sélectionner un modèle",
+    "selectModelCurrent": "Sélectionner un modèle. Actuel\u00A0: {{name}}",
+    "selectThinking": "Sélectionner le mode réflexion. Actuel\u00A0: {{value}}",
+    "lockedStreamingAria": "Changement de modèle indisponible pendant la réponse. Actuel\u00A0: {{name}}",
+    "lockedConversationAria": "Modèle verrouillé dans cette conversation. Actuel\u00A0: {{name}}",
+    "viewAllModels": "Voir tous les modèles…",
+    "detailsGroupAria": "Détails du modèle",
+    "countOne": "{{count}} modèle",
+    "countOther": "{{count}} modèles"
+  }
+}

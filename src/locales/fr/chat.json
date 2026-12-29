@@ -1,0 +1,609 @@
+{
+  "queue": {
+    "aria": "File de messages",
+    "sendNow": "Envoyer maintenant",
+    "remove": "Retirer de la file",
+    "attachments": "{{count}} pièce(s) jointe(s)",
+    "more": "+{{count}} message(s)"
+  },
+  "system": {
+    "fallback": "Le modèle principal {{from}} était indisponible — poursuite avec le modèle de secours {{to}}."
+  },
+  "turnError": {
+    "planLimit": {
+      "title": "Limite d’utilisation atteinte",
+      "body": "La limite peut provenir de l’offre ou de cette application.",
+      "manageUsage": "Gérer l’utilisation"
+    },
+    "planNotEligible": {
+      "title": "Utilisation de l’offre indisponible",
+      "body": "Votre compte/espace de travail n’a pas accès à l’offre ChatGPT. Utilisez une clé API ou un autre compte."
+    },
+    "authRequired": {
+      "title": "Identifiant requis",
+      "body": "Reconnectez le fournisseur pour continuer à envoyer des messages."
+    },
+    "credits": {
+      "title": "Crédits insuffisants",
+      "body": "Votre quota de crédits ZylaraAI ne couvre pas cette requête. Ajoutez des crédits ou abonnez-vous à une offre mensuelle pour continuer.",
+      "buy": "Acheter des crédits"
+    },
+    "quota": {
+      "title": "Quota mensuel atteint",
+      "body": "Votre limite mensuelle de crédits ZylaraAI a été atteinte. Augmentez la limite dans Paramètres → ZylaraAI ou attendez la période suivante.",
+      "adjust": "Ajuster le quota"
+    },
+    "openProviders": "Ouvrir Fournisseurs",
+    "dismiss": "Masquer l’avis"
+  },
+  "credentialGate": {
+    "oauth": "Connectez-vous avec votre compte ChatGPT ou ajoutez une clé API pour envoyer.",
+    "apiKey": "Ajoutez la clé API de ce fournisseur pour envoyer."
+  },
+  "message": {
+    "copyFailed": "Impossible de copier",
+    "editAria": "Modifier le message",
+    "saveAndResend": "Enregistrer et renvoyer",
+    "copied": "Message copié",
+    "copy": "Copier le message",
+    "edit": "Modifier le message",
+    "generating": "Génération de la réponse…",
+    "queued": "En attente d’un créneau libre…",
+    "failedTitle": "Impossible de terminer",
+    "failedHint": "Réessayez dans un instant.",
+    "attempts": "Échec après {{count}} tentatives.",
+    "retrying": "Connexion instable · nouvelle tentative dans {{seconds}}s ({{attempt}}/{{maxAttempts}})",
+    "retryAuth": "Renouvellement de la session et nouvelle tentative…",
+    "openSettings": "Ouvrir les paramètres",
+    "responseCopied": "Réponse copiée",
+    "copyResponse": "Copier la réponse",
+    "regenerate": "Régénérer la réponse",
+    "useful": "Réponse utile",
+    "notUseful": "Pas utile",
+    "cancelled": "Annulé",
+    "incomplete": "Arrêté avec du travail en attente",
+    "resume": "Continuer",
+    "tokens": "{{tokens}} jetons",
+    "tokensAndDuration": "{{tokens}} jetons · {{duration}}"
+  },
+  "loading": {
+    "aria": "Chargement de la conversation",
+    "text": "Chargement de la conversation…"
+  },
+  "code": {
+    "copyFailed": "Impossible de copier le code",
+    "copiedAria": "Code copié",
+    "copyAria": "Copier le code",
+    "copied": "Copié",
+    "copy": "Copier"
+  },
+  "markdown": {
+    "taskDone": "Terminé",
+    "taskPending": "En attente",
+    "footnotes": "Notes",
+    "backref": "Revenir à la référence",
+    "backrefWithId": "Revenir à la référence {{id}}"
+  },
+  "alerts": {
+    "note": "Note",
+    "tip": "Astuce",
+    "important": "Important",
+    "warning": "Avertissement",
+    "caution": "Attention"
+  },
+  "image": {
+    "unavailable": "Image indisponible",
+    "unavailableWithDescription": "Image indisponible\u00A0: {{description}}"
+  },
+  "sources": {
+    "panelAria": "Panneau des sources",
+    "title": "Sources",
+    "unpin": "Détacher le panneau au-dessus de la conversation",
+    "pin": "Épingler le panneau à côté de la conversation",
+    "pinHint": "Agrandissez la fenêtre pour épingler le panneau",
+    "closeTooltip": "Fermer",
+    "close": "Fermer le panneau des sources",
+    "listAria": "Sources de la conversation",
+    "emptyTitle": "Aucune source dans cette conversation",
+    "emptyBody": "Lorsque l’agent recherche sur le web, les sources apparaissent ici.",
+    "opensExternally": "S’ouvre dans le navigateur par défaut",
+    "resize": "Redimensionner le panneau des sources",
+    "countOne": "{{count}} source",
+    "countMany": "{{count}} sources"
+  },
+  "citations": {
+    "openHidden_one": "Ouvrir {{count}} source dans le panneau latéral",
+    "openHidden_other": "Ouvrir {{count}} sources dans le panneau latéral",
+    "hidden_one": "{{count}} source",
+    "hidden_other": "{{count}} sources"
+  },
+  "welcome": {
+    "title": "Comment puis-je vous aider\u00A0?",
+    "description": "Posez des questions, recherchez, analysez des documents ou créez des fichiers avec les modèles OpenCode et OpenAI — y compris avec votre offre ChatGPT.",
+    "suggestionsLabel": "Suggestions",
+    "suggestions": {
+      "document": {
+        "title": "Analyser un document",
+        "description": "Résumez un PDF, un DOCX ou une feuille de calcul et mettez en avant les points clés.",
+        "prompt": "Analysez le document joint et résumez les points clés."
+      },
+      "web": {
+        "title": "Rechercher sur le web",
+        "description": "Trouvez des informations actuelles et citez les sources.",
+        "prompt": "Recherchez sur le web les dernières actualités sur "
+      },
+      "file": {
+        "title": "Créer un fichier",
+        "description": "Générez un artefact en Markdown, HTML, CSV ou code.",
+        "prompt": "Créez un fichier Markdown avec "
+      },
+      "code": {
+        "title": "Expliquer du code",
+        "description": "Comprenez un extrait de code ou trouvez la cause d’un bogue.",
+        "prompt": "Expliquez ce que fait le code ci-dessous et proposez des améliorations\u00A0:\n\n```\n\n```"
+      }
+    },
+    "commands": "Commandes",
+    "sidebar": "Barre latérale",
+    "send": "Envoyer"
+  },
+  "modelSwitch": {
+    "label": "Modèle remplacé par {{model}}",
+    "labelWithProvider": "Modèle remplacé par {{model}} · {{provider}}"
+  },
+  "goalRound": {
+    "text": "Continuation de l’objectif",
+    "label": "Continuation de l’objectif — tour en cours",
+    "labelWithTime": "Continuation de l’objectif — {{when}}"
+  },
+  "compaction": {
+    "active": "Compactage du contexte…",
+    "activeAria": "Compactage du contexte",
+    "activeHint": "Résumé des messages plus anciens pour libérer de l’espace",
+    "done": "Contexte compacté",
+    "messages_one": "{{count}} message résumé",
+    "messages_other": "{{count}} messages résumés",
+    "tokensFreed": "~{{tokens}} jetons libérés",
+    "ariaDone": "Contexte compacté — {{summary}}",
+    "method": {
+      "local": "Résumé local",
+      "provider": "Compactage par le fournisseur"
+    },
+    "fallback": "Repli local après l’échec du fournisseur",
+    "failed": "Échec du compactage du contexte",
+    "failedHint": "L’agent continue avec l’historique complet",
+    "failedHintIdle": "L’historique n’a pas été modifié",
+    "failedAria": "Échec du compactage du contexte\u00A0: {{message}}"
+  },
+  "trace": {
+    "thought": "Réflexion",
+    "reasoning": "Raisonnement",
+    "labelWithDuration": "{{label}} {{duration}}",
+    "toolsRunning": "Exécution des outils…",
+    "thinking": "Réflexion…",
+    "workedFor": "A travaillé pendant {{duration}}",
+    "workingFor": "Travaille depuis {{duration}}",
+    "thoughtFor": "A réfléchi pendant {{duration}}",
+    "steps_one": "{{count}} étape",
+    "steps_other": "{{count}} étapes",
+    "worked": "A travaillé",
+    "reasoned": "A raisonné",
+    "working": "En cours…",
+    "progressUpdates": "Mises à jour de progression de l’agent",
+    "sourcesAria": "Sources\u00A0: {{domains}}",
+    "openPageAria": "Ouvrir {{title}} dans le navigateur",
+    "toolLabel": "{{verb}} {{detail}}",
+    "toolLabelPlain": "{{verb}}",
+    "summary": {
+      "commands_one": "a exécuté {{count}} commande",
+      "commands_other": "a exécuté {{count}} commandes",
+      "reads_one": "a lu {{count}} fichier",
+      "reads_other": "a lu {{count}} fichiers",
+      "searches_one": "a recherché {{count}} fois",
+      "searches_other": "a recherché {{count}} fois",
+      "other_one": "a utilisé {{count}} autre outil",
+      "other_other": "a utilisé {{count}} autres outils"
+    },
+    "families": {
+      "shell": "Shell",
+      "checks": "Vérifications",
+      "read": "Lecture",
+      "list": "Listage",
+      "search": "Recherche",
+      "edit": "Édition",
+      "tasks": "Tâches",
+      "plan": "Plan",
+      "question": "Question",
+      "subagent": "Sous-agent",
+      "jobs": "Jobs",
+      "git": "Git",
+      "goal": "Objectif",
+      "ui": "UI",
+      "web": "Recherche web",
+      "pages": "Pages",
+      "files": "Fichiers",
+      "code": "Code",
+      "skills": "Compétences",
+      "artifacts": "Artefacts",
+      "composio": "Composio",
+      "mcp": "MCP"
+    },
+    "activity": {
+      "run_command": "Exécution des commandes",
+      "run_checks": "Exécution des vérifications",
+      "read_file": "Lecture des fichiers",
+      "read_tool_output": "Lecture de la sortie de l’outil",
+      "list_dir": "Exploration des fichiers",
+      "search_files": "Recherche de fichiers",
+      "search_text": "Recherche dans le code",
+      "write_file": "Création de fichiers",
+      "edit_file": "Modification des fichiers",
+      "todo_write": "Mise à jour des tâches",
+      "submit_plan": "Envoi du plan",
+      "ask_user": "En attente de la réponse de l’utilisateur",
+      "task": "Délégation au sous-agent",
+      "job_list": "Vérification des jobs",
+      "job_output": "Lecture de la sortie d’un job",
+      "job_kill": "Arrêt d’un job",
+      "git_status": "Vérification de git",
+      "git_diff": "Lecture du diff git",
+      "git_log": "Vérification de l’historique git",
+      "goal": "Mise à jour de l’objectif",
+      "validate_ui": "Validation de l’UI",
+      "web_search": "Recherche sur le web",
+      "fetch_url": "Lecture des pages",
+      "create_file": "Création de fichiers",
+      "run_code": "Exécution de code",
+      "list_skills": "Vérification des compétences",
+      "read_skill": "Lecture d’une compétence",
+      "list_artifacts": "Vérification des artefacts",
+      "read_artifact": "Lecture d’un artefact",
+      "composio__search": "Recherche d’outils Composio",
+      "composio__schemas": "Lecture des schémas d’outils Composio",
+      "composio__multi_execute": "Exécution d’actions Composio",
+      "composio__connections": "Vérification des connexions Composio",
+      "composio__wait": "En attente d’une connexion Composio",
+      "mcp": "Appel de l’outil MCP {{tool}} sur {{server}}",
+      "mcp_manage": "Configuration des serveurs MCP",
+      "fallback": "Utilisation de {{family}}"
+    },
+    "analyzing": "Analyse de la requête",
+    "subagentKind": {
+      "review": "révision",
+      "general": "général",
+      "explore": "exploration",
+      "worker": "exécuteur"
+    },
+    "group": {
+      "web_search": {
+        "running": "Recherche sur le web…",
+        "found_one": "{{count}} page web trouvée",
+        "found_other": "{{count}} pages web trouvées",
+        "failed": "Échec de la recherche web",
+        "empty": "Aucun résultat"
+      },
+      "fetch_url": {
+        "running_one": "Lecture de {{count}} page…",
+        "running_other": "Lecture de {{count}} pages…",
+        "read_one": "{{count}} page lue",
+        "read_other": "{{count}} pages lues",
+        "failed_one": "Impossible de lire la page",
+        "failed_other": "Impossible de lire les pages"
+      },
+      "create_file": {
+        "running_one": "Création de {{count}} fichier…",
+        "running_other": "Création de {{count}} fichiers…",
+        "created_one": "{{count}} fichier créé",
+        "created_other": "{{count}} fichiers créés",
+        "failed": "Échec de la création du fichier"
+      },
+      "validate_ui": {
+        "running": "Validation de l’UI…",
+        "failed": "Échec de la validation de l’UI",
+        "done_one": "UI validée",
+        "done_other": "UI validée {{count}} fois"
+      },
+      "run_code": {
+        "running": "Exécution du code…",
+        "failed": "Échec de l’exécution du code",
+        "done": "Code exécuté",
+        "doneWithDetail": "Code exécuté · {{detail}}"
+      },
+      "list_skills": {
+        "running": "Vérification des compétences…",
+        "failed": "Échec de la recherche des compétences",
+        "done": "Compétences disponibles vérifiées"
+      },
+      "read_skill": {
+        "runningNamed": "Lecture de la compétence {{name}}…",
+        "runningMany": "Lecture de {{count}} compétences…",
+        "running": "Lecture d’une compétence…",
+        "doneNamed": "Compétence {{name}} lue",
+        "doneMany": "{{count}} compétences lues",
+        "done": "Compétence lue",
+        "failed": "Impossible de lire la compétence"
+      },
+      "list_artifacts": {
+        "running": "Recherche des artefacts…",
+        "failed": "Échec de la recherche des artefacts",
+        "done": "Artefacts vérifiés",
+        "empty": "Aucun artefact trouvé",
+        "found_one": "{{count}} artefact trouvé",
+        "found_other": "{{count}} artefacts trouvés"
+      },
+      "read_artifact": {
+        "runningNamed": "Lecture de l’artefact {{name}}…",
+        "runningMany": "Lecture de {{count}} artefacts…",
+        "running": "Lecture d’un artefact…",
+        "doneNamed": "Artefact {{name}} lu",
+        "doneMany": "{{count}} artefacts lus",
+        "done": "Artefact lu",
+        "failed": "Impossible de lire l’artefact"
+      },
+      "default": {
+        "running": "Exécution de {{name}}…",
+        "failed": "Échec de {{name}}",
+        "done_one": "{{name}} exécuté",
+        "done_other": "{{name}} exécuté {{count}} fois"
+      },
+      "list_dir": {
+        "runningPath": "Listage de {{path}}…",
+        "running": "Listage du dossier…",
+        "failedPath": "Impossible de lister {{path}}",
+        "failed": "Impossible de lister le dossier",
+        "donePath": "{{path}} listé",
+        "done": "Dossier listé"
+      },
+      "search_text": {
+        "runningPattern": "Recherche de «\u00A0{{pattern}}\u00A0»…",
+        "running": "Recherche dans l’espace de travail…",
+        "failed": "Échec de la recherche dans l’espace de travail",
+        "donePattern": "Recherche de «\u00A0{{pattern}}\u00A0» effectuée",
+        "done": "Recherche dans l’espace de travail effectuée"
+      },
+      "read_file": {
+        "runningPath": "Lecture de {{path}}…",
+        "running": "Lecture des fichiers…",
+        "failedPath": "Impossible de lire {{path}}",
+        "failed": "Impossible de lire les fichiers",
+        "done_one": "{{path}} lu",
+        "done_other": "{{count}} fichiers lus",
+        "done": "Fichier lu"
+      },
+      "write_file": {
+        "runningPath": "Écriture de {{path}}…",
+        "running": "Écriture des fichiers…",
+        "failedPath": "Échec de l’écriture de {{path}}",
+        "failed": "Échec de l’écriture des fichiers",
+        "done_one": "{{path}} modifié",
+        "done_other": "{{count}} fichiers modifiés",
+        "done": "Fichier modifié"
+      },
+      "run_command": {
+        "runningCommand": "Exécution de {{command}}…",
+        "running": "Exécution d’une commande…",
+        "failedCommand": "Échec de la commande\u00A0: {{command}}",
+        "failed": "Échec de la commande",
+        "doneCommand": "{{command}} exécuté",
+        "done": "Commande exécutée"
+      },
+      "run_checks": {
+        "running": "Exécution des vérifications…",
+        "failed": "Échec des vérifications",
+        "done": "Vérifications exécutées"
+      },
+      "todo_write": {
+        "running": "Mise à jour des tâches…",
+        "failed": "Échec de la mise à jour des tâches",
+        "done": "Tâches mises à jour"
+      },
+      "submit_plan": {
+        "running": "Envoi du plan pour révision…",
+        "failedFeedback": "Plan non approuvé",
+        "failed": "Échec de l’envoi du plan",
+        "approved": "Plan approuvé",
+        "reviewingFeedback": "Plan révisé",
+        "reviewing": "Plan envoyé pour révision",
+        "proposed": "Plan proposé"
+      },
+      "goal": {
+        "running": "Mise à jour de l’objectif…",
+        "failed": "Échec de la mise à jour de l’objectif",
+        "completed": "Objectif atteint",
+        "blocked": "Objectif bloqué",
+        "paused": "Objectif en pause",
+        "progressed": "Progression sur l’objectif"
+      },
+      "ask_user": {
+        "running": "En attente de la réponse de l’utilisateur…",
+        "failed": "La question n’a pas été complétée",
+        "done": "Question posée à l’utilisateur"
+      },
+      "task": {
+        "running": "Délégation à un sous-agent…",
+        "failed": "Échec du sous-agent",
+        "done": "{{kind}} délégué à un sous-agent"
+      },
+      "job_list": {
+        "running": "Vérification des jobs…",
+        "failed": "Échec de la vérification du job",
+        "kill": "Job arrêté",
+        "output": "Sortie d’un job lue",
+        "list": "Jobs listés"
+      },
+      "git_status": {
+        "running": "Vérification de git…",
+        "failed": "Échec de la commande git",
+        "diff": "Diff git consulté",
+        "log": "Historique git vérifié",
+        "status": "État git vérifié"
+      },
+      "read_tool_output": {
+        "running": "Lecture de la sortie complète…",
+        "failed": "Impossible de lire la sortie",
+        "done": "Sortie complète d’un outil lue"
+      }
+    },
+    "verb": {
+      "read": "Lecture",
+      "list": "Listage",
+      "search": "Recherche",
+      "created": "Créé",
+      "deleted": "Supprimé",
+      "renamed": "Renommé",
+      "changed": "Modifié",
+      "command": "Exécuté",
+      "checksFailed": "Échec des vérifications",
+      "checksDone": "Vérifications exécutées",
+      "todoFailed": "Échec de la mise à jour des tâches",
+      "todoDone": "Tâches mises à jour",
+      "goalFailed": "Échec de la mise à jour de l’objectif",
+      "goalCompleted": "Objectif atteint",
+      "goalBlocked": "Objectif bloqué",
+      "goalPaused": "Objectif en pause",
+      "goalProgressed": "Progression sur l’objectif",
+      "planNotApproved": "Plan non approuvé",
+      "planFailed": "Échec de l’envoi du plan",
+      "planApproved": "Plan approuvé",
+      "planRevised": "Plan révisé",
+      "planSentForReview": "Plan envoyé pour révision",
+      "planProposed": "Plan proposé",
+      "askFailed": "La question n’a pas été complétée",
+      "askRunning": "En attente de la réponse de l’utilisateur",
+      "askDone": "Question posée à l’utilisateur",
+      "taskFailed": "Échec du sous-agent",
+      "taskDone": "{{kind}} délégué à un sous-agent",
+      "jobsFailed": "Échec de la vérification des jobs",
+      "jobsDone": "Jobs listés",
+      "jobOutputFailed": "Échec de la lecture de la sortie du job",
+      "jobOutputDone": "Sortie d’un job lue",
+      "jobKillFailed": "Échec de l’arrêt du job",
+      "jobKillDone": "Job arrêté",
+      "gitStatusFailed": "Échec de l’état git",
+      "gitStatusDone": "État git vérifié",
+      "gitDiffFailed": "Échec du diff git",
+      "gitDiffDone": "Diff git consulté",
+      "gitLogFailed": "Échec de l’historique git",
+      "gitLogDone": "Historique git vérifié",
+      "readOutputFailed": "Impossible de lire la sortie complète",
+      "readOutputDone": "Sortie complète d’un outil lue",
+      "uiFailed": "Échec de la validation de l’UI",
+      "uiDone": "UI validée",
+      "composioSearchDone": "Outils Composio recherchés",
+      "composioSearchFailed": "Échec de la recherche d’outils Composio",
+      "composioSchemasDone": "Schémas d’outils Composio lus",
+      "composioSchemasFailed": "Impossible de lire les schémas d’outils Composio",
+      "composioExecuteDone": "Actions Composio exécutées",
+      "composioExecuteFailed": "Échec des actions Composio",
+      "composioConnectInitiated": "Connexion lancée",
+      "composioConnectDone": "Connecté",
+      "composioConnectFailed": "Échec de la connexion",
+      "composioWaitDone": "Attente d’une connexion terminée",
+      "composioWaitFailed": "Délai d’attente dépassé pour la connexion",
+      "agentUpdated": "Agent modifié",
+      "agentUpdateFailed": "Impossible de modifier l’agent",
+      "mcpDone": "MCP",
+      "mcpFailed": "Échec de MCP",
+      "mcpConfigured": "Serveur MCP configuré",
+      "mcpConfigureFailed": "Impossible de configurer le serveur MCP",
+      "mcpTested": "Serveur MCP testé",
+      "mcpTestFailed": "Échec du test du serveur MCP",
+      "mcpRemoved": "Serveur MCP supprimé",
+      "mcpRemoveFailed": "Impossible de supprimer le serveur MCP",
+      "mcpListed": "Serveurs MCP listés",
+      "mcpManageFailed": "Échec de la gestion MCP",
+      "defaultFailed": "Échec de {{name}}",
+      "defaultDone": "{{name}} exécuté"
+    }
+  },
+  "tool": {
+    "copyOutputFailed": "Impossible de copier la sortie",
+    "outputFailed": "Sortie (échec)",
+    "output": "Sortie",
+    "copyOutput": "Copier la sortie",
+    "imageUnavailable": "Image indisponible",
+    "openScreenshot": "Ouvrir la capture d’écran {{index}}",
+    "screenshotAlt": "Capture d’écran renvoyée par l’outil ({{index}})",
+    "statusLive": "en cours",
+    "statusDone": "terminé",
+    "statusError": "échec",
+    "statusCancelled": "annulé",
+    "steps_one": "{{count}} étape",
+    "steps_other": "{{count}} étapes",
+    "tokens": "{{tokens}} jetons",
+    "effort": "Effort\u00A0: {{effort}}",
+    "openChat": "Ouvrir la conversation",
+    "subagentDefault": "Sous-agent",
+    "subagentAlreadyOpen": "Ce sous-agent est déjà ouvert dans un onglet."
+  },
+  "toasts": {
+    "approvalNeeded": "Approbation requise",
+    "agentQuestion": "L’agent a posé une question",
+    "agentThreadFallback": "Fil de l’agent",
+    "agentFallback": "Agent",
+    "acpNotice": "Avis de l’agent\u00A0: {{title}}",
+    "acpPlan": "Plan de l’agent mis à jour",
+    "acpCompaction": "L’agent a compacté sa session",
+    "agentFinished": "{{agent}} a terminé la réponse",
+    "responseFailed": "Échec de la réponse",
+    "responseError": "La réponse s’est terminée par une erreur",
+    "threadBusy": "Fil occupé",
+    "threadBusyHint": "Le message est revenu dans la file\u00A0; reprenez quand le tour en cours sera terminé.",
+    "goalRoundFailed": "Impossible de démarrer le tour de l’objectif",
+    "messageFailed": "Impossible de terminer le message",
+    "resumeFailed": "Impossible de poursuivre ce tour",
+    "turnCancelled": "Tour annulé",
+    "turnLost": "Le tour s’est terminé sans résultat",
+    "queuePaused": "La file est en pause\u00A0: restaurez l’agent pour continuer",
+    "interruptFailed": "Impossible d’interrompre la réponse en cours",
+    "selectAgentToStart": "Sélectionnez un agent pour démarrer la conversation",
+    "createConversationFailed": "Impossible de créer la conversation",
+    "deleteFailed": "Impossible de supprimer",
+    "renameFailed": "Impossible de renommer",
+    "mainConversationPinned": "La conversation principale reste épinglée.",
+    "pinFailed": "Impossible d’épingler",
+    "reorderFailed": "Impossible de réordonner les conversations",
+    "selectAgentForModel": "Sélectionnez un agent pour changer de modèle",
+    "agentModelUpdated": "Modèle de l’agent mis à jour",
+    "sessionModelChanged": "Modèle de la session modifié",
+    "nextResponsesModel": "Les prochaines réponses utiliseront {{model}}.",
+    "changeModelFailed": "Impossible de changer de modèle",
+    "changeReasoningFailed": "Impossible de changer le mode de raisonnement",
+    "attachImportFailed": "Échec de l’import de la pièce jointe",
+    "pasteAttachmentFailed": "Impossible de coller la pièce jointe",
+    "waitForResponse": "Attendez la fin de la réponse en cours",
+    "queueFull": "File pleine",
+    "queueFullHint": "Ce fil compte déjà {{count}} messages dans la file. Attendez ou videz la file.",
+    "messageQueued": "Message mis en file",
+    "messageQueuedHint": "Il sera envoyé à la fin de la réponse en cours.",
+    "connectCredential": "Connectez un identifiant pour envoyer",
+    "connectCredentialGoal": "Connectez un identifiant pour poursuivre l’objectif",
+    "connectCredentialOauth": "Connectez-vous avec ChatGPT (Paramètres → Fournisseurs) ou ajoutez une clé API.",
+    "connectCredentialApiKey": "Ajoutez la clé API de ce fournisseur dans Paramètres → Fournisseurs.",
+    "goalRoundNotRegenerable": "Un tour d’objectif ne peut pas être régénéré",
+    "goalRoundNotRegenerableHint": "Utilisez «\u00A0Nouveau tour\u00A0» sur l’objectif pour poursuivre le travail.",
+    "regenerateFailed": "Impossible de régénérer",
+    "editFailed": "Impossible de modifier"
+  },
+  "modelLock": {
+    "locked": {
+      "title": "Modèle verrouillé dans cette conversation",
+      "description": "Le modèle ne peut pas être changé une fois la conversation démarrée. Ajustez le mode de réflexion avec le bouton ✦."
+    },
+    "streaming": {
+      "title": "Attendez la fin de la réponse en cours",
+      "description": "Le changement de modèle devient disponible à la fin de la réponse en cours."
+    }
+  },
+  "errors": {
+    "agentMissing": "l’agent n’existe plus",
+    "agentRequiredBeforeSend": "Sélectionnez un agent avant d’envoyer le message."
+  },
+  "chatView": {
+    "jumpToLatest": "Aller à la fin de la conversation"
+  },
+  "artifacts": {
+    "viewAll": "Tout afficher ({{count}})",
+    "viewAllAria": "Afficher les {{count}} artefacts générés"
+  }
+}

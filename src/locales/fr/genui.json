@@ -1,0 +1,387 @@
+{
+  "actions": {
+    "group": "Actions suggérées",
+    "copied": "Copié dans le presse-papiers",
+    "errors": {
+      "prepareSuggestion": "Impossible de préparer la suggestion.",
+      "copy": "Impossible de copier dans le presse-papiers.",
+      "empty": "Cette action n’a aucun contenu à exécuter.",
+      "run": "Impossible d’exécuter l’action."
+    }
+  },
+  "block": {
+    "title": "UI générative",
+    "parseError": "Impossible d’analyser le bloc d’UI générative.",
+    "diagnosticsAria": "Diagnostics de l’UI générative"
+  },
+  "renderer": {
+    "depthExceeded": "Profondeur d’imbrication dépassée dans cette UI.",
+    "unsupportedComponent": "Le composant «\u00A0{{type}}\u00A0» n’est pas pris en charge.",
+    "surfaceUnavailable": "Le composant «\u00A0{{type}}\u00A0» ne fonctionne que dans la disposition Agents.",
+    "emptyTabs": "Onglets sans panneaux.",
+    "defaultTab": "Onglet {{index}}"
+  },
+  "choices": {
+    "group": "Choix",
+    "defaultPrefix": "Sélection\u00A0:"
+  },
+  "reveal": {
+    "defaultTitle": "Détails"
+  },
+  "stat": {
+    "defaultLabel": "Métrique"
+  },
+  "progress": {
+    "defaultLabel": "Progression"
+  },
+  "timeline": {
+    "defaultTitle": "Étape {{index}}"
+  },
+  "image": {
+    "defaultAlt": "Image",
+    "loadError": "Impossible de charger l’image.",
+    "unavailable": "Image indisponible."
+  },
+  "table": {
+    "empty": "Le tableau ne contient aucune donnée."
+  },
+  "chart": {
+    "invalid": "Graphique invalide.",
+    "titleFallback": "Graphique",
+    "parseError": "Impossible d’analyser les données du graphique.",
+    "noData": "Aucune donnée à afficher.",
+    "invalidValues": "Valeurs invalides pour le graphique.",
+    "total": "total",
+    "title_one": "Graphique avec {{count}} élément",
+    "title_other": "Graphique avec {{count}} éléments"
+  },
+  "viz": {
+    "label": "Libellé",
+    "value": "Valeur",
+    "change": "Variation",
+    "total": "Total",
+    "conversion": "Conversion",
+    "target": "Cible",
+    "min": "Min",
+    "max": "Max",
+    "open": "Ouverture",
+    "high": "Plus haut",
+    "low": "Plus bas",
+    "close": "Clôture",
+    "xAxis": "Axe X",
+    "yAxis": "Axe Y",
+    "tableCaption": "Données du graphique"
+  },
+  "gauge": {
+    "aria": "Jauge",
+    "invalidRange": "Plage de la jauge invalide."
+  },
+  "funnel": {
+    "aria": "Entonnoir de conversion"
+  },
+  "waterfall": {
+    "aria": "Graphique en cascade"
+  },
+  "heatmap": {
+    "aria": "Carte de chaleur"
+  },
+  "scatter": {
+    "aria": "Nuage de points"
+  },
+  "radar": {
+    "aria": "Graphique radar"
+  },
+  "candlestick": {
+    "aria": "Graphique en chandeliers"
+  },
+  "mindmap": {
+    "aria": "Carte mentale",
+    "empty": "Carte mentale sans sujets.",
+    "toggleExpand": "Développer {{label}}",
+    "toggleCollapse": "Réduire {{label}}",
+    "expandAll": "Tout développer",
+    "collapseAll": "Tout réduire",
+    "views": "Vues de la carte mentale",
+    "viewMap": "Carte",
+    "viewOutline": "Plan",
+    "select": "Afficher {{label}}",
+    "selected": "Sujet sélectionné",
+    "noDescription": "Aucun détail pour ce sujet."
+  },
+  "mindmapExplorer": {
+    "aria": "Carte mentale interactive"
+  },
+  "source": {
+    "openAria": "Ouvrir {{label}} dans un nouvel onglet"
+  },
+  "status": {
+    "done": "Terminé",
+    "active": "En cours",
+    "pending": "En attente",
+    "disabled": "Désactivé",
+    "error": "Erreur"
+  },
+  "code": {
+    "copy": "Copier le code",
+    "copied": "Copié",
+    "copiedTooltip": "Copié\u00A0!"
+  },
+  "html": {
+    "title": "Aperçu HTML",
+    "sandboxHint": "Le contenu s’exécute de manière isolée, sans accès à l’application"
+  },
+  "mermaid": {
+    "title": "Diagramme Mermaid",
+    "renderError": "Impossible de générer le diagramme\u00A0: {{error}}",
+    "rendering": "Génération du diagramme…",
+    "expand": "Agrandir le diagramme",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "actualSize": "Taille réelle",
+    "fit": "Ajuster à la vue",
+    "viewportAria": "Toile du diagramme. Faites glisser pour déplacer, molette pour zoomer.",
+    "toolbarAria": "Contrôles d’affichage du diagramme",
+    "fullscreen": "Passer en plein écran",
+    "exitFullscreen": "Quitter le plein écran",
+    "keyboardHint": "Utilisez + et - pour zoomer, 0 pour ajuster et les flèches pour déplacer.",
+    "exportSvg": "Exporter en SVG",
+    "exportPng": "Exporter en PNG",
+    "exportError": "Impossible d’exporter le diagramme"
+  },
+  "media": {
+    "play": "Lire la vidéo",
+    "rating": "Note de {{value}} sur 5",
+    "unavailable": "Image indisponible",
+    "watch": "Regarder",
+    "watchAria": "Regarder {{title}}",
+    "openAria": "Ouvrir {{label}} dans le navigateur par défaut",
+    "openLink": "Ouvrir le lien",
+    "altFallback": "Image du média",
+    "reviews": "{{count}} avis",
+    "viewProduct": "Voir le produit",
+    "openProfile": "Ouvrir le profil",
+    "viewEvent": "Voir l’événement"
+  },
+  "gallery": {
+    "aria": "Galerie d’images"
+  },
+  "newsFeed": {
+    "aria": "Fil d’actualités"
+  },
+  "map": {
+    "open": "Ouvrir dans la carte"
+  },
+  "eventStatus": {
+    "scheduled": "Planifié",
+    "ongoing": "En cours",
+    "past": "Passé",
+    "cancelled": "Annulé"
+  },
+  "comparison": {
+    "aria": "Comparaison",
+    "recommended": "Recommandé",
+    "open": "Voir {{name}}"
+  },
+  "codeDiff": {
+    "open": "Voir le code source"
+  },
+  "terminal": {
+    "copy": "Copier la commande",
+    "copied": "Commande copiée",
+    "copyError": "Impossible de copier la commande.",
+    "exitCode": "Code de sortie {{code}}"
+  },
+  "fileChanges": {
+    "aria": "Fichiers modifiés",
+    "open": "Voir les modifications"
+  },
+  "testRun": {
+    "passed": "{{count}} réussis",
+    "failed": "{{count}} échoués",
+    "skipped": "{{count}} ignorés",
+    "open": "Voir les résultats"
+  },
+  "activityFeed": {
+    "aria": "Activité récente"
+  },
+  "genuiStatus": {
+    "added": "Ajouté",
+    "modified": "Modifié",
+    "deleted": "Supprimé",
+    "renamed": "Renommé",
+    "untracked": "Non suivi",
+    "done": "Terminé",
+    "active": "Actif",
+    "pending": "En attente",
+    "error": "Erreur"
+  },
+  "agentStatus": {
+    "idle": "Inactif",
+    "running": "En cours",
+    "waiting": "En attente",
+    "error": "Erreur",
+    "offline": "Hors ligne"
+  },
+  "agentCard": {
+    "model": "Modèle {{model}}",
+    "queue": "{{count}} en file",
+    "open": "Ouvrir l’agent"
+  },
+  "quiz": {
+    "title": "Quiz rapide",
+    "progress": "{{current}} sur {{total}}",
+    "check": "Vérifier la réponse",
+    "previous": "Question précédente",
+    "next": "Question suivante",
+    "correct": "Correct",
+    "incorrect": "Pas tout à fait — réponse\u00A0: {{answer}}",
+    "invalidAnswer": "Aucune réponse valide n’est définie pour cette question.",
+    "defaultPrefix": "Résultat du quiz\u00A0:",
+    "score": "{{score}} sur {{total}} bonnes réponses"
+  },
+  "flashcards": {
+    "aria": "Cartes mémo",
+    "front": "Recto",
+    "back": "Verso",
+    "progress": "Carte {{current}} sur {{total}}",
+    "previous": "Carte précédente",
+    "next": "Carte suivante",
+    "flip": "Retourner la carte",
+    "showFront": "Afficher le recto",
+    "showBack": "Afficher le verso"
+  },
+  "carousel": {
+    "aria": "Carrousel de cartes",
+    "progress": "Élément {{current}} sur {{total}}",
+    "open": "Ouvrir l’élément",
+    "dots": "Positions du carrousel",
+    "goTo": "Aller à l’élément {{index}}",
+    "previous": "Élément précédent",
+    "next": "Élément suivant"
+  },
+  "walkthrough": {
+    "aria": "Pas à pas",
+    "progress": "Étape {{current}} sur {{total}}",
+    "steps": "Étapes du pas à pas",
+    "previous": "Étape précédente",
+    "next": "Étape suivante"
+  },
+  "lesson": {
+    "objective": "Objectif",
+    "prerequisites": "Prérequis",
+    "outcomes": "Ce que vous apprendrez",
+    "open": "Ouvrir la leçon"
+  },
+  "glossary": {
+    "aria": "Glossaire",
+    "open": "En savoir plus sur {{term}}"
+  },
+  "examplePair": {
+    "aria": "Exemple résolu",
+    "before": "Avant",
+    "after": "Après"
+  },
+  "prosCons": {
+    "aria": "Avantages et inconvénients",
+    "pros": "Avantages",
+    "cons": "Inconvénients"
+  },
+  "conceptMap": {
+    "aria": "Carte de concepts",
+    "invalidEdge": "Certaines relations référencent des concepts inconnus et ont été masquées."
+  },
+  "equation": {
+    "aria": "Équation"
+  },
+  "diagram": {
+    "aria": "Diagramme",
+    "kindAria": "Diagramme {{kind}}"
+  },
+  "annotatedCode": {
+    "aria": "Code annoté",
+    "copy": "Copier le code",
+    "copied": "Code copié",
+    "copyError": "Impossible de copier le code."
+  },
+  "agentSurfaces": {
+    "taskStatus": {
+      "queued": "En file",
+      "accepted": "Acceptée",
+      "running": "En cours",
+      "waiting_input": "En attente de saisie",
+      "waiting_approval": "En attente d’approbation",
+      "review": "En révision",
+      "handoff_pending": "Transfert en attente",
+      "done": "Terminée",
+      "cancelled": "Annulée",
+      "failed": "Échouée",
+      "declined": "Refusée"
+    },
+    "handoffStatus": {
+      "pending": "En attente",
+      "accepted": "Accepté",
+      "done": "Terminé",
+      "declined": "Refusé"
+    },
+    "routineStatus": {
+      "never": "Jamais exécutée",
+      "queued": "En file",
+      "ok": "OK",
+      "error": "Erreur",
+      "running": "En cours"
+    },
+    "runStatus": {
+      "ok": "OK",
+      "error": "Erreur",
+      "queued": "En file",
+      "blocked": "Bloquée",
+      "running": "En cours",
+      "retry": "Nouvelle tentative"
+    },
+    "appStatus": {
+      "pending": "En attente",
+      "running": "En cours",
+      "done": "Terminé",
+      "error": "Erreur",
+      "needs_connection": "Connecter l’application",
+      "needs_approval": "Approbation requise"
+    },
+    "teamStatus": {
+      "idle": "Inactif",
+      "running": "En cours",
+      "waiting": "En attente",
+      "error": "Erreur",
+      "offline": "Hors ligne"
+    },
+    "schedule": {
+      "interval": "Intervalle",
+      "daily": "Quotidien",
+      "event": "Événement"
+    },
+    "trigger": {
+      "schedule": "Planifié",
+      "event": "Événement",
+      "manual": "Manuel"
+    },
+    "role": {
+      "agent": "Agent",
+      "user": "Utilisateur",
+      "system": "Système"
+    },
+    "labels": {
+      "board": "Tableau des tâches",
+      "acceptance": "Critères d’acceptation",
+      "priority": "Priorité",
+      "nextSteps": "Étapes suivantes",
+      "mentions": "Mentions",
+      "enabled": "Activée",
+      "disabled": "En pause",
+      "lastRun": "Dernière exécution",
+      "nextRun": "Prochaine exécution",
+      "runs": "Exécutions récentes",
+      "open": "Ouvrir",
+      "team": "Équipe",
+      "queue": "File"
+    }
+  }
+}

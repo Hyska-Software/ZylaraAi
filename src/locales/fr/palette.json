@@ -1,0 +1,325 @@
+{
+  "groups": {
+    "conversas": "Conversations",
+    "navegacao": "Navigation",
+    "ferramentas": "Outils",
+    "plugins": "Plugins",
+    "aparencia": "Apparence",
+    "configuracoes": "Paramètres",
+    "sistema": "Système"
+  },
+  "sections": {
+    "suggestions": "Suggestions",
+    "conversations": "Conversations trouvées",
+    "recentConversations": "Conversations récentes",
+    "agentChats": "Conversations",
+    "agentActions": "Actions",
+    "fallbackNote": "Recherche dans l’historique indisponible\u00a0; affichage du titre et de l’aperçu."
+  },
+  "dialog": {
+    "title": "Palette de commandes",
+    "description": "Recherchez des conversations ou exécutez des commandes Zylara. Utilisez les flèches pour naviguer, Enter pour exécuter et Esc pour effacer la recherche ou fermer.",
+    "agentDescription": "Recherchez des agents, des messages et des conversations ou exécutez des actions Zylara. Utilisez les flèches pour naviguer, Enter pour exécuter et Esc pour effacer la recherche ou fermer."
+  },
+  "aria": {
+    "input": "Rechercher des conversations ou des commandes",
+    "list": "Commandes et conversations",
+    "inputAgent": "Rechercher des conversations, des messages et des commandes",
+    "listAgent": "Conversations et actions"
+  },
+  "placeholders": {
+    "commands": "Rechercher des commandes…",
+    "conversations": "Rechercher des conversations…",
+    "all": "Rechercher des conversations ou des commandes…",
+    "agent": "Rechercher des conversations, des messages et des commandes…",
+    "agentChats": "Rechercher des conversations et des messages…"
+  },
+  "empty": {
+    "queryTitle": "Aucun résultat pour «\u00a0{{query}}\u00a0»",
+    "conversationsTitle": "Aucune conversation pour le moment",
+    "commandsTitle": "Aucune commande trouvée",
+    "commandsHint": "Essayez un autre terme.",
+    "conversationMinChars": "Saisissez au moins 2 caractères pour rechercher dans l’historique.",
+    "conversationsHint": "Saisissez le titre ou un extrait d’un message.",
+    "agentChatsTitle": "Aucune conversation avec un agent pour le moment",
+    "agentHint": "Recherchez un agent ou un message, ou utilisez > pour les actions et # pour les conversations.",
+    "allHint": "Essayez un autre terme ou utilisez > pour les commandes et # pour les conversations."
+  },
+  "footer": {
+    "navigate": "naviguer",
+    "execute": "exécuter",
+    "pin": "épingler",
+    "unpin": "désépingler",
+    "clearSearch": "effacer la recherche",
+    "close": "fermer",
+    "scopes": "> commandes · # conversations",
+    "agentScopes": "> actions · # conversations",
+    "searching": "Recherche de conversations…",
+    "agentSearching": "Recherche de conversations et de messages…",
+    "noResults": "Aucun résultat",
+    "agentChatsOne": "{{count}} conversation",
+    "agentChatsOther": "{{count}} conversations",
+    "agentActionsOne": "{{count}} action",
+    "agentActionsOther": "{{count}} actions",
+    "commandsOne": "{{count}} commande",
+    "commandsOther": "{{count}} commandes",
+    "conversationsOne": "{{count}} conversation",
+    "conversationsOther": "{{count}} conversations"
+  },
+  "announce": {
+    "searching": "Recherche de conversations",
+    "agentSearching": "Recherche de conversations et de messages",
+    "resultsOne": "{{count}} résultat",
+    "resultsOther": "{{count}} résultats"
+  },
+  "toasts": {
+    "noAnswer": "Aucune réponse à copier pour le moment",
+    "answerCopied": "Réponse copiée",
+    "copyFailed": "Impossible de copier",
+    "noConversation": "Aucune conversation ouverte",
+    "exported": "Conversation exportée",
+    "exportFailed": "Impossible d’exporter",
+    "noArtifacts": "Aucun artefact dans cette conversation",
+    "noSources": "Aucune source dans cette conversation",
+    "openDataDirFailed": "Impossible d’ouvrir le dossier de données",
+    "openSkillsDirFailed": "Impossible d’ouvrir le dossier des compétences",
+    "catalogFailed": "Impossible d’actualiser le catalogue",
+    "catalogUpdated": "Catalogue de modèles mis à jour",
+    "conversationPinned": "Conversation épinglée",
+    "conversationUnpinned": "Conversation désépinglée",
+    "attachmentsRemoved": "Pièces jointes supprimées",
+    "toolEnabled": "{{tool}} activé",
+    "toolDisabled": "{{tool}} désactivé",
+    "runFailed": "Impossible d’exécuter l’action"
+  },
+  "tools": {
+    "webSearch": "Recherche web",
+    "fileCreation": "Création de fichiers",
+    "codeExecution": "Exécution de code"
+  },
+  "themes": {
+    "dark": "sombre",
+    "light": "clair"
+  },
+  "settingsTabDescriptions": {
+    "general": "Langue, taille du texte et comportement de la conversation",
+    "themes": "Thèmes et paquets installés",
+    "terminal": "Police et taille du terminal",
+    "editor": "Police, thème et numéros de ligne de la visionneuse de fichiers",
+    "providers": "Clés API et état des fournisseurs",
+    "apps": "Clé Composio et applications connectées",
+    "model": "Modèle par défaut, réflexion et fenêtre de contexte",
+    "instructions": "Instructions système",
+    "tools": "Outils de l’agent, exécution, bac à sable et atelier de code",
+    "plugins": "Installer, découvrir et configurer des plugins tiers",
+    "design": "Préréglages de plugins et variantes de composants par disposition",
+    "agents": "Concurrence, budget, notifications et utilisation de l’ordinateur",
+    "data": "Dossier de données, export et nettoyage",
+    "updates": "Version, notes de version et installation",
+    "experimental": "Activer les fonctionnalités expérimentales",
+    "about": "Version et informations sur l’application"
+  },
+  "actions": {
+    "openPlugins": {
+      "label": "Ouvrir les plugins",
+      "description": "Parcourir les plugins installés, le registre et les mises à jour",
+      "safeModeDescription": "Les plugins sont désactivés tant que le mode sans échec est actif",
+      "keywords": "plugins extensions place de marché boutique"
+    },
+    "installPluginFile": {
+      "label": "Installer un plugin à partir d’un fichier",
+      "description": "Choisir et inspecter un paquet .zplugin signé",
+      "keywords": "plugin installer zplugin paquet fichier"
+    },
+    "newConversation": {
+      "codeLabel": "Nouvelle session",
+      "agentLabel": "Nouvelle conversation avec l’agent",
+      "chatLabel": "Nouvelle conversation",
+      "codeDescription": "Démarrer une nouvelle session dans la disposition Code",
+      "agentDescription": "Démarrer une conversation avec l’agent sélectionné",
+      "chatDescription": "Démarrer une conversation vide",
+      "codeKeywords": "nouvelle session code créer",
+      "agentKeywords": "nouvelle conversation agent créer",
+      "chatKeywords": "nouvelle conversation créer vide"
+    },
+    "pinConversation": {
+      "pinLabel": "Épingler la conversation",
+      "unpinLabel": "Désépingler la conversation",
+      "keywords": "épingler haut"
+    },
+    "exportMarkdown": {
+      "label": "Exporter la conversation (Markdown)",
+      "description": "Enregistrer la conversation actuelle au format Markdown",
+      "keywords": "enregistrer markdown fichier"
+    },
+    "exportJson": {
+      "label": "Exporter la conversation (JSON)",
+      "description": "Enregistrer la conversation en tant que données structurées",
+      "keywords": "enregistrer json données sauvegarde"
+    },
+    "copyLastAnswer": {
+      "label": "Copier la dernière réponse",
+      "description": "Copie le texte de la réponse la plus récente",
+      "keywords": "copier presse-papiers"
+    },
+    "clearAttachments": {
+      "label": "Effacer les pièces jointes",
+      "keywords": "fichiers retirer zone de saisie",
+      "descriptionOne": "Retirer 1 pièce jointe en attente de la zone de saisie",
+      "descriptionOther": "Retirer {{count}} pièces jointes en attente de la zone de saisie"
+    },
+    "stopResponse": {
+      "label": "Arrêter la réponse",
+      "description": "Interrompt la réponse en cours",
+      "keywords": "annuler arrêter interrompre"
+    },
+    "regenerateResponse": {
+      "label": "Régénérer la réponse",
+      "description": "Génère à nouveau la dernière réponse",
+      "keywords": "réessayer refaire"
+    },
+    "modeCode": {
+      "label": "Aller au mode Code",
+      "description": "Ouvrir l’espace de travail Code (sessions et modifications)",
+      "keywords": "disposition mode code conversation espace de travail agent"
+    },
+    "modeChat": {
+      "label": "Aller au mode Chat",
+      "description": "Revenir à la disposition de conversation avec l’assistant",
+      "keywords": "disposition mode code conversation espace de travail agent"
+    },
+    "modeAgents": {
+      "label": "Aller au mode Agents",
+      "description": "Ouvrir l’équipe d’agents et les personas",
+      "keywords": "disposition mode agents équipe personas"
+    },
+    "newAgent": {
+      "label": "Nouvel agent",
+      "description": "Créer une persona avec identité, modèle et instructions",
+      "keywords": "agent nouveau créer persona"
+    },
+    "editAgent": {
+      "label": "Modifier l’agent",
+      "description": "Ouvrir les paramètres de l’agent sélectionné",
+      "keywords": "agent modifier instructions modèle"
+    },
+    "focusComposer": {
+      "label": "Activer le champ de message",
+      "description": "Place le curseur dans la zone de saisie",
+      "keywords": "saisie écrire message"
+    },
+    "cacheDiagnostics": {
+      "label": "Diagnostics du cache",
+      "description": "Échantillons par requête, ruptures de préfixe et utilisation brute de la conversation active",
+      "keywords": "cache diagnostics invite jetons échantillons utilisation fournisseur préfixe rupture"
+    },
+    "toggleSidebar": {
+      "label": "Afficher ou masquer la barre latérale",
+      "description": "Afficher ou masquer l’historique",
+      "keywords": "barre latérale historique côté"
+    },
+    "openArtifacts": {
+      "label": "Ouvrir le panneau des artefacts",
+      "descriptionEmpty": "Aucun artefact dans cette conversation",
+      "keywords": "fichiers canevas aperçu",
+      "descriptionOne": "{{count}} artefact dans cette conversation",
+      "descriptionOther": "{{count}} artefacts dans cette conversation"
+    },
+    "openSources": {
+      "label": "Ouvrir le panneau des sources",
+      "descriptionEmpty": "Aucune source dans cette conversation",
+      "keywords": "citations liens références web",
+      "descriptionOne": "{{count}} source dans cette conversation",
+      "descriptionOther": "{{count}} sources dans cette conversation"
+    },
+    "openLibrary": {
+      "label": "Ouvrir la bibliothèque",
+      "description": "Tous les fichiers de conversation et ceux que vous avez importés",
+      "keywords": "bibliothèque fichiers favoris import importés documents"
+    },
+    "importLibrary": {
+      "label": "Envoyer des fichiers à la bibliothèque",
+      "description": "Importer des fichiers depuis l’ordinateur pour les utiliser dans la conversation",
+      "keywords": "import importer envoyer fichiers bibliothèque joindre"
+    },
+    "manageSkills": {
+      "label": "Gérer les compétences",
+      "description": "Activer, désactiver et supprimer les compétences de l’agent",
+      "keywords": "compétences agent"
+    },
+    "openSkillsFolder": {
+      "label": "Ouvrir le dossier des compétences",
+      "description": "Ouvrir le dossier des compétences de l’utilisateur",
+      "keywords": "compétences dossier fichiers"
+    },
+    "backToSession": {
+      "label": "Retour à la session",
+      "description": "Quitter la gestion des compétences et revenir à l’agent",
+      "keywords": "session agent retour code"
+    },
+    "backToChat": {
+      "label": "Retour à la conversation",
+      "descriptionLibrary": "Quitter la bibliothèque",
+      "descriptionSkills": "Quitter la gestion des compétences",
+      "keywords": "conversation retour"
+    },
+    "switchModel": {
+      "label": "Changer de modèle",
+      "description": "Choisir le modèle et le mode de réflexion",
+      "keywords": "modèle raisonnement réflexion fournisseur"
+    },
+    "webSearch": {
+      "enableLabel": "Activer la recherche web",
+      "disableLabel": "Désactiver la recherche web",
+      "enabledDescription": "Outil actif au prochain tour",
+      "disabledDescription": "Outil désactivé dans la zone de saisie",
+      "keywords": "web recherche internet recherche"
+    },
+    "fileCreation": {
+      "enableLabel": "Activer la création de fichiers",
+      "disableLabel": "Désactiver la création de fichiers",
+      "enabledDescription": "Outil actif au prochain tour",
+      "disabledDescription": "Outil désactivé dans la zone de saisie",
+      "keywords": "fichiers créer documents artefacts"
+    },
+    "codeExecution": {
+      "enableLabel": "Activer l’exécution de code",
+      "disableLabel": "Désactiver l’exécution de code",
+      "enabledDescription": "run_code actif au prochain tour",
+      "disabledDescription": "run_code désactivé dans les paramètres",
+      "keywords": "code python node scripts run_code"
+    },
+    "toggleTheme": {
+      "label": "Changer de thème",
+      "description": "Thème actuel\u00a0: {{theme}} — passe à {{next}}",
+      "keywords": "sombre clair apparence"
+    },
+    "systemTheme": {
+      "label": "Suivre le thème du système",
+      "description": "Utilise la préférence d’apparence du système d’exploitation",
+      "keywords": "système automatique auto apparence"
+    },
+    "openSettings": {
+      "label": "Ouvrir les paramètres",
+      "description": "Thème, fournisseurs, modèle par défaut et outils",
+      "keywords": "préférences réglages paramètres"
+    },
+    "openDataFolder": {
+      "label": "Ouvrir le dossier de données",
+      "description": "Base de données Zylara, pièces jointes et artefacts",
+      "keywords": "données base de données fichiers dossier"
+    },
+    "refreshCatalog": {
+      "label": "Recharger le catalogue de modèles",
+      "description": "Récupérer la liste mise à jour des modèles disponibles",
+      "keywords": "modèles catalogue mise à jour actualiser"
+    }
+  },
+  "conversationRow": {
+    "noMessages": "Aucun message",
+    "oneMessage": "1 message",
+    "messages": "{{count}} messages",
+    "contentBadge": "Contenu",
+    "contentMatch": "Correspondance dans le contenu de la conversation"
+  }
+}

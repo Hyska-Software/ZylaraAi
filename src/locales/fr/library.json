@@ -1,0 +1,207 @@
+{
+  "header": {
+    "back": "Retour à la conversation",
+    "title": "Bibliothèque",
+    "description": "Tous les fichiers de vos conversations, ainsi que ceux que vous importez. L’agent peut les consulter pendant la conversation.",
+    "searchPlaceholder": "Rechercher dans la bibliothèque",
+    "searchAria": "Rechercher dans la bibliothèque",
+    "clearSearch": "Effacer la recherche",
+    "sortAria": "Trier\u00A0: {{label}}",
+    "sortMenu": "Trier par",
+    "viewAria": "Mode d’affichage",
+    "grid": "Grille",
+    "list": "Liste",
+    "upload": "Importer des fichiers",
+    "uploading": "Importation des fichiers…"
+  },
+  "filters": {
+    "aria": "Filtrer la bibliothèque",
+    "all": "Tous",
+    "favorites": "Favoris",
+    "images": "Images",
+    "documents": "Documents",
+    "code": "Code",
+    "media": "Médias",
+    "others": "Autres",
+    "countLabel_one": "{{label}} ({{count}} fichier)",
+    "countLabel_other": "{{label}} ({{count}} fichiers)"
+  },
+  "sorts": {
+    "recent": "Récents",
+    "oldest": "Plus anciens",
+    "name": "Nom (A–Z)",
+    "size": "Taille"
+  },
+  "card": {
+    "openAria": "Ouvrir {{name}} — {{kind}} · {{origin}}",
+    "favorite": "Ajouter {{name}} aux favoris",
+    "unfavorite": "Retirer {{name}} des favoris",
+    "actionsAria": "Actions pour {{name}}",
+    "rename": "Renommer",
+    "favoriteAction": "Ajouter aux favoris",
+    "unfavoriteAction": "Retirer des favoris",
+    "saveAs": "Enregistrer sous…",
+    "open": "Ouvrir",
+    "delete": "Supprimer",
+    "thumbnailAlt": "Miniature de {{name}}",
+    "originFallback": "Bibliothèque"
+  },
+  "view": {
+    "aria": "Bibliothèque de fichiers",
+    "loading": "Chargement de la bibliothèque…",
+    "loadErrorTitle": "Impossible de charger la bibliothèque",
+    "retry": "Réessayer",
+    "emptyTitle": "Votre bibliothèque est vide",
+    "emptyDescription": "Les fichiers créés par l’agent pendant les conversations apparaissent ici. Vous pouvez aussi importer vos propres fichiers pour les consulter dans la conversation.",
+    "filteredEmptyTitle": "Aucun artefact trouvé",
+    "filteredEmptyDescription": "Aucun fichier ne correspond à la recherche ou au filtre sélectionné.",
+    "clearFilters": "Effacer les filtres",
+    "count_one": "{{count}} fichier",
+    "count_other": "{{count}} fichiers",
+    "visibleCount_one": "{{visible}} sur {{count}} fichier",
+    "visibleCount_other": "{{visible}} sur {{count}} fichiers",
+    "listAria": "Fichiers de la bibliothèque",
+    "dropTitle": "Déposez pour importer dans la bibliothèque",
+    "noFiles": "Aucun fichier importé",
+    "importError": "Impossible d’importer les fichiers",
+    "pickerError": "Impossible d’ouvrir le sélecteur de fichiers",
+    "pickerTitle": "Importer des fichiers dans la bibliothèque",
+    "favoriteError": "Impossible d’ajouter le fichier aux favoris",
+    "unfavoriteError": "Impossible de retirer le fichier des favoris",
+    "renamed": "Fichier renommé",
+    "deleted": "Fichier supprimé",
+    "saveSuccess": "Fichier enregistré",
+    "saveError": "Impossible d’enregistrer le fichier",
+    "openError": "Impossible d’ouvrir le fichier",
+    "import_one": "{{count}} fichier importé",
+    "import_other": "{{count}} fichiers importés"
+  },
+  "dialog": {
+    "previous": "Fichier précédent",
+    "next": "Fichier suivant",
+    "position": "{{current}} sur {{total}}",
+    "positionUnknown": "— sur {{total}}",
+    "renameAria": "Renommer le fichier",
+    "nameRequired": "Saisissez un nom pour le fichier.",
+    "favorite": "Ajouter aux favoris",
+    "unfavorite": "Retirer des favoris",
+    "rename": "Renommer",
+    "saveAs": "Enregistrer sous…",
+    "open": "Ouvrir",
+    "deleteFile": "Supprimer le fichier",
+    "deleteConfirmAria": "Confirmer la suppression de {{name}}",
+    "deleteConfirm": "Supprimer «\u00A0{{name}}\u00A0»\u00A0? Cette action est irréversible.",
+    "delete": "Supprimer",
+    "deleteError": "Impossible de supprimer le fichier",
+    "previewAria": "Aperçu de {{name}}",
+    "loading": "Chargement de l’aperçu…",
+    "loadingLabel": "Chargement de l’aperçu",
+    "loadErrorTitle": "Impossible de charger l’aperçu",
+    "retry": "Réessayer",
+    "footer": "{{origin}} · Créé le {{date}}",
+    "noContent": "Contenu de l’artefact introuvable."
+  },
+  "skills": {
+    "sources": {
+      "user": {
+        "group": "Zylara",
+        "label": "Depuis Zylara"
+      },
+      "agents": {
+        "group": "Agents",
+        "label": "Agents"
+      },
+      "codex": {
+        "group": "Codex",
+        "label": "Codex"
+      },
+      "claude": {
+        "group": "Claude",
+        "label": "Claude"
+      },
+      "opencode": {
+        "group": "OpenCode",
+        "label": "OpenCode"
+      },
+      "bundled": {
+        "group": "Intégrés",
+        "label": "Intégrés"
+      },
+      "other": "Autre source"
+    },
+    "builtin": {
+      "imagens": {
+        "name": "Images",
+        "description": "Créer des images SVG et des fichiers PNG/JPG pour des graphiques, des icônes et des illustrations."
+      },
+      "pdf": {
+        "name": "PDF",
+        "description": "Créer et manipuler des documents PDF."
+      },
+      "office-docx": {
+        "name": "Documents Word",
+        "description": "Créer des documents Word (.docx)."
+      },
+      "office-pptx": {
+        "name": "Présentations PowerPoint",
+        "description": "Créer des présentations PowerPoint (.pptx)."
+      },
+      "office-xlsx": {
+        "name": "Classeurs Excel",
+        "description": "Créer des classeurs Excel (.xlsx)."
+      }
+    },
+    "view": {
+      "aria": "Gestion des compétences",
+      "back": "Retour à la conversation",
+      "openFolder": "Ouvrir le dossier des compétences",
+      "title": "Compétences",
+      "description": "Instructions et scripts que l’agent peut consulter pendant la conversation. Activez, désactivez ou supprimez des compétences utilisateur.",
+      "searchPlaceholder": "Rechercher des compétences",
+      "refresh": "Actualiser les compétences",
+      "refreshAria": "Actualiser les compétences",
+      "clearSearch": "Effacer la recherche",
+      "externalNote": "Les compétences d’autres agents sont en lecture seule\u00A0: désactivez-les pour que l’agent les ignore\u00A0; Zylara ne modifie jamais ces fichiers.",
+      "filteredEmptyTitle": "Aucune compétence correspondante",
+      "filteredEmptyBody": "Aucune compétence ne correspond à la recherche ou au filtre sélectionné.",
+      "tabs": {
+        "all": "Tous",
+        "zylara": "Zylara",
+        "external": "Autres agents",
+        "bundled": "Intégrées"
+      },
+      "loading": "Chargement des compétences…",
+      "loadingLabel": "Chargement des compétences",
+      "loadErrorTitle": "Impossible de charger les compétences",
+      "retry": "Réessayer",
+      "emptyTitle": "Aucune compétence trouvée",
+      "emptyDescription": "Ajoutez un dossier contenant un fichier <code>{{file}}</code> au dossier des compétences Zylara (bouton «\u00A0Ouvrir le dossier des compétences\u00A0») et réessayez. Les compétences d’autres agents sont détectées automatiquement.",
+      "disabledNote": "Les compétences désactivées ne sont pas utilisées par l’agent.",
+      "createNote": "Pour créer une compétence, ajoutez <code>{{path}}</code> au dossier des compétences. Les compétences intégrées et externes ne peuvent pas être supprimées — désactivez-les si vous ne voulez pas les utiliser.",
+      "readOnly": "Lecture seule",
+      "externalDescription": "Dépôt d’un autre agent\u00A0: désactivez-le pour que l’agent l’ignore\u00A0; Zylara ne modifie pas ces fichiers.",
+      "disabledBadge": "Désactivée",
+      "deleteQuestion": "Supprimer\u00A0?",
+      "deleteConfirmAria": "Confirmer la suppression de {{name}}",
+      "enableAria": "Activer la compétence {{name}}",
+      "previewAria": "Aperçu de la compétence {{name}}",
+      "deleteAria": "Supprimer la compétence {{name}}",
+      "updateError": "Impossible de mettre à jour la compétence",
+      "deleted": "Compétence supprimée",
+      "deleteError": "Impossible de supprimer la compétence",
+      "openFolderError": "Impossible d’ouvrir le dossier des compétences"
+    },
+    "preview": {
+      "viewAria": "Mode d’affichage de la compétence",
+      "document": "Document",
+      "code": "Code",
+      "history": "Historique des versions ({{count}})",
+      "contentAria": "Contenu de la compétence\u00A0: {{name}}",
+      "loading": "Chargement du contenu de la compétence…",
+      "loadErrorTitle": "Impossible de charger le contenu de la compétence",
+      "retry": "Réessayer",
+      "empty": "Cette compétence ne contient aucune instruction.",
+      "disabledBadge": "Désactivée"
+    }
+  }
+}

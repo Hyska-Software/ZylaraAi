@@ -1,0 +1,277 @@
+{
+  "agentFallback": "l’agent",
+  "plan": {
+    "title": "Plan"
+  },
+  "history": {
+    "status": "Message {{index}} sur {{total}} envoyé — Esc restaure votre brouillon"
+  },
+  "placeholder": {
+    "goal": "Décrivez l’objectif et le travail à effectuer…",
+    "agent": "Discuter avec {{name}}…",
+    "chat": "Posez une question…",
+    "code": "Décrivez la tâche… @ pour les fichiers, / pour les commandes",
+    "codePlain": "Décrivez la tâche pour l’agent…"
+  },
+  "aria": {
+    "agent": "Message à {{name}}",
+    "code": "Tâche pour l’agent",
+    "chat": "Message à Zylara"
+  },
+  "audio": {
+    "models": {
+      "base": "Base",
+      "small": "Petit"
+    },
+    "groupLabel": "Dictée vocale",
+    "timerLabel": "Durée de la dictée {{time}}",
+    "actions": {
+      "start": "Dicter à la voix",
+      "stop": "Arrêter la dictée",
+      "stopAndTranscribe": "Arrêter et transcrire",
+      "starting": "Préparation du microphone…",
+      "stopping": "Finalisation de la transcription…",
+      "download": "Télécharger le modèle",
+      "cancelDownload": "Annuler le téléchargement",
+      "openSettings": "Paramètres vocaux"
+    },
+    "setup": {
+      "title": "Modèle vocal local",
+      "description": "Pour dicter, téléchargez une seule fois le modèle {{model}}. La transcription s’exécute sur votre ordinateur.",
+      "size": "{{size}} · traitement local",
+      "downloading": "Téléchargement… {{percent}}\u00a0%",
+      "verifying": "Vérification de l’intégrité…",
+      "otherDownload": "Un autre modèle vocal est en cours de téléchargement.",
+      "readyToast": "Modèle vocal prêt à l’emploi"
+    },
+    "status": {
+      "starting": "Préparation du microphone…",
+      "listening": "Écoute…",
+      "stopping": "Finalisation de la transcription…",
+      "cancelHint": "Esc pour annuler"
+    },
+    "toasts": {
+      "errorTitle": "Impossible de dicter",
+      "statusErrorTitle": "Impossible de vérifier les modèles vocaux"
+    }
+  },
+  "actions": {
+    "attach": "Joindre des fichiers",
+    "send": "Envoyer le message",
+    "sendNow": "Envoyer maintenant",
+    "sendNowTitle": "Interrompre la réponse en cours et envoyer",
+    "queue": "Mettre le message en file",
+    "stop": "Arrêter la réponse",
+    "openProviders": "Ouvrir les fournisseurs"
+  },
+  "goalChip": {
+    "tooltipActive": "Objectif actif — cliquez pour désactiver",
+    "disable": "Désactiver l’objectif"
+  },
+  "tools": {
+    "webSearch": "Recherche web",
+    "fileCreation": "Créer des fichiers"
+  },
+  "mention": {
+    "searchUnavailable": "La recherche de fichiers n’est pas disponible dans cette version.",
+    "title": "Fichiers de l’espace de travail",
+    "listAria": "Fichiers de l’espace de travail",
+    "searching": "Recherche de fichiers…",
+    "emptyQuery": "Aucun fichier trouvé pour «\u00a0{{query}}\u00a0».",
+    "emptyWorkspace": "Aucun fichier trouvé dans cet espace de travail.",
+    "updating": "Mise à jour…"
+  },
+  "mentionChips": {
+    "remove": "Retirer la mention de {{path}}"
+  },
+  "attachments": {
+    "previewOf": "Aperçu de {{name}}",
+    "preview": "Aperçu",
+    "remove": "Retirer {{name}}",
+    "notFound": "Pièce jointe introuvable.",
+    "previewAria": "Aperçu de {{name}}",
+    "loadingPreview": "Chargement de l’aperçu…",
+    "pages": "{{count}}\u00a0p.",
+    "filters": {
+      "documents": "Documents",
+      "images": "Images",
+      "all": "Tous les fichiers"
+    },
+    "pickerTitle": "Joindre des fichiers",
+    "kinds": {
+      "image": "Image",
+      "text": "Texte",
+      "code": "Code",
+      "unknown": "Fichier"
+    }
+  },
+  "slash": {
+    "header": "Commandes de l’espace de travail",
+    "headerChat": "Commandes de plugins",
+    "empty": "Aucune commande trouvée.",
+    "listAria": "Commandes du mode Code",
+    "groups": {
+      "session": "Session",
+      "plan": "Plan",
+      "goal": "Objectif",
+      "creator": "Créateur de plugins",
+      "git": "Git",
+      "context": "Contexte",
+      "project": "Projet",
+      "plugins": "Plugins"
+    },
+    "commands": {
+      "plan": {
+        "title": "Planifier avant de modifier",
+        "description": "Active le mode Plan et insère une demande de plan pour l’agent.",
+        "fill": "Planifiez la solution pour cette tâche avant de modifier des fichiers\u00a0:\n"
+      },
+      "planOff": {
+        "title": "Quitter le mode Plan",
+        "description": "Désactive le mode Plan pour la session active."
+      },
+      "goal": {
+        "title": "Créer l’objectif de la session",
+        "description": "Active la puce d’objectif\u00a0; le message suivant décrit la tâche et l’agent crée l’objectif."
+      },
+      "creator": {
+        "title": "Mode Créateur de plugins",
+        "description": "Utilisez plugin_studio pour créer, valider, empaqueter et installer un plugin dans cette conversation (fonctionne sans espace de travail)."
+      },
+      "creatorOff": {
+        "title": "Quitter le mode Créateur de plugins",
+        "description": "Désactive le mode Créateur de plugins pour la conversation chat ou code active."
+      },
+      "permissions": {
+        "title": "Mode d’autorisation",
+        "description": "Indique où basculer entre Lecture, Révision, Édition et Autonome."
+      },
+      "new": {
+        "title": "Nouvelle session",
+        "description": "Crée une nouvelle session de code dans l’espace de travail actuel."
+      },
+      "clear": {
+        "title": "Effacer la zone de saisie",
+        "description": "Efface le texte et les mentions de fichiers."
+      },
+      "compact": {
+        "title": "Compacter le contexte",
+        "description": "Demande au backend de résumer l’historique de cette session."
+      },
+      "commit": {
+        "title": "Ouvrir les modifications",
+        "description": "Ouvre le panneau des modifications pour vérifier et effectuer un commit."
+      },
+      "test": {
+        "title": "Lancer les vérifications",
+        "description": "Insère une demande pour lancer les tests/lint et corriger les échecs.",
+        "fill": "Lancez les vérifications du projet avec `run_checks` (les tests d’abord) et corrigez ce qui échoue. Indiquez le code de sortie et ce qui a changé\u00a0:\n"
+      },
+      "review": {
+        "title": "Réviser les modifications",
+        "description": "Insère une demande de révision du diff actuel.",
+        "fill": "Révisez les modifications actuelles (git diff/status)\u00a0: signalez les bugs, les risques et les tests manquants. Si cela a du sens, déléguez une revue avec `task` (subagent_type: \"review\") et consolidez le résultat\u00a0:\n"
+      },
+      "init": {
+        "title": "Générer AGENTS.md",
+        "description": "Insère une demande pour documenter le projet à l’intention des agents.",
+        "fill": "Analysez ce projet et générez/mettez à jour AGENTS.md avec des instructions pour les agents\u00a0: commandes de build/test/lint, conventions, pièges et une carte des répertoires. Avant d’écrire, montrez-moi le contenu proposé\u00a0:\n"
+      }
+    }
+  },
+  "toasts": {
+    "attachFailed": "Impossible de joindre",
+    "compactNoSession": "Aucune session active à compacter",
+    "compactNoSessionHint": "Ouvrez une session de code pour compacter le contexte.",
+    "compacted": "Contexte compacté",
+    "compactUnavailable": "Compactage non disponible pour l’instant",
+    "permissionsInComposer": "Le mode d’autorisation se trouve dans le champ de message",
+    "permissionsInComposerHint": "Utilisez la puce Lecture / Révision / Édition / Autonome à côté du bouton de pièce jointe.",
+    "noActiveSession": "Aucune session active",
+    "noActiveSessionPlanOnHint": "Ouvrez une session de code pour activer le mode Plan.",
+    "noActiveSessionPlanOffHint": "Ouvrez une session de code pour désactiver le mode Plan.",
+    "noActiveSessionCreatorOnHint": "Ouvrez une conversation chat ou code pour activer le mode Créateur de plugins.",
+    "noActiveSessionCreatorOffHint": "Ouvrez une conversation chat ou code pour désactiver le mode Créateur de plugins.",
+    "planAlreadyActive": "Le mode Plan est déjà actif",
+    "creatorAlreadyActive": "Le mode Créateur de plugins est déjà actif",
+    "planEnabled": "Mode Plan activé",
+    "planDisabled": "Mode Plan désactivé",
+    "creatorEnabled": "Mode Créateur de plugins activé",
+    "creatorDisabled": "Mode Créateur de plugins désactivé"
+  },
+  "permissions": {
+    "readOnly": {
+      "label": "Lecture",
+      "description": "L’agent peut uniquement lire les fichiers et interroger l’espace de travail."
+    },
+    "review": {
+      "label": "Révision",
+      "description": "L’agent peut proposer des modifications, mais chaque écriture nécessite une approbation."
+    },
+    "edit": {
+      "label": "Édition",
+      "description": "L’agent peut modifier les fichiers\u00a0; les commandes nécessitent une approbation."
+    },
+    "autonomous": {
+      "label": "Autonome",
+      "description": "L’agent exécute les commandes, les modifications, l’accès aux secrets et le contrôle de l’ordinateur sans demander de confirmation."
+    }
+  },
+  "session": {
+    "permissionAria": "Mode d’autorisation\u00a0: {{mode}}",
+    "permissionMenu": "Mode d’autorisation",
+    "permissionDraftHint": "Enregistré sur le persona\u00a0: le nouveau fil hérite de ce mode.",
+    "permissionSaveError": "Impossible de modifier le mode d’autorisation de l’agent.",
+    "planAria": "Mode Plan\u00a0: {{state}}",
+    "planStateOn": "activé",
+    "planStateOff": "désactivé",
+    "planTitleOn": "Mode Plan actif\u00a0: l’agent planifie avant de modifier",
+    "planTitleOff": "Activer le mode Plan (planifier avant de modifier)",
+    "planTitle": "Plan, tâches et travaux en arrière-plan",
+    "planState": {
+      "planning": "Préparation",
+      "reviewing": "En attente d’approbation",
+      "approved": "Approuvé"
+    },
+    "planWithState": "Plan · {{state}}",
+    "noPlan": "Aucun plan dans cette session.",
+    "noTasks": "Aucune tâche enregistrée.",
+    "noJobs": "Aucun travail en arrière-plan.",
+    "jobsTitle": "{{running}} en cours · {{total}} au total"
+  },
+  "planMode": {
+    "tooltip": "Mode Plan actif — cliquez pour désactiver",
+    "pendingTooltip": "Mode Plan en attente — il prend effet lorsque vous envoyez le message suivant",
+    "disable": "Désactiver le mode Plan",
+    "label": "Plan"
+  },
+  "pluginMode": {
+    "tooltip": "Mode fourni par le plugin {{name}}",
+    "toggle": "Activer/désactiver le mode {{name}}"
+  },
+  "creatorMode": {
+    "tooltip": "Mode Créateur de plugins actif — cliquez pour désactiver",
+    "disable": "Désactiver le mode Créateur de plugins",
+    "label": "Créateur de plugins"
+  },
+  "goal": {
+    "tooltipActive": "Objectif actif — cliquez pour désactiver",
+    "tooltipIdle": "Créer un objectif\u00a0: utilisez /goal et décrivez la tâche dans le message suivant.",
+    "disable": "Désactiver l’objectif",
+    "create": "Créer un objectif avec /goal",
+    "pillAria": "Objectif\u00a0: {{status}} — {{round}}",
+    "pillTitle": "{{status}} — {{round}}",
+    "paused": "Objectif en pause",
+    "blocked": "Objectif bloqué",
+    "completed": "Objectif terminé",
+    "running": "Tour en cours — l’agent travaille sur l’objectif.",
+    "confirmBody": "Terminer l’objectif\u00a0? L’agent cesse de poursuivre de lui-même dans cette session.",
+    "confirmAria": "Confirmer la fin de l’objectif",
+    "confirmAction": "Terminer l’objectif",
+    "pauseAfterRound": "Mettre en pause après ce tour",
+    "pauseAfterRoundHint": "Le tour en cours se termine avant la mise en pause.",
+    "newRound": "Nouveau tour maintenant",
+    "newRoundUnavailable": "Indisponible en présence d’un plan, d’une approbation ou d’une question en attente, ou d’un budget épuisé.",
+    "costNote": "Chaque tour est un tour complet et consomme des jetons du fournisseur."
+  }
+}

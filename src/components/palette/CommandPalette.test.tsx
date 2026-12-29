@@ -442,6 +442,11 @@ describe('CommandPalette — pesquisa integrada de agentes', () => {
     expect(screen.queryByRole('option', { name: 'Thread de tarefa' })).not.toBeNull();
     expect(screen.queryByRole('option', { name: 'Thread sem agente' })).toBeNull();
     expect(within(result).getByText('Conteúdo')).not.toBeNull();
+    // The async result can render one commit before the anchoring effect moves
+    // the highlight onto it; wait for that before pressing Enter.
+    await waitFor(() =>
+      expect(paletteInput().getAttribute('aria-activedescendant')).toBe(result.id),
+    );
     fireEvent.keyDown(paletteInput(), { key: 'Enter' });
 
     await waitFor(

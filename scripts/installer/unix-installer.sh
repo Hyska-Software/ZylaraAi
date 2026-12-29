@@ -19,6 +19,7 @@ case "$LANG_CODE" in
   pt*) LANG_CODE=pt ;;
   es*) LANG_CODE=es ;;
   zh*) LANG_CODE=zh ;;
+  fr*) LANG_CODE=fr ;;
   *) LANG_CODE=en ;;
 esac
 

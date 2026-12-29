@@ -88,7 +88,7 @@ Generated limits:
 ```
 manifest.json
 README.md
-locales/{en,pt-BR,es,zh-CN}.json
+locales/{en,pt-BR,es,zh-CN,fr}.json
 ui/*.html
 backend/index.html
 main.js                 # trusted only

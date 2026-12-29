@@ -1,0 +1,1896 @@
+{
+  "general": {
+    "languageAndText": {
+      "title": "Langue et texte",
+      "description": "Langue de l’interface et taille du texte."
+    },
+    "theme": {
+      "label": "Thème",
+      "description": "« Système » suit les préférences de votre système d’exploitation.",
+      "aria": "Thème de l’interface",
+      "light": "Clair",
+      "dark": "Sombre",
+      "system": "Système"
+    },
+    "language": {
+      "label": "Langue",
+      "description": "Langue de l’interface.",
+      "aria": "Langue de l’interface"
+    },
+    "fontSize": {
+      "label": "Taille du texte",
+      "description": "{{percent}} % de la taille par défaut — s’applique à toute l’interface.",
+      "aria": "Taille du texte"
+    },
+    "layouts": {
+      "title": "Dispositions",
+      "description": "Choisissez les modes affichés dans le sélecteur de la barre de titre. Lorsqu’une seule disposition est activée, le sélecteur est masqué ; au moins une reste activée.",
+      "toggleAria": "Disposition {{name}}"
+    },
+    "legacyLayout": {
+      "label": "Disposition classique",
+      "description": "Restaure les barres latérales Code et Agents d’origine sans la barre d’activité compacte. Les autres dispositions ne sont pas concernées.",
+      "aria": "Disposition classique sans barre d’activité compacte"
+    },
+    "behavior": {
+      "title": "Comportement",
+      "description": "Comment la zone de saisie envoie et affiche les messages."
+    },
+    "sendWith": {
+      "label": "Envoyer avec",
+      "description": "Shift+Enter insère toujours un saut de ligne.",
+      "aria": "Touche pour envoyer un message"
+    },
+    "reduceMotion": {
+      "label": "Réduire les animations",
+      "description": "Désactive les animations de transformation, le scintillement et les transitions longues.",
+      "aria": "Réduire les animations"
+    },
+    "showTokenUsage": {
+      "label": "Afficher l’utilisation des jetons",
+      "description": "Affiche les jetons et le coût estimé sous chaque réponse.",
+      "aria": "Afficher l’utilisation des jetons"
+    },
+    "thinkingCollapsed": {
+      "label": "Raisonnement replié par défaut",
+      "description": "Le bloc de raisonnement et d’étapes de l’agent commence replié et ne s’ouvre pas tout seul pendant le streaming. Vous pouvez le déplier à tout moment.",
+      "aria": "Raisonnement replié par défaut"
+    },
+    "detailedAgentSteps": {
+      "label": "Étapes de conversation détaillées",
+      "description": "Affiche, dans Chat, la chronologie détaillée des étapes avec les détails de chaque appel, plutôt que la liste d’actions compacte et défilante.",
+      "aria": "Étapes de conversation détaillées"
+    },
+    "agentStepViewer": {
+      "label": "Visionneuse d’étapes de l’agent",
+      "description": "Affiche la chronologie détaillée du raisonnement et des outils dans la disposition Agents. Si l’option est désactivée, la disposition Agents n’affiche que l’animation d’activité et de brefs points de progression.",
+      "aria": "Visionneuse d’étapes de l’agent"
+    },
+    "agentBubbleMessages": {
+      "label": "Bulles de message de l’agent",
+      "description": "Affiche les réponses de l’agent dans des bulles compactes avec Markdown, cartes et pièces jointes. Désactivez l’option pour revenir au format pleine largeur actuel.",
+      "aria": "Bulles de message de l’agent"
+    },
+    "compactContextManager": {
+      "label": "Gestionnaire de contexte compact",
+      "description": "N’affiche que les lignes essentielles du panneau de contexte : utilisation, composition et réussite du cache de l’invite. Le coût de la session ne change pas.",
+      "aria": "Gestionnaire de contexte compact"
+    },
+    "appBehavior": {
+      "title": "Comportement de l’application",
+      "description": "Animation et comportement en arrière-plan lorsque la fenêtre est fermée."
+    },
+    "keepInTray": {
+      "label": "Continuer à s’exécuter dans la zone de notification",
+      "description": "La fermeture de la fenêtre masque Zylara au lieu de quitter, afin que les tours d’agent, les routines et les tâches continuent de s’exécuter. Rouvrez-la ou quittez depuis l’icône de la zone de notification.",
+      "aria": "Continuer à s’exécuter dans la zone de notification lorsque la fenêtre est fermée"
+    }
+  },
+  "terminal": {
+    "appearance": {
+      "title": "Apparence du terminal",
+      "description": "Typographie du terminal intégré dans la disposition Code."
+    },
+    "fontFamily": {
+      "label": "Famille de polices",
+      "description": "Liste de polices CSS. Laissez vide pour utiliser la pile JetBrains Mono fournie.",
+      "placeholder": "JetBrains Mono Variable",
+      "aria": "Famille de polices du terminal"
+    },
+    "fontSize": {
+      "label": "Taille de police",
+      "description": "Taille des caractères du terminal intégré.",
+      "aria": "Taille de police du terminal"
+    }
+  },
+  "editor": {
+    "appearance": {
+      "title": "Visionneuse de fichiers",
+      "description": "Typographie et palette des vues de fichiers et de diff dans la disposition Code."
+    },
+    "reading": {
+      "title": "Lecture",
+      "description": "Interligne, gouttières et renvoi à la ligne des vues de fichiers et de diff."
+    },
+    "theme": {
+      "label": "Thème de la visionneuse",
+      "description": "Suivez le thème de l’application ou forcez une palette claire ou sombre pour les vues de fichiers et de diff.",
+      "app": "Suivre l’application",
+      "light": "Clair",
+      "dark": "Sombre",
+      "aria": "Thème de la visionneuse de fichiers"
+    },
+    "fontFamily": {
+      "label": "Famille de polices",
+      "description": "Liste de polices CSS. Laissez vide pour utiliser la pile JetBrains Mono fournie.",
+      "placeholder": "JetBrains Mono Variable",
+      "aria": "Famille de polices de la visionneuse de fichiers"
+    },
+    "fontSize": {
+      "label": "Taille de police",
+      "description": "Taille des caractères dans les vues de fichiers et de diff.",
+      "aria": "Taille de police de la visionneuse de fichiers"
+    },
+    "lineHeight": {
+      "label": "Hauteur de ligne",
+      "description": "Espacement entre les lignes dans les vues de fichiers et de diff.",
+      "aria": "Hauteur de ligne de la visionneuse de fichiers"
+    },
+    "tabSize": {
+      "label": "Largeur de tabulation",
+      "description": "Nombre d’espaces affichés pour une tabulation.",
+      "aria": "Largeur de tabulation de la visionneuse de fichiers"
+    },
+    "lineNumbers": {
+      "label": "Numéros de ligne",
+      "description": "Affiche la gouttière des numéros de ligne à côté du code source.",
+      "aria": "Afficher les numéros de ligne dans les vues de fichiers et de diff"
+    },
+    "wrap": {
+      "label": "Renvoi à la ligne",
+      "description": "Renvoie les longues lignes à la ligne au lieu de défiler horizontalement. Également disponible dans la barre d’outils de l’éditeur.",
+      "aria": "Renvoi à la ligne dans les vues de fichiers"
+    },
+    "diff": {
+      "title": "Diff de fichier",
+      "description": "Emplacement d’ouverture du diff d’un fichier depuis l’onglet Modifications lorsque vous cliquez sur sa ligne.",
+      "label": "Ouvrir le diff du fichier",
+      "aria": "Emplacement d’ouverture du diff du fichier",
+      "tab": "Onglet Chat",
+      "panel": "Intégré dans Modifications"
+    },
+    "fontLigatures": {
+      "label": "Ligatures de police",
+      "description": "Utilise les ligatures de programmation de la police sélectionnée (par exemple fi et ->).",
+      "aria": "Activer les ligatures de police dans l’éditeur"
+    },
+    "highlight": {
+      "label": "Coloration syntaxique",
+      "description": "Colore le code source selon le langage. Désactivez-la pour du texte brut, plus rapide sur les très gros fichiers.",
+      "aria": "Coloration syntaxique dans l’éditeur"
+    },
+    "indentation": {
+      "title": "Indentation",
+      "description": "Façon dont l’éditeur indente et poursuit les lignes pendant la saisie."
+    },
+    "insertSpaces": {
+      "label": "Insérer des espaces",
+      "description": "Indente avec des espaces au lieu de tabulations.",
+      "aria": "Indenter avec des espaces"
+    },
+    "detectIndentation": {
+      "label": "Détecter l’indentation",
+      "description": "Lit l’indentation déjà utilisée par le fichier et la respecte dans cet onglet.",
+      "aria": "Détecter l’indentation de chaque fichier"
+    },
+    "autoIndent": {
+      "label": "Indentation automatique",
+      "description": "Conserve l’indentation de la ligne précédente lorsque vous appuyez sur Entrée.",
+      "aria": "Conserver l’indentation sur les nouvelles lignes"
+    },
+    "autoCloseBrackets": {
+      "label": "Fermeture automatique des crochets",
+      "description": "Ferme les crochets et les guillemets au fil de la saisie et saute par-dessus le caractère de fermeture.",
+      "aria": "Fermeture automatique des crochets et des guillemets"
+    },
+    "saving": {
+      "title": "Enregistrement",
+      "description": "Quand et comment l’éditeur réécrit les fichiers sur le disque."
+    },
+    "autoSave": {
+      "label": "Enregistrement automatique",
+      "description": "Enregistre le fichier automatiquement après une pause ou lorsque la fenêtre perd le focus.",
+      "aria": "Mode d’enregistrement automatique",
+      "off": "Désactivé",
+      "delay": "Après une pause",
+      "blur": "À la perte de focus"
+    },
+    "autoSaveDelay": {
+      "label": "Délai d’enregistrement automatique",
+      "description": "Temps d’inactivité avant l’exécution d’un enregistrement automatique.",
+      "aria": "Délai d’enregistrement automatique"
+    },
+    "trimTrailingWhitespace": {
+      "label": "Supprimer les espaces en fin de ligne",
+      "description": "Supprime les espaces et tabulations en fin de chaque ligne lors de l’enregistrement.",
+      "aria": "Supprimer les espaces en fin de ligne à l’enregistrement"
+    },
+    "insertFinalNewline": {
+      "label": "Insérer un saut de ligne final",
+      "description": "S’assure que le fichier enregistré se termine par un saut de ligne.",
+      "aria": "Insérer un saut de ligne final à l’enregistrement"
+    },
+    "restore": {
+      "title": "Réinitialiser",
+      "description": "Restaure toutes les préférences de l’éditeur à leur valeur par défaut.",
+      "action": "Rétablir les paramètres par défaut de l’éditeur"
+    }
+  },
+  "trayPrompt": {
+    "title": "Garder Zylara en arrière-plan ?",
+    "description": "Lorsque vous fermez la fenêtre, Zylara peut rester dans la zone de notification pour que le travail des agents en arrière-plan continue. Vous pourrez modifier ce choix plus tard dans Paramètres → Général.",
+    "enable": "Continuer à s’exécuter en arrière-plan",
+    "disable": "Quitter à la fermeture de la fenêtre"
+  },
+  "themes": {
+    "mode": {
+      "title": "Apparence",
+      "description": "Choisissez clair, sombre ou suivre le système. Le thème fournit les deux palettes.",
+      "label": "Mode",
+      "aria": "Mode du thème"
+    },
+    "radius": {
+      "title": "Rayon des coins",
+      "description": "Désactivez pour rendre tous les coins carrés, quel que soit le thème actif.",
+      "label": "Coins arrondis",
+      "aria": "Activer ou désactiver les coins arrondis"
+    },
+    "chatExecutionAnimation": {
+      "title": "Animation d’exécution de la conversation",
+      "description": "Désactivez pour supprimer entièrement l’indicateur d’activité. La zone de saisie reste identique à l’état inactif.",
+      "label": "Animer pendant la réponse",
+      "aria": "Activer ou désactiver l’animation d’exécution de la conversation"
+    },
+    "library": {
+      "title": "Thèmes installés",
+      "description": "Les thèmes possèdent leur propre palette, rayons, polices et papier peint. Installez un paquet .zip contenant un manifeste theme.json."
+    },
+    "builtin": {
+      "name": "Zylara",
+      "description": "L’apparence Zylara par défaut."
+    },
+    "bundled": {
+      "aurora": "Bleu-vert et indigo froids sur des surfaces légères.",
+      "cursor": "Gris neutres et accent bleu de VS Code, repris de l’IDE Cursor.",
+      "ember": "Ambre chaud et terre cuite avec un aspect papier.",
+      "grove": "Verts sauge et tons de forêt profonde.",
+      "nebula": "Violet et menthe sur des surfaces cosmiques profondes.",
+      "nocturne": "Violet, rose et menthe sur une palette nocturne.",
+      "phosphor": "Phosphore vert, interface à chasse fixe et coins carrés, comme un terminal."
+    },
+    "actions": {
+      "install": "Installer un thème…",
+      "refresh": "Recharger les thèmes",
+      "openFolder": "Ouvrir le dossier des thèmes",
+      "openFolderAria": "Ouvrir le dossier des thèmes",
+      "use": "Utiliser",
+      "active": "Actif",
+      "remove": "Supprimer",
+      "removeAria": "Supprimer le thème {{name}}"
+    },
+    "package": {
+      "filter": "Paquet de thème",
+      "pickTitle": "Sélectionner un paquet de thème"
+    },
+    "meta": {
+      "version": "v{{version}}",
+      "by": "par {{author}}"
+    },
+    "pluginBadge": "Plugin",
+    "pluginFrom": "De {{name}}",
+    "loading": "Chargement des thèmes…",
+    "empty": "Aucun thème personnalisé pour l’instant. Installez un paquet .zip pour en ajouter un.",
+    "loadFailed": "Impossible de charger les thèmes installés.",
+    "retry": "Réessayer",
+    "toasts": {
+      "installed": "Thème installé",
+      "updated": "Thème mis à jour",
+      "installFailed": "Impossible d’installer le thème",
+      "removed": "Thème supprimé",
+      "removeFailed": "Impossible de supprimer le thème",
+      "openFolderFailed": "Impossible d’ouvrir le dossier des thèmes"
+    },
+    "removeConfirm": {
+      "title": "Supprimer le thème ?",
+      "body": "Supprimer « {{name}} » de cet ordinateur ? Le fichier du paquet sur le disque n’est pas affecté.",
+      "ok": "Supprimer"
+    }
+  },
+  "experimental": {
+    "label": "Expérimental",
+    "notice": "Ces fonctionnalités sont encore en développement. Les interfaces et le comportement peuvent changer ; les activer est facultatif.",
+    "title": "Fonctionnalités expérimentales",
+    "description": "Activez une fonctionnalité pour l’essayer. La désactiver la masque à nouveau sans supprimer vos données.",
+    "badge": "Expérimental",
+    "empty": "Aucune fonctionnalité expérimentale disponible pour le moment.",
+    "features": {
+      "pluginPlatform": {
+        "label": "Plateforme de plugins",
+        "description": "Installez et exécutez des plugins tiers, y compris des interfaces et des outils fournis par des plugins. Les paquets tiers ne sont pas examinés par Zylara."
+      },
+      "reasoningSlider": {
+        "label": "Curseur de raisonnement",
+        "description": "Remplace le sélecteur de réflexion par un contrôle à curseur dans le sélecteur de modèle et la zone de saisie."
+      },
+      "acpAgents": {
+        "label": "Agents ACP",
+        "description": "Affiche les agents externes Agent Client Protocol dans Fournisseurs et le sélecteur de modèle. Les agents externes s’exécutent avec vos privilèges utilisateur."
+      },
+      "agentChannels": {
+        "label": "Canaux d’agents",
+        "description": "Affiche les canaux d’agents partagés dans la disposition Agents, y compris la boîte de réception et l’historique des messages."
+      }
+    }
+  },
+  "groups": {
+    "appearance": "Apparence et langue",
+    "assistant": "Assistant et agents",
+    "extensions": "Extensions",
+    "system": "Système et données"
+  },
+  "tabs": {
+    "general": "Général",
+    "themes": "Thèmes",
+    "terminal": "Terminal",
+    "editor": "Éditeur",
+    "providers": "Fournisseurs",
+    "zylaraAi": "ZylaraAI",
+    "apps": "Applications",
+    "model": "Modèle et contexte",
+    "voice": "Voix",
+    "instructions": "Instructions",
+    "tools": "Outils",
+    "mcp": "MCP",
+    "agents": "Agents",
+    "plugins": "Plugins",
+    "design": "UI de plugin",
+    "data": "Données",
+    "updates": "Mises à jour",
+    "experimental": "Expérimental",
+    "about": "À propos"
+  },
+  "mcp": {
+    "servers": {
+      "title": "Serveurs MCP",
+      "description": "Serveurs Model Context Protocol (stdio local ou HTTP distant) disponibles pour Chat, Code et Agents. Chaque serveur expose ses outils sous mcp__<server>__<tool>.",
+      "configPath": "Fichier de configuration",
+      "refresh": "Actualiser les connexions",
+      "refreshAria": "Actualiser les connexions aux serveurs MCP",
+      "add": "Ajouter un serveur",
+      "viewTools": "Voir les outils ({{count}})",
+      "viewToolsAria": "Voir les outils disponibles du serveur MCP ({{count}})",
+      "empty": "Aucun serveur MCP configuré",
+      "emptyHint": "Ajoutez un serveur local (stdio) ou distant (HTTP) pour exposer des outils à Chat, Code et Agents.",
+      "loading": "Chargement des serveurs MCP…",
+      "updating": "Actualisation…",
+      "summary": {
+        "noServers": "Aucun serveur configuré",
+        "allDisabled": "Tous les serveurs sont désactivés",
+        "ready": "Tous les serveurs actifs sont connectés",
+        "partial": "{{connected}} serveurs actifs connectés sur {{total}}",
+        "noneConnected": "Aucun serveur actif connecté",
+        "refreshing": "Actualisation des connexions…",
+        "refreshingHint": "Vérification des processus locaux et des points de terminaison distants. Cela peut prendre quelques secondes.",
+        "lastUpdated": "Mis à jour à {{time}}",
+        "loadFailed": "Impossible de charger l’état",
+        "loadFailedHint": "Utilisez Actualiser les connexions pour réessayer."
+      },
+      "configuredCount_one": "{{count}} serveur configuré",
+      "configuredCount_other": "{{count}} serveurs configurés",
+      "toolsAvailable_one": "{{count}} outil disponible",
+      "toolsAvailable_other": "{{count}} outils disponibles",
+      "hints": {
+        "disabled": "Désactivé : non démarré et n’expose aucun outil.",
+        "idle": "Pas encore testé. Actualisez les connexions pour vous connecter.",
+        "authRequired": "Connectez-vous pour autoriser ce serveur et découvrir ses outils.",
+        "errorTitle": "Échec de la connexion",
+        "error": "Vérifiez la commande, le répertoire de travail et les identifiants, puis utilisez Actualiser les connexions."
+      },
+      "configError": "Impossible d’analyser mcp.json : {{error}}. L’enregistrement d’un serveur conserve une sauvegarde dans mcp.json.bak avant l’écrasement.",
+      "status": {
+        "idle": "Non testé",
+        "connected": "Connecté",
+        "error": "Erreur",
+        "disabled": "Désactivé",
+        "auth_required": "Connexion requise"
+      },
+      "toolsCount_one": "{{count}} outil",
+      "toolsCount_other": "{{count}} outils",
+      "envKeys": "Clés d’environnement : {{keys}}",
+      "headerKeys": "Clés d’en-tête : {{keys}}",
+      "protocol": "Protocole {{version}}",
+      "authState": {
+        "none": "Sans authentification",
+        "headers": "En-têtes personnalisés",
+        "signed-in": "Connecté",
+        "signed-out": "Déconnecté",
+        "reauth-required": "Connexion requise"
+      },
+      "enableAria": "Activer le serveur MCP {{name}}",
+      "editAria": "Modifier le serveur MCP {{name}}",
+      "removeAria": "Supprimer le serveur MCP {{name}}",
+      "confirmRemove": "Confirmer la suppression",
+      "cancel": "Annuler",
+      "removeConfirmTitle": "Supprimer {{name}} ?",
+      "removeConfirmBody": "Le serveur est retiré de mcp.json et ses identifiants enregistrés sont supprimés."
+    },
+    "tools": {
+      "title": "Outils disponibles",
+      "description": "Outils exposés par les serveurs MCP connectés, regroupés par serveur.",
+      "empty": "Aucun outil exposé par les serveurs connectés.",
+      "emptyNoServers": "Ajoutez un serveur MCP pour découvrir et utiliser des outils.",
+      "emptyAllDisabled": "Activez un serveur pour découvrir et utiliser des outils.",
+      "emptyRefreshing": "Découverte des outils des serveurs connectés…",
+      "emptyNotConnected": "Aucun serveur connecté n’expose d’outils. Corrigez les erreurs ou connectez-vous, puis actualisez les connexions.",
+      "searchPlaceholder": "Filtrer par nom ou description…",
+      "searchAria": "Filtrer les outils découverts",
+      "count_one": "{{count}} outil",
+      "count_other": "{{count}} outils",
+      "filteredCount": "{{shown}} outils sur {{total}}",
+      "noResults": "Aucun outil ne correspond à « {{query}} »."
+    },
+    "form": {
+      "addTitle": "Ajouter un serveur MCP",
+      "editTitle": "Modifier {{name}}",
+      "description": "Serveur stdio local ou point de terminaison HTTP Streamable distant. Les valeurs secrètes restent dans secrets.json et ne sont jamais renvoyées à l’interface.",
+      "name": "Nom",
+      "namePlaceholder": "github",
+      "nameHint": "Nom unique. Il préfixe les outils sous mcp__<name>__<tool> et ne peut plus être modifié par la suite.",
+      "transport": "Transport",
+      "transportStdio": "Local (stdio)",
+      "transportHttp": "Distant (HTTP)",
+      "transportStdioHint": "Exécute une commande locale comme npx et communique en JSON-RPC via stdio.",
+      "transportHttpHint": "Se connecte à un point de terminaison HTTP Streamable. Si le serveur exige OAuth, connectez-vous après l’enregistrement.",
+      "url": "URL du point de terminaison",
+      "urlPlaceholder": "https://mcp.example.com/mcp",
+      "urlHint": "HTTPS est requis ; HTTP simple n’est autorisé que pour localhost/127.0.0.1.",
+      "headers": "En-têtes HTTP",
+      "headersHint": "Les valeurs d’en-tête secrètes (par exemple Authorization ou X-API-Key) sont stockées dans secrets.json et ne sont plus jamais affichées.",
+      "headersExisting": "En-têtes enregistrés",
+      "headersKeep": "Conserver la valeur enregistrée pour {{key}}",
+      "headersKeepHint": "Désactivez pour supprimer cet en-tête lors de l’enregistrement.",
+      "headerNewKey": "Nom de l’en-tête",
+      "headerNewValue": "Valeur",
+      "headerAdd": "Ajouter un en-tête",
+      "headerRemove": "Supprimer l’en-tête",
+      "headerKeyAria": "Nom de l’en-tête {{index}}",
+      "headerValueAria": "Valeur de l’en-tête {{index}}",
+      "command": "Commande",
+      "commandPlaceholder": "npx",
+      "args": "Arguments",
+      "argsHint": "Un argument par ligne.",
+      "argsPlaceholder": "-y\n@modelcontextprotocol/server-filesystem\nC:\\projects",
+      "cwd": "Répertoire de travail",
+      "cwdHint": "Facultatif. Laissez vide pour utiliser le répertoire du processus de l’application.",
+      "enabled": "Activé",
+      "enabledDescription": "Les serveurs désactivés restent enregistrés mais ne démarrent pas et n’exposent aucun outil.",
+      "env": "Variables d’environnement",
+      "envHint": "Les valeurs sont stockées uniquement dans mcp.json et ne sont plus jamais affichées. Les clés existantes restent masquées sauf si vous ajoutez une nouvelle valeur.",
+      "envExisting": "Clés enregistrées",
+      "envKeep": "Conserver la valeur stockée pour {{key}}",
+      "envKeepHint": "Désactivez pour supprimer cette clé lors de l’enregistrement.",
+      "envNewKey": "Clé",
+      "envNewValue": "Valeur",
+      "envAdd": "Ajouter une variable",
+      "envRemove": "Supprimer la variable",
+      "envKeyAria": "Clé de variable d’environnement {{index}}",
+      "envValueAria": "Valeur de variable d’environnement {{index}}",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "create": "Créer",
+      "errors": {
+        "name": "Saisissez un nom de serveur.",
+        "command": "Saisissez la commande.",
+        "url": "Saisissez une URL de point de terminaison http(s).",
+        "envKey": "Utilisez un nom de variable d’environnement valide : lettres, chiffres et tirets bas, sans commencer par un chiffre.",
+        "envDuplicate": "La clé d’environnement {{key}} est déjà utilisée.",
+        "envValue": "Saisissez une valeur pour {{key}} ou supprimez la ligne.",
+        "headerName": "Utilisez un nom d’en-tête HTTP valide.",
+        "headerDuplicate": "L’en-tête {{key}} est déjà présent dans la liste.",
+        "headerValue": "Saisissez une valeur pour {{key}} ou supprimez la ligne."
+      },
+      "saved": "Serveur MCP {{name}} enregistré.",
+      "removed": "Serveur MCP {{name}} supprimé."
+    },
+    "oauth": {
+      "waiting": "En attente de la connexion dans le navigateur…",
+      "waitingFor": "En attente de la connexion à {{name}} dans le navigateur…",
+      "openLink": "Ouvrir le lien de connexion",
+      "openFailed": "Impossible d’ouvrir le navigateur automatiquement. Utilisez le bouton ci-dessous.",
+      "connect": "Se connecter avec OAuth",
+      "signOut": "Se déconnecter",
+      "success": "Serveur MCP {{name}} connecté."
+    }
+  },
+  "design": {
+    "title": "Interface par plugins",
+    "description": "Choisissez l’apparence de chaque disposition. Les modifications s’appliquent uniquement à la disposition sélectionnée.",
+    "layout": {
+      "chat": "Chat",
+      "code": "Code",
+      "agents": "Agents"
+    },
+    "modification": {
+      "slot": "Emplacement · {{name}}",
+      "component": "Composant · {{name}}",
+      "dock": "Dock · {{name}}",
+      "nav": "Navigation · {{name}}"
+    },
+    "hostDefault": "Par défaut de l’hôte",
+    "disable": "Désactiver l’UI de plugin",
+    "enable": "Activer l’UI de plugin",
+    "paused": "L’UI de plugin est désactivée : les entrées de barre latérale, pages, panneaux du dock et emplacements fournis par les plugins sont masqués dans toutes les dispositions jusqu’à ce que vous la réactiviez.",
+    "pausedBadge": "En pause",
+    "presets": "Préréglages",
+    "variants": "Variantes de composants",
+    "conflicts": "Conflits",
+    "modifications": "Modifications actives",
+    "empty": "Rien de fourni pour l’instant.",
+    "default": "Par défaut",
+    "resetLayout": "Réinitialiser cette disposition",
+    "resetAll": "Réinitialiser toute l’UI de plugin"
+  },
+  "dialog": {
+    "title": "Paramètres",
+    "description": "Préférences de Zylara",
+    "autoSave": "Enregistrement automatique",
+    "openTab": "Paramètres › {{tab}}"
+  },
+  "toasts": {
+    "openFolderFailed": "Impossible d’ouvrir le dossier"
+  },
+  "providers": {
+    "securityNote": "Les clés API (OpenCode/Anthropic/Google) et la session ChatGPT sont stockées uniquement dans le backend (<code>secrets.json</code> dans app-data) et ne sont jamais exposées à l’interface. Nous détectons aussi les variables d’environnement des fournisseurs et une connexion OpenCode CLI existante.",
+    "list": {
+      "popular": "Fournisseurs populaires",
+      "more": "Voir plus de fournisseurs",
+      "connect": "Connecter",
+      "manage": "Gérer",
+      "recommended": "Recommandé"
+    },
+    "catalog": {
+      "title": "Catalogue de modèles",
+      "description": "Récupère la liste en direct des modèles de chaque fournisseur configuré et la fusionne avec les métadonnées fournies. Les modèles disponibles sont mis à jour immédiatement.",
+      "refresh": "Actualiser le catalogue",
+      "updated": "Catalogue de modèles mis à jour",
+      "failed": "Impossible de mettre à jour le catalogue de modèles",
+      "lastUpdated": "Dernière mise à jour : {{date}}",
+      "auto": {
+        "label": "Actualiser à l’ouverture de l’application",
+        "description": "Recherche de nouveaux modèles au démarrage, au plus une fois toutes les 10 minutes.",
+        "aria": "Actualiser le catalogue de modèles à l’ouverture de l’application"
+      }
+    },
+    "connect": {
+      "title": "Connecter {{name}}",
+      "manageTitle": "Gérer {{name}}",
+      "keyIntro": "Saisissez votre clé API pour connecter votre compte {{name}} et utiliser ses modèles dans Zylara.",
+      "continue": "Continuer"
+    },
+    "chatgptContext": {
+      "label": "Fenêtre de contexte du plan ChatGPT",
+      "description": "Définit le budget de contexte local et la limite de compactage automatique pour les requêtes du plan ChatGPT ; cela ne change pas la limite de contexte côté serveur du modèle.",
+      "default": "Valeur par défaut du modèle",
+      "248k": "248k jetons",
+      "512k": "512k jetons"
+    },
+    "more": {
+      "title": "Voir plus de fournisseurs",
+      "description": "Les nouveaux fournisseurs apparaissent ici dès qu’ils sont pris en charge.",
+      "empty": "D’autres fournisseurs arrivent bientôt",
+      "searchPlaceholder": "Rechercher des fournisseurs…",
+      "noResults": "Aucun fournisseur ne correspond à « {{query}} »."
+    },
+    "custom": {
+      "yourProviders": "Vos fournisseurs",
+      "add": "Ajouter un fournisseur",
+      "title": "Ajouter un fournisseur",
+      "editTitle": "Modifier {{name}}",
+      "description": "Pointez Zylara vers n’importe quel point de terminaison qui parle le protocole de chat OpenAI. La clé API est stockée dans le backend comme pour les fournisseurs intégrés.",
+      "name": "Nom",
+      "namePlaceholder": "Acme Gateway",
+      "id": "Identifiant",
+      "idHint": "Lettres minuscules, chiffres, tirets et tirets bas.",
+      "idPlaceholder": "acme-gateway",
+      "baseUrl": "URL de base",
+      "baseUrlHint": "Par exemple https://api.example.com/v1",
+      "baseUrlPlaceholder": "https://api.example.com/v1",
+      "consoleUrl": "URL de la console",
+      "consoleUrlPlaceholder": "https://example.com/console",
+      "models": "Modèles",
+      "modelId": "ID du modèle",
+      "modelName": "Nom affiché",
+      "addModel": "Ajouter un modèle",
+      "removeModel": "Supprimer le modèle",
+      "reasoning": "Raisonnement",
+      "attachment": "Pièces jointes",
+      "advanced": "Avancé",
+      "authHeader": "En-tête d’authentification",
+      "authHeaderPlaceholder": "authorization",
+      "authPrefix": "Préfixe d’authentification",
+      "authPrefixPlaceholder": "Bearer ",
+      "create": "Ajouter un fournisseur",
+      "save": "Enregistrer les modifications",
+      "cancel": "Annuler",
+      "saved": "Fournisseur {{name}} enregistré",
+      "removed": "Fournisseur {{name}} supprimé",
+      "originCustom": "Personnalisé",
+      "originPlugin": "De {{name}}",
+      "empty": "Aucun fournisseur personnalisé ou de plugin pour l’instant.",
+      "edit": "Modifier {{name}}",
+      "remove": "Supprimer {{name}}",
+      "removeTitle": "Supprimer {{name}} ?",
+      "removeBody": "Le fournisseur quitte la liste. La clé API stockée reste sur cette machine.",
+      "removeConfirm": "Supprimer",
+      "errors": {
+        "name": "Donnez un nom au fournisseur.",
+        "id": "L’identifiant doit commencer par une lettre et n’utiliser que des lettres minuscules, des chiffres, des tirets ou des tirets bas.",
+        "baseUrl": "L’URL de base doit commencer par https:// (http:// uniquement pour localhost).",
+        "models": "Ajoutez au moins un ID de modèle."
+      }
+    },
+    "acp": {
+      "title": "Agents ACP",
+      "description": "Les agents externes parlent l’Agent Client Protocol, s’exécutent comme des processus locaux et apparaissent dans le même sélecteur de modèles.",
+      "experimentalTitle": "Fonctionnalité expérimentale",
+      "experimentalHint": "La prise en charge d’ACP est expérimentale et peut contenir des erreurs. Son utilisation n’est pas recommandée ; les agents externes s’exécutent avec vos privilèges utilisateur, vérifiez donc chaque demande d’autorisation avant d’approuver.",
+      "empty": "Aucun agent ACP installé pour l’instant.",
+      "browse": "Parcourir le registre",
+      "addCustom": "Ajouter un agent manuellement",
+      "installed": "Installé",
+      "source": {
+        "detected": "Détecté sur cet appareil"
+      },
+      "enable": "Activer",
+      "disable": "Désactiver",
+      "rescan": "Analyser à nouveau l’appareil",
+      "models_one": "{{count}} modèle",
+      "models_other": "{{count}} modèles",
+      "auth": {
+        "unknown": "Inconnu",
+        "ready": "Prêt",
+        "auth_required": "Connexion requise",
+        "authenticated": "Authentifié",
+        "signed-in": "Connecté",
+        "error": "Erreur"
+      },
+      "trust": {
+        "label": "Faire confiance à cet agent",
+        "warning": "Les agents de confiance peuvent exécuter des outils sur cette machine. N’accordez que les capacités nécessaires.",
+        "fs": "Accès aux fichiers",
+        "terminal": "Accès au terminal",
+        "elicitation": "Demandes interactives"
+      },
+      "command": "Commande",
+      "args": "Arguments",
+      "envNames": "Variables d’environnement",
+      "env": {
+        "hint": "Les valeurs sont stockées uniquement dans le magasin de secrets de l’application et ne sont plus jamais affichées.",
+        "value": "Valeur pour {{name}}",
+        "save": "Enregistrer",
+        "clear": "Effacer",
+        "saved": "{{name}} enregistré"
+      },
+      "lastError": "Dernière erreur",
+      "test": "Tester l’agent",
+      "testOk": "Connecté · {{count}} modèles",
+      "testFailed": "Échec de la connexion : {{message}}",
+      "signIn": "Se connecter",
+      "signOut": "Se déconnecter",
+      "remove": "Supprimer l’agent",
+      "removeTitle": "Supprimer {{name}} ?",
+      "removeBody": "L’agent et son installation locale sont supprimés, et ses modèles disparaissent du sélecteur.",
+      "removeConfirm": "Supprimer",
+      "cancel": "Annuler",
+      "toasts": {
+        "installed": "{{name}} installé",
+        "added": "{{name}} ajouté",
+        "removed": "{{name}} supprimé",
+        "trusted": "Paramètres de confiance mis à jour pour {{name}}",
+        "failed": "{{message}}"
+      },
+      "registry": {
+        "title": "Registre ACP",
+        "description": "Installez un agent depuis le registre officiel. Vérifiez ce qui sera exécuté avant de consentir.",
+        "search": "Rechercher des agents",
+        "searchPlaceholder": "Rechercher par nom ou id…",
+        "empty": "Aucun agent ne correspond à « {{query}} ».",
+        "refresh": "Actualiser le registre",
+        "license": "Licence : {{license}}",
+        "repository": "Dépôt",
+        "homepage": "Site web",
+        "supported": "Disponible sur cette plateforme",
+        "unsupported": "Non disponible sur cette plateforme",
+        "install": "Installer",
+        "installed": "Installé",
+        "consent": "J’ai vérifié la commande, les arguments et les variables d’environnement que cet agent exécutera, et je les accepte.",
+        "command": "Exécute : {{command}} {{args}}",
+        "envNames": "Environnement : {{names}}",
+        "update": "Mettre à jour",
+        "updateAvailable": "Mise à jour disponible",
+        "installReason": "Raison : {{reason}}"
+      },
+      "custom": {
+        "title": "Ajouter un agent ACP",
+        "description": "Connectez directement un exécutable ACP local. Rien n’est téléchargé depuis un registre.",
+        "name": "Nom",
+        "namePlaceholder": "Mon agent",
+        "command": "Chemin absolu de la commande",
+        "commandPlaceholder": "/usr/local/bin/my-agent",
+        "args": "Arguments (un par ligne)",
+        "env": "Variables d’environnement (KEY=value, une par ligne)",
+        "cwd": "Répertoire de travail (facultatif)",
+        "create": "Ajouter l’agent",
+        "cancel": "Annuler",
+        "warning": "N’ajoutez que des commandes auxquelles vous faites confiance. Elles s’exécutent avec vos privilèges utilisateur.",
+        "errors": {
+          "name": "Donnez un nom à l’agent.",
+          "command": "Indiquez le chemin complet de l’exécutable.",
+          "env": "Les entrées d’environnement doivent respecter KEY=value."
+        }
+      }
+    },
+    "resilience": {
+      "title": "Fiabilité",
+      "description": "Délais et nouvelles tentatives automatiques partagés par tous les fournisseurs. Les nouvelles tentatives n’ont lieu qu’avant qu’un texte ou un appel d’outil n’atteigne l’écran.",
+      "headers": {
+        "label": "Délai des en-têtes de réponse (s)",
+        "description": "Attente maximale entre la connexion et la réception des en-têtes de réponse du fournisseur."
+      },
+      "firstEvent": {
+        "label": "Délai du premier jeton (s)",
+        "description": "Attente maximale du premier événement diffusé contenant une sortie du modèle."
+      },
+      "idle": {
+        "label": "Délai d’inactivité du flux (s)",
+        "description": "Écart maximal entre deux événements avec sortie une fois le flux démarré."
+      },
+      "total": {
+        "label": "Délai total du flux (s)",
+        "description": "Plafond absolu pour une requête ; 0 désactive le plafond."
+      },
+      "maxRetries": {
+        "label": "Nouvelles tentatives par étape",
+        "description": "Tentatives supplémentaires après la première requête (0 désactive les nouvelles tentatives automatiques)."
+      },
+      "baseDelay": {
+        "label": "Temporisation de base (ms)",
+        "description": "Délai initial de la temporisation exponentielle avec gigue."
+      },
+      "maxDelay": {
+        "label": "Temporisation maximale (ms)",
+        "description": "Limite supérieure d’un délai de nouvelle tentative."
+      },
+      "maxElapsed": {
+        "label": "Budget de nouvelles tentatives (ms)",
+        "description": "Attente totale autorisée pour les nouvelles tentatives d’une étape ; 0 signifie illimité."
+      },
+      "afterCap": {
+        "label": "Retry-After maximal (ms)",
+        "description": "Attente la plus longue demandée par le serveur qui est acceptée ; au-delà, l’erreur s’affiche avec l’attente demandée."
+      }
+    },
+    "storeErrorTitle": "La dernière action a échoué",
+    "dismiss": "Ignorer",
+    "secretsErrorTitle": "Impossible de lire le fichier de secrets",
+    "secretsErrorBody": "Aucune clé n’a été modifiée. Le fichier d’origine a été préservé ; corrigez ou supprimez le contenu invalide du dossier de données avant d’enregistrer de nouveaux identifiants. Détail : {{error}}",
+    "openDataDir": "Ouvrir le dossier de données",
+    "keySource": {
+      "settings": "Configurée",
+      "env": "Variable d’environnement",
+      "opencode-cli": "OpenCode CLI",
+      "chatgpt": "Compte ChatGPT",
+      "none": "Manquante"
+    },
+    "keyMissing": "Clé manquante",
+    "apiKeyAria": "Clé API pour {{name}}",
+    "keyPlaceholder": {
+      "replace": "Collez une nouvelle clé pour la remplacer…",
+      "openai": "Collez votre clé API OpenAI…",
+      "anthropic": "Collez votre clé API Anthropic (sk-ant-…)…",
+      "gemini": "Collez votre clé API Google AI Studio (AIza…)…",
+      "opencode": "Collez votre clé API OpenCode Console…",
+      "generic": "Collez votre clé API {{name}}…"
+    },
+    "test": "Tester la connexion",
+    "testOkLatency_one": "Connecté · {{latency}} ms · {{count}} modèle",
+    "testOkLatency_other": "Connecté · {{latency}} ms · {{count}} modèles",
+    "testOkNoLatency_one": "Connecté · {{count}} modèle",
+    "testOkNoLatency_other": "Connecté · {{count}} modèles",
+    "testFailed": "Échec de la connexion au fournisseur.",
+    "planNotice": {
+      "title": "Vous utilisez votre plan ChatGPT",
+      "body": "Les requêtes éligibles consomment la limite partagée de votre plan ChatGPT — le même pool utilisé par ChatGPT et d’autres applications. Vous pouvez suivre votre utilisation dans ChatGPT à tout moment.",
+      "dismiss": "Compris"
+    },
+    "account": {
+      "pending": "En attente…",
+      "plan": "Plan ChatGPT",
+      "connected": "Compte connecté",
+      "planDisabled": "Plan non activé",
+      "reauth": "Session expirée",
+      "none": "Aucun compte"
+    },
+    "manageUsage": "Gérer l’utilisation",
+    "console": "Console",
+    "login": {
+      "pendingTitle": "En attente du navigateur…",
+      "pendingSpinner": "En attente du navigateur",
+      "pendingBody": "Terminez la connexion à ChatGPT. Cette fenêtre se met à jour automatiquement lorsque vous revenez dans Zylara.",
+      "copyLink": "Copier le lien",
+      "copiedLink": "Lien copié",
+      "openAgain": "Ouvrir à nouveau",
+      "browserNotOpenedTitle": "Le navigateur ne s’est pas ouvert automatiquement",
+      "browserNotOpenedBody": "Copiez le lien et collez-le dans votre navigateur. Cette fenêtre continue d’attendre la confirmation de connexion.",
+      "errorDetails": "Détails de l’erreur",
+      "browserHint": "Si le navigateur ne s’ouvre pas, utilisez <b>Copier le lien</b> et collez l’adresse dans votre navigateur.",
+      "showLink": "Afficher le lien de connexion"
+    },
+    "planDisabled": {
+      "title": "L’utilisation du plan ChatGPT n’est pas activée",
+      "body": "Votre compte est connecté, mais les requêtes n’utilisent pas encore le plan. Activez l’utilisation (consentement) pour continuer à utiliser les modèles sans coût par jeton.",
+      "activate": "Activer l’utilisation du plan",
+      "hideKey": "Masquer la clé API",
+      "useKey": "Utiliser la clé API"
+    },
+    "reauth": {
+      "title": "Session ChatGPT expirée",
+      "hintFallback": "Reconnectez-vous pour renouveler l’identifiant. L’enregistrement du compte est réutilisé.",
+      "reconnect": "Se reconnecter"
+    },
+    "signedOut": {
+      "continue": "Continuer avec ChatGPT",
+      "body": "Les requêtes éligibles utilisent votre plan ChatGPT — la limite est partagée entre les applications, Codex et ChatGPT Work. Sans plan, le même fournisseur accepte une clé API de plateforme <code>sk-…</code>."
+    },
+    "signedIn": {
+      "signOut": "Se déconnecter",
+      "useKeyAlternative": "Utiliser la clé API comme solution de repli"
+    },
+    "accountDetails": {
+      "summary": "Détails du compte",
+      "clientId": "Client ID",
+      "hostId": "Host ID",
+      "scopes": "Portées",
+      "expires": "Expire à",
+      "tokensNote": "Les jetons d’accès et de rafraîchissement restent uniquement dans le backend et ne sont jamais envoyés à l’interface."
+    },
+    "toasts": {
+      "successTitle": "Compte ChatGPT connecté",
+      "successPlan": "Les requêtes éligibles utilisent votre plan ChatGPT.",
+      "successNoPlan": "L’utilisation du plan n’est pas activée pour ce compte.",
+      "planDisabled": "Le compte a été connecté, mais l’utilisation du plan n’est pas activée. Utilisez « Activer l’utilisation du plan ».",
+      "signOutTitle": "Compte déconnecté",
+      "signOutBody": "Les jetons ont été révoqués. La prochaine connexion réutilise le même enregistrement client.",
+      "copiedTitle": "Lien de connexion copié",
+      "copyFailed": "Impossible de copier le lien",
+      "copyFailedBody": "Ouvrez « Afficher le lien de connexion » et copiez l’adresse manuellement.",
+      "keySaved": "Clé enregistrée",
+      "keySaveFailed": "Impossible d’enregistrer la clé",
+      "keyRemoved": "Clé supprimée",
+      "keyStillDetected": "Clé enregistrée supprimée",
+      "keyStillDetectedBody": "Une clé détectée via {{source}} est toujours disponible."
+    },
+    "privacyFooter": "Zylara n’envoie vos identifiants à aucun de ses propres serveurs : les requêtes vont directement au fournisseur choisi. Lorsque vous supprimez une clé enregistrée dans les Paramètres, la détection via l’environnement/CLI s’applique de nouveau, si elle est présente. Se déconnecter de ChatGPT révoque le jeton de rafraîchissement et ne conserve que l’enregistrement du compte pour la prochaine connexion.",
+    "category": {
+      "lab": "Labos de modèles",
+      "aggregator": "Agrégateurs",
+      "host": "Hébergeurs d’inférence",
+      "other": "Autres fournisseurs"
+    },
+    "description": {
+      "opencode-go": "Abonnement OpenCode avec limites mensuelles — pas de facturation par jeton.",
+      "opencode-zen": "Catalogue à l’usage avec des modèles sélectionnés de plusieurs fournisseurs.",
+      "openai": "Connexion au plan ChatGPT ou clé API OpenAI.",
+      "anthropic": "Accès direct à Claude avec une clé API Anthropic.",
+      "gemini": "Modèles Gemini avec une clé API Google AI Studio.",
+      "deepseek": "L’API propre de DeepSeek avec des modèles de raisonnement et de chat et une longue fenêtre de contexte.",
+      "xai": "Modèles Grok de l’API xAI.",
+      "mistral": "Modèles Mistral AI, y compris la gamme de code Devstral.",
+      "moonshot": "Modèles Kimi de la plateforme Moonshot AI.",
+      "zai": "Modèles GLM du point de terminaison du plan de code Z.AI.",
+      "minimax": "Modèles de chat et de raisonnement MiniMax via l’API compatible OpenAI.",
+      "inception": "Modèles de diffusion Mercury d’Inception Labs.",
+      "stepfun": "Modèles Step de la plateforme StepFun.",
+      "openrouter": "Une seule clé API pour un catalogue agrégé à partir de nombreux fournisseurs.",
+      "vercel-ai-gateway": "La passerelle de Vercel qui achemine une seule clé API vers de nombreux fournisseurs de modèles.",
+      "groq": "Inférence à faible latence pour les modèles à poids ouverts.",
+      "together": "Modèles à poids ouverts hébergés avec une API compatible OpenAI.",
+      "fireworks": "Modèles à poids ouverts et de code hébergés par Fireworks.",
+      "cerebras": "Inférence wafer-scale pour les modèles à poids ouverts.",
+      "nvidia": "Modèles hébergés par NVIDIA via l’API NIM.",
+      "deepinfra": "Hébergement facturé au jeton pour les modèles à poids ouverts.",
+      "siliconflow": "Hébergement de modèles à poids ouverts (DeepSeek, Qwen, GLM) avec une API compatible OpenAI.",
+      "sambanova": "Inférence rapide pour les modèles à poids ouverts sur SambaNova Cloud.",
+      "scaleway": "API génératives hébergées dans l’UE avec un point de terminaison compatible OpenAI.",
+      "novita": "Hébergement de modèles à poids ouverts avec une API compatible OpenAI.",
+      "venice": "Inférence axée sur la confidentialité pour les modèles à poids ouverts."
+    },
+    "notes": {
+      "opencode-go": {
+        "0": "Envoie l’en-tête x-opencode-session pour un meilleur routage et une meilleure mise en cache des invites.",
+        "1": "Les modèles marqués « contributor » peuvent utiliser vos données pour l’entraînement."
+      },
+      "opencode-zen": {
+        "0": "Fonctionne avec les crédits OpenCode Console.",
+        "1": "Les modèles gratuits nécessitent le client OpenCode."
+      },
+      "openai": {
+        "0": "L’utilisation consomme la limite de votre plan ChatGPT (le même pool partagé par les applications, Codex et ChatGPT Work).",
+        "1": "Les comptes Plus partagent la fenêtre de 5 heures ; Pro n’a pas cette limite. Des limites propres à l’application peuvent aussi s’appliquer.",
+        "2": "La liste des modèles est propre au compte : utilisez « Actualiser les modèles » après vous être connecté."
+      },
+      "anthropic": {
+        "0": "Facturation par jeton sur votre compte Anthropic (à l’usage) — ce fournisseur n’utilise pas d’abonnement/plan.",
+        "1": "Créez ou vérifiez la clé API sur https://platform.claude.com/settings/keys.",
+        "2": "La liste du compte est récupérée depuis GET /v1/models ; utilisez « Actualiser les modèles » pour fusionner les nouvelles entrées.",
+        "3": "Version d’API fixée à anthropic-version : 2026-10-21 (sans en-têtes bêta)."
+      },
+      "gemini": {
+        "0": "Facturation par jeton sur votre compte Google (Gemini Developer API).",
+        "1": "Créez ou vérifiez la clé API sur https://aistudio.google.com/apikey.",
+        "2": "La liste du compte est récupérée depuis GET /v1beta/models et limitée à Gemini 4 Carbon, Gemini 4 Argon et Gemini 3.8 Flash.",
+        "3": "Réflexion faible/moyenne/élevée avec résumés ; le décodage long au-delà de 65 536 jetons n’est pas pris en charge."
+      },
+      "openrouter": {
+        "0": "OpenRouter ajoute ses propres frais au prix de chaque modèle ; les valeurs du catalogue sont les prix des modèles."
+      },
+      "zai": {
+        "0": "Utilise le point de terminaison du plan de code Z.AI ; sans plan actif, l’API répond par une erreur d’autorisation."
+      }
+    }
+  },
+  "model": {
+    "title": "Modèle par défaut",
+    "description": "Utilisé dans les nouvelles conversations et comme sélection initiale de la zone de saisie.",
+    "startedWarning": "La conversation actuelle a déjà commencé. Les modifications ci-dessous ne s’appliquent qu’aux prochaines conversations.",
+    "provider": {
+      "label": "Fournisseur",
+      "description": "OpenCode Go (abonnement), OpenCode Zen (crédits) ou OpenAI (plan ChatGPT ou clé API).",
+      "aria": "Fournisseur par défaut"
+    },
+    "model": {
+      "label": "Modèle",
+      "description": "Les modèles indisponibles ne sont pas listés ici.",
+      "aria": "Modèle par défaut"
+    },
+    "estimated": "Estimé",
+    "estimatedTitle": "Modèle listé par votre compte : capacités estimées.",
+    "context": "{{window}} de contexte",
+    "includedInPlan": "Inclus dans le plan ChatGPT",
+    "reasoningNote": "Le raisonnement par défaut s’applique au modèle choisi ; les modèles sans prise en charge ignorent ce paramètre.",
+    "slider": {
+      "label": "Sélecteur à curseur de niveau",
+      "description": "Affiche la puissance de raisonnement sous forme de curseur avec une couleur différente par niveau. S’applique à tous les sélecteurs de réflexion de l’application.",
+      "aria": "Activer le sélecteur à curseur de niveau de réflexion"
+    },
+    "missingModel": "Le modèle enregistré ({{model}}) n’est pas dans le catalogue actuel.",
+    "contextWindow": {
+      "title": "Contexte",
+      "description": "Lorsque la conversation approche de la fenêtre du modèle, les messages plus anciens sont résumés et les travaux récents sont conservés tels quels.",
+      "compactionThreshold": {
+        "label": "Seuil de compactage automatique",
+        "description": "Compacte lorsque le contexte atteint {{percent}} % de la fenêtre du modèle. Par défaut : 85 %. Les valeurs hors de 50–90 % sont ramenées dans cette plage, et les petites fenêtres conservent au moins 16k jetons libres pour la réponse.",
+        "aria": "Seuil de compactage automatique"
+      }
+    },
+    "tip": "Astuce",
+    "tipBody": "Vous pouvez aussi changer de modèle depuis le sélecteur en haut de la fenêtre ou depuis la zone de saisie, sans modifier le modèle par défaut des prochaines conversations."
+  },
+  "instructions": {
+    "title": "Instructions système",
+    "description": "Une invite personnalisée attachée à chaque conversation dans Chat, Code et Agents, en plus des instructions par défaut de Zylara. Les règles de dépôt d’un espace de travail de confiance sont chargées séparément et passent après votre demande.",
+    "aria": "Instructions système",
+    "placeholder": "Ex. : « Réponds en anglais, de façon concise. Utilise des tableaux quand c’est utile et cite tes sources lorsque tu utilises la recherche. »\n\nLaissez vide pour utiliser uniquement les instructions par défaut de Zylara (langue, outils, format d’UI générative et sécurité).",
+    "counter": "{{value}} / {{max}} caractères",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré",
+    "autoSave": "Enregistrement automatique",
+    "footer": "Les instructions personnalisées ne remplacent pas les règles de sécurité internes, le format d’UI générative ni la politique d’artefacts — elles orientent seulement le ton et le style des réponses."
+  },
+  "tools": {
+    "groups": {
+      "capabilities": "Capacités de l’assistant",
+      "runtime": "Exécution et cache",
+      "workbench": "Atelier de code"
+    },
+    "agent": {
+      "title": "Outils de l’agent",
+      "description": "Ce que le modèle peut faire pendant une réponse.",
+      "webSearch": {
+        "label": "Recherche web",
+        "description": "Permet au modèle de rechercher sur Internet et de citer ses sources dans la conversation.",
+        "aria": "Activer la recherche web"
+      },
+      "fileCreation": {
+        "label": "Créer des fichiers",
+        "description": "Permet au modèle de générer des artefacts (documents, feuilles de calcul, code, HTML).",
+        "aria": "Activer la création de fichiers"
+      },
+      "genui": {
+        "label": "UI générative (GenUI)",
+        "description": "Permet au modèle d’afficher des cartes interactives `ui` pour des réponses structurées. La désactivation supprime la génération GenUI ; les cartes déjà présentes dans l’historique de la conversation restent visibles.",
+        "aria": "Activer l’UI générative"
+      },
+      "attachments": {
+        "label": "Envoyer les pièces jointes au modèle",
+        "description": "Inclut le texte extrait et les images des pièces jointes dans le contexte.",
+        "aria": "Envoyer les pièces jointes au modèle"
+      },
+      "autoTitle": {
+        "label": "Générer un titre automatique",
+        "description": "Crée un titre court de conversation au premier tour.",
+        "aria": "Générer un titre automatique"
+      }
+    },
+    "cache": {
+      "title": "Cache de l’invite",
+      "description": "Comment Zylara réutilise le préfixe de l’invite chez les fournisseurs qui mesurent le cache.",
+      "indicator": {
+        "label": "Afficher l’indicateur",
+        "description": "Affiche en temps réel les succès de cache dans le compteur de contexte de Code et dans la zone de saisie de Chat. La désactivation masque uniquement l’indicateur : la mesure continue.",
+        "aria": "Afficher l’indicateur de cache"
+      },
+      "anthropicTtl": {
+        "label": "TTL du cache (Anthropic)",
+        "description": "Durée pendant laquelle le préfixe reste en cache sur l’API Anthropic. 1 h coûte 2× à l’écriture et réduit les renouvellements en cours de tour ; 5 min coûtent 1,25×.",
+        "aria": "TTL du cache Anthropic",
+        "oneHour": "1 heure (par défaut)",
+        "fiveMinutes": "5 minutes"
+      },
+      "openaiRetention": {
+        "label": "Rétention du cache (OpenAI)",
+        "description": "Durée pendant laquelle OpenAI conserve le préfixe en cache. Le mode Automatique laisse le fournisseur décider.",
+        "aria": "Rétention du cache OpenAI",
+        "auto": "Automatique",
+        "memory": "En mémoire",
+        "day": "24 heures"
+      }
+    },
+    "codeExecution": {
+      "title": "Exécution de code",
+      "description": "Permet à l’agent d’exécuter des scripts pour créer des documents, des feuilles de calcul, des présentations et des images.",
+      "enable": {
+        "label": "Autoriser l’exécution de code",
+        "description": "Activation explicite : le modèle ne reçoit l’outil d’exécution que si cette option est activée.",
+        "aria": "Activer l’exécution de code"
+      },
+      "warning": "Le code s’exécute sur cette machine avec vos autorisations et votre accès réseau — <b>ce n’est pas un bac à sable système</b>. Les clés API de l’application ne sont pas transmises et chaque exécution a une limite de temps, mais n’activez cette option que si vous faites confiance à ce que le modèle exécutera.",
+      "timeout": {
+        "label": "Délai d’expiration de l’exécution",
+        "description_one": "Chaque script est interrompu après {{count}} seconde.",
+        "description_other": "Chaque script est interrompu après {{count}} secondes.",
+        "aria": "Délai d’expiration de l’exécution"
+      }
+    },
+    "sandbox": {
+      "title": "Bac à sable des commandes",
+      "description": "Où s’exécutent les commandes de l’agent de code. Par défaut, elles s’exécutent sur cette machine ; Docker isole le processus avec l’espace de travail monté sur /workspace.",
+      "enabled": {
+        "label": "Autoriser les commandes shell",
+        "description": "Autorise run_command, run_checks et les jobs dans Code et Agents. Les commandes locales s’exécutent avec les autorisations de l’utilisateur et ne sont pas isolées par le système. Dans Agents, activez la capacité « Terminal et commandes shell » de la persona et sélectionnez un espace de travail de confiance explicite. Les modes d’autorisation et les approbations s’appliquent toujours.",
+        "aria": "Activer les outils shell"
+      },
+      "environment": {
+        "label": "Environnement",
+        "description": "Le terminal interactif du panneau reste local ; cette option s’applique aux outils run_command/run_checks et aux jobs des agents.",
+        "aria": "Environnement d’exécution des commandes de l’agent",
+        "local": "Cet ordinateur",
+        "docker": "Docker"
+      },
+      "image": {
+        "label": "Image Docker",
+        "description": "Elle doit exister dans le Docker local (l’application ne télécharge pas les images automatiquement). Ex. : node:22-bookworm, python:3.12, ubuntu:24.04.",
+        "aria": "Image Docker pour les commandes de l’agent"
+      },
+      "network": {
+        "label": "Réseau dans le conteneur",
+        "description": "Désactivée, la commande s’exécute avec --network none. Ne l’activez que lorsque la tâche doit télécharger des dépendances ou accéder à Internet.",
+        "aria": "Autoriser le réseau dans le conteneur Docker"
+      },
+      "memory": {
+        "label": "Mémoire (Mo)",
+        "description": "Limite du bac à sable Docker.",
+        "aria": "Mémoire du bac à sable Docker en Mo"
+      },
+      "cpus": {
+        "label": "CPU",
+        "description": "Limite de CPU du bac à sable.",
+        "aria": "CPU du bac à sable Docker"
+      },
+      "pids": {
+        "label": "PID",
+        "description": "Limite de processus du bac à sable.",
+        "aria": "Limite de PID du bac à sable Docker"
+      },
+      "readOnlyRoot": {
+        "label": "Rootfs en lecture seule",
+        "description": "L’espace de travail monté sur /workspace reste inscriptible ; le reste du conteneur est en lecture seule.",
+        "aria": "Monter le rootfs du conteneur en lecture seule"
+      },
+      "warning": "Docker Desktop/Engine doit être installé et en cours d’exécution. L’espace de travail est monté sur <code>/workspace</code> ; le conteneur peut lire et modifier ces fichiers, mais n’a pas accès au reste de l’ordinateur. Vérifiez tout de même ce que l’agent exécute.",
+      "validate": "Valider l’image",
+      "invalidImage": "Image Docker non valide",
+      "pullAria": "Télécharger l’image pour les commandes",
+      "download": "Télécharger l’image",
+      "available": "Image disponible : {{image}}",
+      "pullFailed": "Impossible de télécharger l’image"
+    },
+    "codeSessions": {
+      "title": "Sessions de code",
+      "description": "Valeurs par défaut des nouvelles sessions dans la disposition Code et mode d’affichage des modifications dans l’atelier.",
+      "permission": {
+        "label": "Mode d’autorisation par défaut",
+        "description": "Chaque nouvelle session Code démarre dans ce mode. Vous pouvez le changer à tout moment depuis la puce d’autorisation de la zone de saisie — la modification ici s’applique aux sessions à venir.",
+        "aria": "Mode d’autorisation par défaut pour les nouvelles sessions Code",
+        "read_only": "Lecture seule",
+        "review": "Revue",
+        "edit": "Modification",
+        "autonomous": "Autonome"
+      }
+    },
+    "environment": {
+      "title": "Environnement du code",
+      "description": "Détecté sur cette machine ; rien n’est installé automatiquement.",
+      "checking": "Vérification de l’environnement de code",
+      "checkingShort": "Vérification de l’environnement…",
+      "errorTitle": "Impossible de vérifier l’environnement",
+      "retry": "Vérifier à nouveau",
+      "notFound": "Introuvable",
+      "versionUnknown": "version inconnue",
+      "sourceConfigured": "chemin configuré",
+      "sourcePath": "détecté dans PATH",
+      "python": {
+        "label": "Python",
+        "description": "Interpréteur utilisé par les scripts qui génèrent des documents et des feuilles de calcul."
+      },
+      "node": {
+        "label": "Node.js",
+        "description": "Interpréteur utilisé pour exécuter des scripts JavaScript."
+      },
+      "packages": {
+        "title": "Paquets facultatifs",
+        "description": "Élargissent les formats pris en charge dans les scripts Python. Les assistants intégrés n’utilisent que la bibliothèque standard.",
+        "available": "disponible",
+        "unavailable": "non installé",
+        "none": "Aucun paquet facultatif vérifié.",
+        "installHint": "Pour installer les paquets facultatifs, exécutez :",
+        "copyInstall": "Copier la commande d’installation",
+        "nothingInstalled": "Rien n’est installé automatiquement."
+      }
+    },
+    "skills": {
+      "title": "Compétences",
+      "description": "Instructions et scripts que l’agent peut consulter pour des tâches spécialisées.",
+      "panel": {
+        "label": "Panneau Compétences dans la barre latérale",
+        "description": "Affiche l’élément Compétences dans la barre latérale. Désactivé, la gestion reste disponible ici.",
+        "aria": "Afficher le panneau Compétences dans la barre latérale"
+      },
+      "loading": "Chargement des compétences",
+      "loadingShort": "Chargement des compétences…",
+      "error": "Impossible de charger les compétences. Essayez de vérifier à nouveau l’environnement.",
+      "count_one": "{{count}} compétence",
+      "count_other": "{{count}} compétences",
+      "ofZylara": "{{count}} de Zylara",
+      "external_one": "{{count}} externe",
+      "external_other": "{{count}} externes",
+      "bundled_one": "{{count}} intégrée",
+      "bundled_other": "{{count}} intégrées",
+      "other_one": "{{count}} autre",
+      "other_other": "{{count}} autres",
+      "manage": "Gérer les compétences",
+      "openFolder": "Ouvrir le dossier des compétences",
+      "openFolderFailed": "Impossible d’ouvrir le dossier des compétences",
+      "copied": "Commande copiée",
+      "copyFailed": "Impossible de copier la commande",
+      "disabled": "Désactivé",
+      "empty": "Aucune compétence trouvée."
+    }
+  },
+  "agents": {
+    "groups": {
+      "global": "Paramètres globaux",
+      "access": "Accès et sécurité"
+    },
+    "intro": "Le modèle, les instructions, l’espace de travail, les autorisations et les capacités se définissent par agent dans l’éditeur de personas. Cet onglet ne rassemble que les préférences globales de la disposition Agents.",
+    "queue": {
+      "title": "Exécution en arrière-plan",
+      "description": "Limites pour les exécutions sans surveillance (tâches, routines, boîte de réception et canaux). Vos conversations démarrent immédiatement et s’exécutent en parallèle, chacune avec sa propre file.",
+      "global": {
+        "label": "Exécutions en arrière-plan simultanées (global)",
+        "description": "Jusqu’à {{count}} exécutions sans surveillance en même temps. Les conversations ne sont pas concernées par cette limite.",
+        "aria": "Nombre maximal d’exécutions en arrière-plan simultanées"
+      },
+      "perAgent": {
+        "label": "Exécutions en arrière-plan simultanées par agent",
+        "description": "Empêche un seul agent d’occuper toutes les places en arrière-plan. Par défaut : 1.",
+        "aria": "Nombre maximal d’exécutions en arrière-plan simultanées par agent"
+      },
+      "queueLength": {
+        "label": "Messages en file par fil",
+        "description": "Quand la file atteint cette taille, les nouveaux messages sont refusés avec un avertissement.",
+        "aria": "Nombre maximal de messages en file par fil"
+      }
+    },
+    "budget": {
+      "title": "Budget",
+      "description": "Limite de dépenses quotidienne pour les agents. Le backend refuse les nouveaux tours une fois la limite atteinte.",
+      "dailyLimit": {
+        "label": "Limite quotidienne par agent (US$)",
+        "description": "Vide, elle désactive la limite. Le coût accumulé du jour prend en compte tous les fils de l’agent.",
+        "placeholder": "Aucune limite",
+        "aria": "Limite de coût quotidienne par agent en dollars"
+      }
+    },
+    "suggestions": {
+      "title": "Suggestions proactives",
+      "description": "Idées déterministes issues des tours de l’agent, comme transformer une demande répétée en routine. Rien n’est appliqué sans votre confirmation.",
+      "enabled": {
+        "label": "Suggestions activées",
+        "description": "Désactivé, aucune carte de suggestion n’est créée. Les cartes en attente existantes restent jusqu’à votre décision.",
+        "aria": "Suggestions proactives activées"
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Alertes pour les fils d’agents en arrière-plan. Le système d’exploitation et le toast de l’application respectent ces options.",
+      "enabled": {
+        "label": "Notifications activées",
+        "description": "Désactivé, aucune notification d’arrière-plan n’est émise.",
+        "aria": "Notifications activées"
+      },
+      "dnd": {
+        "label": "Ne pas déranger",
+        "description": "Conserve les alertes uniquement dans la boîte de dialogue Activité, sans toast ni notification du système.",
+        "aria": "Ne pas déranger"
+      },
+      "approvals": {
+        "label": "Approbations",
+        "description": "Actions qui nécessitent votre intervention.",
+        "aria": "Notifier les approbations"
+      },
+      "questions": {
+        "label": "Questions",
+        "description": "Questions structurées de l’agent.",
+        "aria": "Notifier les questions"
+      },
+      "completions": {
+        "label": "Tours terminés",
+        "description": "Tours d’agent terminés.",
+        "aria": "Notifier les tours terminés"
+      },
+      "tasks": {
+        "label": "Tâches",
+        "description": "Tâches qui nécessitent une personne.",
+        "aria": "Notifier les tâches"
+      }
+    },
+    "browser": {
+      "title": "Navigateur contrôlé",
+      "description": "Politique d’hôtes pour le navigateur CDP. La liste de blocage prime sur la liste d’autorisation ; les métadonnées cloud sont toujours bloquées.",
+      "allowed": {
+        "label": "Hôtes autorisés",
+        "description": "Liste séparée par des virgules (p. ex. github.com, notion.so). Vide autorise les hôtes publics.",
+        "aria": "Hôtes autorisés dans le navigateur",
+        "placeholder": "github.com, notion.so"
+      },
+      "blocked": {
+        "label": "Hôtes bloqués",
+        "description": "Toujours refusés ; évalués avant la liste d’autorisation.",
+        "aria": "Hôtes bloqués dans le navigateur",
+        "placeholder": "bank.com, internal.admin"
+      },
+      "privateHosts": {
+        "label": "Autoriser les hôtes privés",
+        "description": "Localhost, 127.0.0.1 et réseaux RFC1918. Désactivez-la pour éviter les SSRF ; requis pour les serveurs de développement locaux.",
+        "aria": "Autoriser les hôtes privés dans le navigateur"
+      },
+      "routines": {
+        "label": "Navigateur dans les routines",
+        "description": "Autorise les actions du navigateur dans les tâches et routines sans carte d’approbation. La liste d’autorisation et la liste de blocage d’hôtes s’appliquent toujours ; le bureau reste en mode « refus par défaut ».",
+        "aria": "Autoriser le navigateur dans les routines sans surveillance"
+      }
+    },
+    "desktopApps": {
+      "title": "Applications de bureau",
+      "description": "Liste d’autorisation et liste de blocage par processus ou titre de fenêtre, appliquées avant tout clic ou appui de touche. La liste de blocage prime.",
+      "allowed": {
+        "label": "Applications autorisées",
+        "description": "Séparées par des virgules (p. ex. notepad, chrome, code). Vide autorise tout sauf la liste de blocage.",
+        "aria": "Applications autorisées sur l’ordinateur",
+        "placeholder": "notepad, chrome"
+      },
+      "blocked": {
+        "label": "Applications bloquées",
+        "description": "Toujours refusées ; évaluées avant la liste d’autorisation.",
+        "aria": "Applications bloquées sur l’ordinateur",
+        "placeholder": "1password, banking"
+      }
+    },
+    "computer": {
+      "title": "Bureau privé (utilisation de l’ordinateur)",
+      "description": "Bureau isolé dans Docker, indépendant du bac à sable des commandes. Ces options s’appliquent lorsque l’agent utilise l’environnement « Private desktop ».",
+      "image": {
+        "label": "Image d’utilisation de l’ordinateur",
+        "description": "Image graphique publiée sur GHCR (Xvfb + Chromium + xdotool + noVNC). Téléchargez-la avec le bouton ou fournissez une autre image accessible par le démon. En production, préférez un digest fixe.",
+        "aria": "Image Docker d’utilisation de l’ordinateur"
+      },
+      "download": "Télécharger l’image",
+      "downloadAria": "Télécharger l’image d’utilisation de l’ordinateur",
+      "downloaded": "Image d’utilisation de l’ordinateur téléchargée",
+      "downloadFailed": "Impossible de télécharger l’image",
+      "daemonDown": "Le Docker Engine n’est pas en cours d’exécution, l’image n’a donc pas pu être téléchargée",
+      "startDocker": "Démarrer Docker",
+      "startingDocker": "Démarrage de Docker…",
+      "startDockerError": "Impossible de démarrer Docker",
+      "usePublished": "Utiliser l’image publiée",
+      "container": {
+        "label": "Conteneur d’utilisation de l’ordinateur",
+        "description": "Nom fixe du conteneur graphique. Il est créé à la première capture d’écran et conservé entre les actions.",
+        "aria": "Nom du conteneur d’utilisation de l’ordinateur"
+      },
+      "actionsPerTurn": {
+        "label": "Actions par tour",
+        "description": "Limite d’utilisation de l’ordinateur sur un seul tour.",
+        "aria": "Nombre maximal d’actions d’utilisation de l’ordinateur par tour"
+      },
+      "actionsPerHour": {
+        "label": "Actions par heure",
+        "description": "Limite par agent sur une fenêtre glissante d’une heure.",
+        "aria": "Nombre maximal d’actions d’utilisation de l’ordinateur par heure"
+      },
+      "warning": "Docker Desktop/Engine doit être installé et en cours d’exécution. L’agent contrôle un affichage isolé dans le conteneur ; noVNC reste sur la boucle locale, uniquement pour que vous puissiez observer.",
+      "cleanup": "Nettoyer les conteneurs",
+      "cleanupNone": "Aucun conteneur Zylara actif",
+      "cleanupRemoved_one": "{{count}} conteneur supprimé",
+      "cleanupRemoved_other": "{{count}} conteneurs supprimés",
+      "cleanupFailed": "Impossible de nettoyer",
+      "diagnostics": "Diagnostics",
+      "diagnosticsTitle": "Diagnostics · v{{version}}",
+      "diagnosticsBody": "{{turns}} tour(s) actif(s) · {{tasks}} tâche(s) ouverte(s) · {{sessions}} session(s) d’utilisation de l’ordinateur",
+      "diagnosticsFailed": "Impossible de lire les diagnostics"
+    }
+  },
+  "data": {
+    "storage": {
+      "title": "Stockage",
+      "description": "Tout reste uniquement sur cette machine.",
+      "folder": {
+        "label": "Dossier de données",
+        "description": "Conversations (SQLite), pièces jointes, artefacts et paramètres."
+      },
+      "open": "Ouvrir le dossier",
+      "location": "Emplacement"
+    },
+    "danger": {
+      "title": "Zone sensible",
+      "description": "Ces actions sont définitives et irréversibles.",
+      "clearTitle": "Effacer toutes les données",
+      "clearDescription": "Supprime les conversations, messages, pièces jointes, artefacts et clés API enregistrées.",
+      "clearAction": "Effacer les données…",
+      "confirmTitle": "Voulez-vous vraiment effacer les données ?",
+      "confirmBody": "Les conversations, pièces jointes, artefacts, paramètres et clés API seront supprimés de cette machine.",
+      "finalTitle": "Confirmation finale",
+      "finalBody": "C’est la dernière confirmation. Une fois supprimées, les conversations ne peuvent pas être récupérées.",
+      "continue": "Continuer",
+      "deleteAll": "Tout supprimer définitivement"
+    },
+    "toasts": {
+      "clearedTitle": "Données effacées",
+      "clearedDescription": "Les paramètres ont été rétablis à leurs valeurs par défaut.",
+      "clearFailed": "Impossible d’effacer les données"
+    }
+  },
+  "about": {
+    "title": "À propos de Zylara",
+    "description": "Conversation de bureau local-first avec OpenCode Go, Zen, OpenAI (ChatGPT) et Anthropic.",
+    "stack": "Tauri 2 · React 19 · Tailwind CSS 4",
+    "tauri": {
+      "label": "Tauri",
+      "description": "Runtime de l’application de bureau"
+    },
+    "platform": {
+      "label": "Plateforme"
+    },
+    "catalog": {
+      "label": "Catalogue de modèles",
+      "description": "Généré le {{date}}",
+      "value": "v{{version}} · {{count}} modèles"
+    },
+    "links": {
+      "title": "Liens",
+      "description": "S’ouvre dans le navigateur par défaut, jamais dans l’application.",
+      "opencode": {
+        "label": "OpenCode",
+        "description": "Site officiel des fournisseurs Go et Zen.",
+        "action": "Ouvrir le site"
+      },
+      "console": {
+        "label": "OpenCode Console",
+        "description": "Gérer l’abonnement, les crédits et les clés API.",
+        "action": "Ouvrir la console"
+      },
+      "chatgpt": {
+        "label": "ChatGPT (OpenAI)",
+        "description": "Connectez-vous avec votre compte ChatGPT et suivez l’utilisation de votre forfait.",
+        "action": "Ouvrir ChatGPT"
+      },
+      "usage": {
+        "label": "Utilisation du forfait ChatGPT",
+        "description": "Limites partagées et consommation de votre forfait.",
+        "action": "Gérer l’utilisation"
+      },
+      "repository": {
+        "label": "Dépôt",
+        "description": "Code source, versions et actualités du projet.",
+        "action": "Ouvrir GitHub"
+      }
+    },
+    "footer": "Zylara peut faire des erreurs. Vérifiez les informations importantes. Les clés API restent dans le backend local et ne sont jamais exposées à l’interface."
+  },
+  "update": {
+    "title": "Mises à jour",
+    "description": "Télécharge et installe les versions publiées sur GitHub. Le téléchargement est vérifié avec SHA-256 et l’installation est toujours confirmée par vous.",
+    "current": {
+      "label": "Version actuelle",
+      "description": "Version de Zylara en cours d’exécution."
+    },
+    "mode": {
+      "managed": "Installation gérée"
+    },
+    "auto": {
+      "label": "Mises à jour automatiques",
+      "description": "Vérifie au démarrage et toutes les heures pendant que l’application est ouverte. Le téléchargement et l’installation restent votre décision.",
+      "aria": "Vérifier automatiquement les mises à jour"
+    },
+    "status": {
+      "label": "Statut",
+      "checking": "Recherche de mises à jour…",
+      "downloading": "Téléchargement de la mise à jour…",
+      "verifying": "Vérification de l’intégrité du téléchargement…",
+      "installing": "Ouverture de l’installateur…",
+      "installingManaged": "Fermeture pour la mise à jour…",
+      "downloadError": "Échec du téléchargement de la mise à jour",
+      "available": "Mise à jour disponible",
+      "upToDate": "Vous utilisez la dernière version",
+      "checkError": "Impossible de rechercher les mises à jour",
+      "idleChecked": "Tout est à jour",
+      "idle": "Aucune vérification effectuée pour l’instant"
+    },
+    "detail": {
+      "lastResult": "{{error}} Affichage du dernier résultat.",
+      "availableWithAsset": "{{checked}} · pour {{platform}}.",
+      "availableNoAsset": "{{checked}} · aucun installateur pour cette plateforme.",
+      "recentCheck": "Vérification récente",
+      "idle": "Zylara vérifie GitHub pour les versions stables. Rien n’est installé sans votre confirmation."
+    },
+    "noConnection": "Hors ligne",
+    "checkNow": "Vérifier maintenant",
+    "viewOnGithub": "Voir sur GitHub",
+    "skip": "Ignorer cette version",
+    "skipped": "La version v{{version}} est ignorée.",
+    "unskip": "Afficher à nouveau"
+  },
+  "apps": {
+    "key": {
+      "title": "Clé du projet Composio",
+      "description": "Utilisez votre propre clé depuis votre projet Composio. Elle est stockée localement et n’est jamais intégrée à l’application.",
+      "label": "Clé API du projet",
+      "placeholder": "Collez votre clé de projet Composio",
+      "save": "Enregistrer la clé",
+      "remove": "Supprimer la clé"
+    },
+    "keychain": {
+      "keychain": "Trousseau du système d’exploitation",
+      "file": "Fichier de secrets local",
+      "none": "Aucune clé stockée"
+    },
+    "status": {
+      "not_configured": "Non configuré",
+      "configured": "Configuré",
+      "error": "Erreur",
+      "active": "Connecté",
+      "reconnect": "Reconnexion requise",
+      "pending": "En attente",
+      "unknown": "Inconnu"
+    },
+    "notice": {
+      "title": "Fonctionnement des applications connectées",
+      "body": "Composio stocke les identifiants OAuth de chaque application connectée. Les arguments et résultats des outils quittent cet appareil et passent par le cloud de Composio.",
+      "cost": "L’utilisation est facturée sur votre propre projet Composio. L’offre gratuite Hobby inclut 100 000 appels d’outils par mois."
+    },
+    "errors": {
+      "invalidLink": "Le backend a renvoyé un lien de connexion invalide."
+    },
+    "toasts": {
+      "keySaved": "Clé Composio enregistrée.",
+      "keyRemoved": "Clé Composio supprimée.",
+      "connectionRemoved": "Connexion supprimée de Composio."
+    },
+    "actions": {
+      "retry": "Réessayer",
+      "confirmRemove": "Confirmer la suppression",
+      "cancel": "Annuler",
+      "connect": "Connecter",
+      "reconnect": "Reconnecter",
+      "connectAria": "Connecter ou reconnecter {{toolkit}}",
+      "removeAria": "Supprimer la connexion {{toolkit}}"
+    },
+    "connections": {
+      "title": "Applications connectées",
+      "description": "Les connexions sont liées à cet identifiant utilisateur local et partagées par Chat, Code et Agents.",
+      "needKey": "Ajoutez une clé de projet ci-dessus pour gérer les connexions d’applications.",
+      "empty": "Aucune application connectée pour l’instant. Démarrez-en une depuis le catalogue ci-dessous ou demandez à l’agent de connecter une application."
+    },
+    "advanced": {
+      "label": "Afficher les options avancées",
+      "description": "Affiche le catalogue des toolkits disponibles. Cette option est uniquement visuelle et ne modifie ni les connexions ni l’accès de l’agent.",
+      "aria": "Afficher les options avancées"
+    },
+    "catalog": {
+      "title": "Toolkits disponibles",
+      "description": "Démarrez une connexion pour une application avant que l’agent utilise ses outils.",
+      "search": "Rechercher des toolkits",
+      "empty": "Aucun toolkit ne correspond à cette recherche."
+    },
+    "catalogView": {
+      "title": "Applications",
+      "count": "{{count}} applications",
+      "backToChat": "Retour au chat",
+      "backToSession": "Retour à la session",
+      "backToTeam": "Retour à l’équipe",
+      "openSettings": "Configurer la clé Composio",
+      "search": "Rechercher des applications",
+      "needKey": "Ajoutez votre clé de projet Composio pour connecter des applications dans Chat, Code et Agents.",
+      "connected": "Connecté",
+      "emptyConnected": "Aucune application connectée pour l’instant.",
+      "moreApps": "Plus d’applications",
+      "emptyAvailable": "Aucune application ne correspond à cette recherche.",
+      "connectedHint": "Compte connecté",
+      "confirmRemove": "Confirmer la suppression",
+      "cancel": "Annuler",
+      "reconnect": "Reconnecter",
+      "remove": "Supprimer",
+      "actionsAria": "Actions pour {{name}}",
+      "connectAria": "Connecter {{name}}",
+      "connect": "Connecter",
+      "showLess": "Afficher moins",
+      "featured": "En vedette",
+      "categories": "Catégories",
+      "otherCategory": "Autre",
+      "categoryNames": {
+        "ai": "IA",
+        "automation": "Automatisation",
+        "calendar": "Calendrier",
+        "communication": "Communication",
+        "crm": "CRM et ventes",
+        "dataAnalytics": "Données et analyses",
+        "developerTools": "Outils de développement",
+        "ecommerce": "E-commerce",
+        "email": "E-mail",
+        "fileStorage": "Stockage de fichiers",
+        "finance": "Finance",
+        "marketing": "Marketing",
+        "projectManagement": "Gestion de projet",
+        "productivity": "Productivité",
+        "socialMedia": "Médias sociaux",
+        "support": "Support client"
+      },
+      "searchPlaceholder": "Rechercher par nom ou fonction",
+      "searchResults": "Résultats de recherche",
+      "toolCount": "Outils : {{count}}",
+      "viewAll": "Tout afficher"
+    },
+    "guide": {
+      "button": "Ouvrir le guide de configuration",
+      "title": "Guide des applications Composio",
+      "description": "Configurez votre clé, connectez une application et utilisez-la depuis Chat, Code ou Agents.",
+      "tabs": {
+        "setup": "1. Configurer la clé",
+        "connect": "2. Connecter une application",
+        "use": "3. Utiliser les applications",
+        "manage": "4. Gérer et dépanner"
+      },
+      "setup": {
+        "title": "Configurer votre clé Composio",
+        "step1": "Créez un projet Composio et copiez sa clé API depuis le tableau de bord.",
+        "step2": "Collez la clé dans le champ Clé API du projet ci-dessus et choisissez Enregistrer la clé.",
+        "step3": "La clé est stockée dans le trousseau du système d’exploitation si disponible, sinon dans un fichier de secrets local. Elle n’est jamais intégrée à l’application.",
+        "step4": "Le badge ci-dessus passe à Configuré. Supprimer la clé réinitialise les sessions d’applications en cache.",
+        "openDashboard": "Ouvrir les paramètres de clé API"
+      },
+      "connect": {
+        "title": "Connecter une application",
+        "step1": "Recherchez dans la liste Toolkits disponibles ci-dessus ou ouvrez le catalogue Applications depuis la barre latérale.",
+        "step2": "Choisissez Connecter. Le lien d’autorisation s’ouvre dans votre navigateur ; approuvez-le là-bas.",
+        "step3": "L’application affiche Connecté lorsque le compte est actif. Vous pouvez aussi demander à l’agent de connecter une application dans Chat, Code ou Agents."
+      },
+      "use": {
+        "title": "Utiliser les applications connectées avec l’agent",
+        "step1": "Demandez naturellement, par exemple : résume mes e-mails non lus, ou liste les issues GitHub ouvertes.",
+        "step2": "L’agent découvre les outils avec composio__search, vérifie les applications connectées avec composio__connections et exécute avec composio__multi_execute.",
+        "step3": "Les actions qui modifient des données externes demandent une approbation : accepter une fois, refuser, ou choisir toujours pour cette session, cet agent, cet espace de travail ou globalement.",
+        "step4": "Les conversations autonomes ignorent les invites par appel. Les règles de refus et les tours sans surveillance et sans canal d’approbation bloquent toujours les mutations.",
+        "step5": "Les personas d’agent héritent des applications connectées par défaut. Activez ou désactivez l’accès de chaque application dans l’éditeur d’agent."
+      },
+      "manage": {
+        "title": "Gérer les connexions et résoudre les problèmes",
+        "step1": "Utilisez Reconnecter lorsqu’une connexion est expirée ou a échoué ; utilisez Supprimer pour effacer le compte connecté Composio.",
+        "step2": "Supprimer un compte connecté ne révoque pas l’autorisation chez le fournisseur. Révoquez-la dans les paramètres du fournisseur si nécessaire.",
+        "step3": "Les arguments et résultats des outils passent par le cloud de Composio et l’utilisation est facturée sur votre projet. Limites locales : 50 appels par 5 minutes et 20 appels par tour.",
+        "step4": "Pour COMPOSIO_AUTH_REQUIRED vérifiez la clé ; pour COMPOSIO_CONNECTION_EXPIRED reconnectez ; pour COMPOSIO_RATE_LIMITED attendez et réessayez ; pour COMPOSIO_INPUT_REQUIRED répondez à la demande et renvoyez-la.",
+        "openDocs": "Ouvrir le guide de démarrage rapide Composio",
+        "openConnectDocs": "Ouvrir la documentation Composio Connect"
+      }
+    }
+  },
+  "voice": {
+    "language": {
+      "title": "Langue de dictée",
+      "description": "Choisissez l’une des 20 langues les plus parlées au monde ou laissez en automatique pour détecter la langue dès le premier énoncé et la conserver pour la session. Le modèle multilingue couvre aussi d’autres langues en mode automatique.",
+      "label": "Langue parlée",
+      "aria": "Langue de dictée vocale",
+      "auto": "Automatique (détection)",
+      "loading": "Chargement des langues…"
+    },
+    "models": {
+      "title": "Modèles vocaux",
+      "description": "Modèles multilingues exécutés localement sur votre ordinateur. Téléchargez une fois ; la dictée fonctionne ensuite hors ligne. Les téléchargements sont vérifiés avec SHA-256.",
+      "loading": "Chargement des modèles…",
+      "retry": "Réessayer",
+      "selectAria": "Utiliser {{model}} comme modèle de dictée par défaut",
+      "installed": "Installé",
+      "notInstalled": "Non installé",
+      "selected": "Modèle par défaut",
+      "size": "{{size}}",
+      "download": "Télécharger",
+      "downloadAgain": "Télécharger à nouveau",
+      "remove": "Supprimer",
+      "cancelDownload": "Annuler le téléchargement",
+      "downloading": "Téléchargement… {{percent}} %",
+      "verifying": "Vérification de l’intégrité…",
+      "base": {
+        "name": "Base (rapide)",
+        "description": "Léger et rapide ; adapté à un usage général dans les 20 langues."
+      },
+      "small": {
+        "name": "Small (plus précis)",
+        "description": "Plus précis, surtout pour les écritures non latines ; utilise davantage de CPU."
+      }
+    },
+    "device": {
+      "title": "Microphone et confidentialité",
+      "description": "L’audio est capturé et transcrit sur votre ordinateur, conservé uniquement en mémoire et supprimé lorsque vous arrêtez. Rien n’est enregistré ni envoyé ; le réseau sert uniquement à télécharger les modèles.",
+      "label": "Microphone par défaut",
+      "available": "Disponible",
+      "unavailable": "Aucun microphone trouvé",
+      "loading": "Vérification du microphone…"
+    },
+    "toasts": {
+      "downloaded": "Modèle vocal prêt à l’emploi",
+      "removed": "Modèle vocal supprimé",
+      "removeFailed": "Impossible de supprimer le modèle vocal"
+    }
+  },
+  "zylaraAi": {
+    "title": "ZylaraAI",
+    "subtitle": "Fournisseur natif Zylara : modèles de pointe des principaux laboratoires, plus DeepSeek et Kimi, payés avec des crédits en dollars américains au prix API de chaque modèle.",
+    "dismissError": "Fermer",
+    "account": {
+      "title": "Compte",
+      "description": "Connectez-vous pour gérer les crédits, les clés API, le quota et l’utilisation. La connexion s’ouvre dans votre navigateur système.",
+      "connected": "Connecté",
+      "notConnected": "Non connecté",
+      "signedInAs": "Connecté en tant que",
+      "noName": "Compte ZylaraAI",
+      "loginHint": "Connectez-vous avec Google ou e-mail et mot de passe sur la page de connexion ZylaraAI. Après avoir autorisé l’accès, le navigateur revient automatiquement à l’application.",
+      "login": "Se connecter à ZylaraAI",
+      "loggingIn": "En attente de la connexion…",
+      "cancel": "Annuler",
+      "openLoginLink": "Ouvrir le lien de connexion",
+      "browserHint": "La page de connexion s’ouvre sur {{host}} dans votre navigateur.",
+      "refresh": "Actualiser",
+      "signOut": "Se déconnecter",
+      "hint": "Votre session reste dans le backend et se renouvelle automatiquement. La déconnexion efface la session locale ; la clé API d’inférence enregistrée est conservée."
+    },
+    "keys": {
+      "title": "Clé API d’inférence",
+      "description": "Le fournisseur ZylaraAI utilise une clé API (zyl_sk_…) pour lister les modèles et exécuter l’inférence. Vous pouvez coller une clé existante ou en créer une pour cet appareil.",
+      "configured": "Configuré",
+      "missing": "Non configuré",
+      "pasteLabel": "Collez votre clé API",
+      "pastePlaceholder": "zyl_sk_…",
+      "save": "Enregistrer la clé",
+      "saving": "Enregistrement…",
+      "manageSite": "Gérer les clés sur le site",
+      "hint": "La clé n’est stockée que dans le backend de l’application (secrets.json) et n’est plus jamais affichée. L’enregistrement valide la connexion et charge les modèles disponibles.",
+      "listTitle": "Clés créées dans l’application",
+      "create": "Créer une clé API",
+      "creating": "Création…",
+      "created": "Clé API créée et enregistrée sur cet appareil.",
+      "empty": "Aucune clé API créée dans l’application pour l’instant. Vous pouvez en coller une depuis le site ci-dessus ou en créer une nouvelle ici.",
+      "saved": "Clé API enregistrée et validée.",
+      "invalid": "Impossible de valider cette clé API. Vérifiez qu’elle est active et que le compte y a accès.",
+      "revoke": "Révoquer",
+      "revokeAria": "Révoquer la clé API {{name}}",
+      "lastUsed": "Dernière utilisation {{date}}",
+      "neverUsed": "Jamais utilisée",
+      "expiresAt": "Expire le {{date}}"
+    },
+    "credits": {
+      "title": "Quota de crédits",
+      "description": "Quota de crédits prépayé pour les modèles ZylaraAI : 1 000 crédits = 0,93 US$ d’utilisation de modèles. Les crédits n’expirent jamais.",
+      "signInRequired": "Connectez-vous pour voir votre quota et obtenir des crédits.",
+      "unit": "crédits",
+      "balance": "Quota de crédits",
+      "available": "Disponible",
+      "held": "Bloqué",
+      "lowBalance": "Votre quota de crédits est faible. Achetez des crédits ou abonnez-vous pour éviter des requêtes interrompues.",
+      "refresh": "Actualiser le quota",
+      "portal": "Portail de facturation",
+      "openingPortal": "Ouverture…",
+      "loadingCatalog": "Chargement des offres…",
+      "packsTitle": "Packs ponctuels",
+      "packsHint": "Les crédits sont ajoutés à votre quota après confirmation du paiement et n’expirent jamais.",
+      "packsEmpty": "Aucun pack de crédits disponible pour le moment.",
+      "plansTitle": "Offres mensuelles et annuelles",
+      "plansHint": "Renouvellement mensuel ou annuel. La facturation annuelle paie 12 mois avec une remise et conserve le même quota mensuel. Annulez à tout moment dans le portail de facturation ; les crédits s’accumulent et n’expirent jamais.",
+      "plansEmpty": "Aucune offre disponible pour ce cycle de facturation pour le moment.",
+      "buy": "Acheter",
+      "buying": "Ouverture…",
+      "subscribe": "S’abonner",
+      "subscribing": "Ouverture…",
+      "perMonth": "{{price}} / mois",
+      "checkoutOpened": "Stripe Checkout s’est ouvert dans votre navigateur. Votre quota est mis à jour après confirmation du paiement.",
+      "subscriptionCheckoutOpened": "Le paiement Stripe de l’abonnement s’est ouvert dans votre navigateur. Les crédits sont ajoutés à votre quota après chaque facture payée.",
+      "subscription": {
+        "activeTitle": "Offre active",
+        "planLine": "{{credits}} crédits par mois · {{price}} / mois",
+        "renewsOn": "Se renouvelle le {{date}}.",
+        "cancelsOn": "Prend fin à la fin de la période le {{date}}.",
+        "cancelScheduled": "Annulation prévue pour la fin de la période.",
+        "manage": "Gérer l’abonnement",
+        "alreadyActive": "Vous avez déjà un abonnement en cours. Gérez-le ou annulez-le dans le portail de facturation avant de souscrire une autre offre.",
+        "status": {
+          "pending": "En attente de confirmation du paiement",
+          "active": "Actif",
+          "trialing": "Essai",
+          "past_due": "Paiement en retard",
+          "unpaid": "Impayé",
+          "paused": "En pause",
+          "incomplete": "Paiement incomplet",
+          "canceled": "Annulé",
+          "other": "Mise à jour"
+        },
+        "teamPlanLine": "{{credits}} crédits par mois · {{price}} / mois · jusqu’à {{seats}} personnes",
+        "planLineAnnual": "{{credits}} crédits par mois · {{price}} / mois facturés annuellement",
+        "teamPlanLineAnnual": "{{credits}} crédits par mois · {{price}} / mois facturés annuellement · jusqu’à {{seats}} personnes"
+      },
+      "billingUnavailable": "La facturation n’est pas encore configurée sur le serveur ZylaraAI.",
+      "ledgerTitle": "Historique des crédits",
+      "ledgerEmpty": "Aucun mouvement de crédits pour l’instant.",
+      "loadMore": "Charger plus",
+      "balanceAfter": "solde {{amount}} crédits",
+      "kind": {
+        "purchase": "Pack de crédits",
+        "subscription_grant": "Crédits d’offre",
+        "usage": "Utilisation de modèles",
+        "refund": "Remboursement",
+        "dispute": "Litige de paiement",
+        "dispute_won": "Litige gagné",
+        "other": "Ajustement"
+      },
+      "teamOwner": "Équipe {{team}} · {{used}} sur {{max}} sièges utilisés",
+      "teamMember": "Utilise le pool partagé de l’équipe {{team}}",
+      "teamInactiveMember": "L’équipe {{team}} n’est pas active ; utilisation de votre portefeuille personnel",
+      "teamMemberBillingNote": "Vous utilisez le pool partagé de l’équipe. Les achats et la facturation de l’équipe sont gérés par le propriétaire ; votre limite mensuelle se définit dans la console web.",
+      "planSeats": "Jusqu’à {{seats}} personnes",
+      "planIntervalLabel": "Cycle de facturation de l’offre",
+      "intervalMonthly": "Mensuel",
+      "intervalAnnual": "Annuel",
+      "perMonthAnnual": "{{price}} / mois · facturé {{annual}}/an"
+    },
+    "models": {
+      "title": "Modèles",
+      "description": "Les modèles disponibles proviennent de l’API ZylaraAI (synchronisée depuis les API en amont officielles). Désactivez ceux que vous ne voulez pas voir dans le sélecteur de modèles ; le modèle de la conversation en cours reste disponible.",
+      "activeCount": "{{active}} sur {{total}} modèles actifs dans le sélecteur",
+      "manage": "Voir tous les modèles",
+      "dialogTitle": "Tous les modèles",
+      "dialogDescription": "Désactivez ceux que vous ne voulez pas voir dans le sélecteur de modèles ; le modèle de la conversation en cours reste disponible.",
+      "search": "Rechercher des modèles",
+      "searchPlaceholder": "Rechercher par nom ou ID",
+      "noResults": "Aucun modèle ne correspond à « {{query}} ».",
+      "enableAll": "Tout activer",
+      "refresh": "Actualiser les modèles",
+      "refreshing": "Actualisation…",
+      "empty": "Aucun modèle chargé pour l’instant.",
+      "emptyHint": "Configurez et enregistrez une clé API d’inférence ci-dessus, puis actualisez les modèles. Les prix et capacités proviennent de GET /v1/models.",
+      "active": "Actif",
+      "inactive": "Masqué",
+      "toggleAria": "Afficher {{name}} dans le sélecteur de modèles"
+    },
+    "quota": {
+      "title": "Limite mensuelle et alerte",
+      "description": "Plafonnez éventuellement l’utilisation mensuelle des crédits et définissez un seuil d’alerte de quota faible. Le serveur applique les deux avant chaque requête.",
+      "signInRequired": "Connectez-vous pour gérer votre limite mensuelle.",
+      "monthlyLabel": "Limite d’utilisation mensuelle (crédits)",
+      "monthlyPlaceholder": "Aucune limite",
+      "monthlyHint": "Laissez vide pour aucune limite mensuelle. La période se renouvelle au début de chaque mois UTC.",
+      "thresholdLabel": "Seuil d’alerte de quota faible (crédits)",
+      "thresholdPlaceholder": "Par défaut ({{amount}} crédits)",
+      "thresholdHint": "L’application met votre quota en évidence lorsqu’il atteint ou passe sous cette valeur.",
+      "save": "Enregistrer la limite",
+      "saving": "Enregistrement…",
+      "saved": "Limite mise à jour.",
+      "invalid": "Saisissez un montant de crédits valide, par exemple 2500 ou 2500,5.",
+      "limitTooHigh": "Ce montant dépasse le maximum autorisé par le serveur.",
+      "spent": "Utilisés ce mois",
+      "remaining": "Restant",
+      "unlimited": "Aucune limite",
+      "resets": "Renouvellement le {{date}}",
+      "memberManaged": "Votre limite mensuelle est définie par le propriétaire de l’équipe. L’utilisation ci-dessous reflète vos propres requêtes dans le pool partagé."
+    },
+    "usage": {
+      "title": "Utilisation",
+      "description": "Suivez les requêtes et l’utilisation des crédits avec des filtres par période, modèle, fournisseur en amont et statut.",
+      "signInRequired": "Connectez-vous pour voir votre utilisation.",
+      "filtersLabel": "Filtres d’utilisation",
+      "period": "Période",
+      "period7d": "7 derniers jours",
+      "period30d": "30 derniers jours",
+      "period90d": "90 derniers jours",
+      "allPeriods": "Toute la période",
+      "model": "Modèle",
+      "allModels": "Tous les modèles",
+      "provider": "Fournisseur en amont",
+      "allProviders": "Tous les fournisseurs",
+      "status": "Statut",
+      "allStatuses": "Tous les statuts",
+      "statusCompleted": "Terminé",
+      "statusError": "Erreur",
+      "statusCancelled": "Annulé",
+      "spent": "Crédits utilisés",
+      "requests": "Requêtes",
+      "tokens": "Jetons",
+      "failed": "Échec",
+      "chartTitle": "Utilisation quotidienne des crédits",
+      "chartAria": "Graphique à barres de l’utilisation quotidienne des crédits pour la période sélectionnée",
+      "chartEmpty": "Aucune utilisation sur cette période.",
+      "date": "Date",
+      "tableModel": "Modèle",
+      "tableProvider": "Fournisseur",
+      "tableStatus": "Statut",
+      "tableTokens": "Jetons",
+      "tableCost": "Crédits",
+      "empty": "Aucune requête ne correspond à ces filtres.",
+      "loadMore": "Charger plus",
+      "estimated": "estimé"
+    },
+    "providerCard": {
+      "description": "Fournisseur natif ZylaraAI : modèles de pointe payés depuis un quota de crédits prépayé. Connectez-vous, configurez la clé API et achetez des crédits ou abonnez-vous dans l’onglet ZylaraAI.",
+      "account": "Compte",
+      "connected": "Connecté",
+      "notConnected": "Non connecté",
+      "apiKey": "Clé API",
+      "configured": "Configuré",
+      "missing": "Non configuré",
+      "balance": "Solde",
+      "open": "Ouvrir ZylaraAI",
+      "test": "Tester la connexion",
+      "testing": "Test en cours…",
+      "testOk": "Connexion OK — {{models}} modèle(s) disponible(s).",
+      "testFail": "Échec de la connexion. Vérifiez la clé API et le serveur.",
+      "hint": "Compte, crédits, quota, modèles actifs et utilisation se gèrent dans Paramètres → ZylaraAI."
+    }
+  }
+}

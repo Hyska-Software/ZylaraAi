@@ -3,6 +3,20 @@
  * other locale must expose the same keys (enforced by `pnpm i18n:check` and
  * the catalog parity test).
  */
+import frAgents from '@/locales/fr/agents.json';
+import frArtifacts from '@/locales/fr/artifacts.json';
+import frChat from '@/locales/fr/chat.json';
+import frCode from '@/locales/fr/code.json';
+import frCommon from '@/locales/fr/common.json';
+import frComposer from '@/locales/fr/composer.json';
+import frGenui from '@/locales/fr/genui.json';
+import frInstaller from '@/locales/fr/installer.json';
+import frLibrary from '@/locales/fr/library.json';
+import frModels from '@/locales/fr/models.json';
+import frPalette from '@/locales/fr/palette.json';
+import frPlugins from '@/locales/fr/plugins.json';
+import frSettings from '@/locales/fr/settings.json';
+
 import zhAgents from '@/locales/zh-CN/agents.json';
 import zhArtifacts from '@/locales/zh-CN/artifacts.json';
 import zhChat from '@/locales/zh-CN/chat.json';
@@ -119,5 +133,20 @@ export const resources = {
     plugins: zhPlugins,
     genui: zhGenui,
     installer: zhInstaller,
+  },
+  fr: {
+    common: frCommon,
+    chat: frChat,
+    composer: frComposer,
+    models: frModels,
+    settings: frSettings,
+    code: frCode,
+    agents: frAgents,
+    artifacts: frArtifacts,
+    library: frLibrary,
+    palette: frPalette,
+    plugins: frPlugins,
+    genui: frGenui,
+    installer: frInstaller,
   },
 } as const;

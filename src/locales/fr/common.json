@@ -1,0 +1,288 @@
+{
+  "actions": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "close": "Fermer",
+    "retry": "Réessayer",
+    "copy": "Copier",
+    "open": "Ouvrir",
+    "stop": "Arrêter",
+    "confirm": "Confirmer",
+    "back": "Retour",
+    "next": "Suivant",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "edit": "Modifier",
+    "done": "Terminé"
+  },
+  "layouts": {
+    "chat": {
+      "label": "Chat",
+      "title": "Disposition de la conversation",
+      "description": "Conversation avec l’assistant, artefacts et sources."
+    },
+    "code": {
+      "label": "Code",
+      "title": "Disposition du code",
+      "description": "Atelier de code avec espaces de travail, fichiers, terminal et modifications."
+    },
+    "agent": {
+      "label": "Agents",
+      "title": "Disposition des agents",
+      "description": "Équipes de personas, canaux et routines."
+    },
+    "menuLabel": "Dispositions",
+    "groupAria": "Mode de l’application"
+  },
+  "conversation": {
+    "defaultTitle": "Nouvelle conversation"
+  },
+  "language": {
+    "text": "Texte"
+  },
+  "status": {
+    "loading": "Chargement"
+  },
+  "time": {
+    "justNow": "à l’instant",
+    "minutesShort": "{{count}} min",
+    "hoursShort": "{{count}} h",
+    "daysShort": "{{count}} j",
+    "groups": {
+      "pinned": "Épinglées",
+      "today": "Aujourd’hui",
+      "yesterday": "Hier",
+      "last7": "7 derniers jours",
+      "last30": "30 derniers jours",
+      "older": "Plus anciennes"
+    },
+    "thinking": {
+      "lessThanSecond": "moins de 1 s",
+      "seconds": "{{count}} s",
+      "minutesSeconds": "{{minutes}} min {{seconds}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "hoursMinutes": "{{hours}} h {{minutes}} min"
+    }
+  },
+  "sortable": {
+    "instructions": "Utilisez Alt+Flèche haut ou Alt+Flèche bas pour réorganiser.",
+    "instructionsHorizontal": "Utilisez Alt+Flèche gauche ou Alt+Flèche droite pour réorganiser.",
+    "moved": "{{label}}\u00A0: {{item}} déplacé en position {{position}} sur {{total}}"
+  },
+  "panelResizer": {
+    "hint": "Faites glisser pour redimensionner · double-cliquez pour réinitialiser",
+    "sidebarLabel": "Redimensionner la barre latérale"
+  },
+  "shell": {
+    "rail": {
+      "aria": "Barre d’activité",
+      "brand": "Application"
+    },
+    "labels": {
+      "conversations": "Conversations",
+      "sessions": "Sessions",
+      "agents": "Agents"
+    },
+    "alphaNotice": {
+      "badge": "Alpha précoce",
+      "title": "Zylara en est à une phase alpha précoce",
+      "description": "Ce projet est en phase alpha précoce\u00A0: des bugs et des instabilités sont donc à prévoir. Vous pouvez signaler des problèmes ou proposer des améliorations sur GitHub.",
+      "dontShowAgain": "Ne plus afficher",
+      "openGithub": "Ouvrir GitHub"
+    },
+    "sidebar": {
+      "aria": "Conversations",
+      "newChat": "Nouvelle conversation",
+      "close": "Fermer la barre latérale",
+      "library": "Bibliothèque",
+      "openLibrary": "Ouvrir la bibliothèque",
+      "apps": "Applications",
+      "openApps": "Ouvrir les applications",
+      "skills": "Compétences",
+      "manageSkills": "Gérer les compétences",
+      "plugins": "Plugins",
+      "openPlugins": "Ouvrir les plugins",
+      "settings": "Paramètres",
+      "search": "Rechercher des conversations",
+      "loading": "Chargement des conversations",
+      "emptyTitle": "Aucune conversation pour l’instant.",
+      "emptyHint": "Démarrez une nouvelle conversation.",
+      "renameAria": "Renommer la conversation",
+      "optionsAria": "Options de la conversation",
+      "rowTimeNow": "à l’instant",
+      "rowNoActivity": "Aucun message pour l’instant",
+      "rowStatusNew": "Nouvelle",
+      "rowStatusRunning": "En cours",
+      "rowStatusFinished": "Terminée",
+      "rowStatusFailed": "En échec",
+      "rowStatusCancelled": "Annulée",
+      "rowStatusIncomplete": "Incomplète",
+      "expandSubagents": "Afficher les sous-agents",
+      "collapseSubagents": "Masquer les sous-agents",
+      "subagentsTitle": "Sous-agents · {{count}}",
+      "runningSubagentsTitle": "Sous-agents en cours · {{count}}",
+      "subagentsLoading": "Chargement des sous-agents…",
+      "subagentsEmpty": "Aucun sous-agent dans cette conversation.",
+      "subagentsError": "Impossible de charger les sous-agents."
+    },
+    "menu": {
+      "pin": "Épingler",
+      "unpin": "Désépingler",
+      "rename": "Renommer",
+      "export": "Exporter",
+      "useInCode": "Utiliser dans Code",
+      "removeFromCode": "Retirer de Code"
+    },
+    "deleteDialog": {
+      "title": "Supprimer la conversation",
+      "description": "La conversation «\u00A0{{title}}\u00A0» sera définitivement supprimée. Cette action ne peut pas être annulée."
+    },
+    "toasts": {
+      "dismiss": "Fermer la notification",
+      "codeLinkAddError": "Impossible d’ajouter la session à Code",
+      "codeLinkRemoveError": "Impossible de retirer la session de Code",
+      "codeLinkAdded": "Session ajoutée à Code",
+      "codeLinkRemoved": "Session retirée de Code",
+      "codeLinkAddedDescription": "Elle apparaît maintenant dans les deux dispositions.",
+      "codeLinkRemovedDescription": "Elle reste disponible dans Chat.",
+      "exported": "Conversation exportée",
+      "exportError": "Impossible d’exporter"
+    },
+    "titlebar": {
+      "toggleSidebar": "Afficher ou masquer la barre latérale",
+      "minimize": "Réduire",
+      "restore": "Restaurer",
+      "maximize": "Agrandir"
+    },
+    "update": {
+      "popoverAria": "Mise à jour de Zylara",
+      "available": "v{{version}} disponible",
+      "availableTitle": "Mise à jour v{{version}} disponible",
+      "checking": "Vérification…",
+      "checkingTitle": "Recherche de mises à jour",
+      "downloading": "Téléchargement {{percent}}\u00A0%",
+      "downloadingTitle": "Téléchargement de la mise à jour — {{percent}}\u00A0%",
+      "verifying": "Vérification…",
+      "verifyingTitle": "Vérification de l’intégrité du téléchargement",
+      "ready": "Installer la v{{version}}",
+      "readyTitle": "Mise à jour v{{version}} prête à être installée",
+      "installing": "Ouverture de l’installateur…",
+      "installingManaged": "Fermeture pour mise à jour…",
+      "installingTitle": "Ouverture de l’installateur",
+      "installingManagedTitle": "Fermeture de Zylara pour appliquer la mise à jour",
+      "error": "Échec de la mise à jour",
+      "checkedNow": "Vérifié à l’instant",
+      "checkedAgo": "Vérifié il y a {{relative}}",
+      "checkedAt": "Vérifié le {{date}}",
+      "released": "publiée le {{date}}",
+      "downloadAction": "Télécharger et installer",
+      "downloadUpdate": "Télécharger la mise à jour",
+      "installNow": "Installer maintenant",
+      "installAndRestart": "Installer et redémarrer",
+      "openDmg": "Ouvrir le DMG",
+      "openFolder": "Ouvrir le dossier",
+      "openInstaller": "Ouvrir l’installateur",
+      "hintSetup": "Zylara va se fermer pendant l’installation. Vos conversations et paramètres sont conservés.",
+      "hintManaged": "Zylara va se fermer, appliquer la v{{version}} et se rouvrir. Vos conversations et paramètres sont conservés.",
+      "hintDmg": "Glissez Zylara dans le dossier Applications et ouvrez la nouvelle version.",
+      "hintAppImage": "Remplacez l’AppImage actuelle par le nouveau fichier et rouvrez-le.",
+      "hintSystem": "L’installateur du système va s’ouvrir pour terminer la mise à jour.",
+      "hintDefault": "Suivez les instructions de l’installateur pour terminer la mise à jour.",
+      "downloadingAria": "Téléchargement de la mise à jour",
+      "verifyingIntegrity": "Vérification de l’intégrité…",
+      "progress": "{{received}} sur {{total}}",
+      "downloadLabel": "Téléchargement de la mise à jour",
+      "speed": "{{speed}}/s",
+      "keepOpen": "Ne fermez pas Zylara avant la fin de la vérification.",
+      "verified": "Téléchargement vérifié",
+      "noAsset": "Cette version n’a pas d’installateur pour votre plateforme. Ouvrez la version publiée sur GitHub pour la télécharger manuellement.",
+      "viewGithub": "Voir sur GitHub",
+      "checkingPanelTitle": "Recherche de mises à jour…",
+      "upToDate": "Tout est à jour",
+      "checkingPanelDescription": "Recherche de la dernière version sur GitHub.",
+      "upToDateDescription": "Vous utilisez la dernière version de Zylara.",
+      "newVersion": "Nouvelle version disponible",
+      "newBadge": "Nouveau",
+      "stale": "Impossible de vérifier pour l’instant. Affichage du dernier résultat.",
+      "verifyAgain": "Vérifier à nouveau",
+      "whatsNew": "Nouveautés",
+      "loadingNotes": "Chargement des notes de version",
+      "notesFallback": "Découvrez ce qui a changé dans cette version sur GitHub.",
+      "notNow": "Plus tard",
+      "skip": "Ignorer cette version",
+      "dialog": {
+        "title": "Mise à jour disponible — v{{version}}",
+        "description": "La v{{current}} est installée. Consultez les améliorations de la v{{version}} avant d’installer.",
+        "remindLater": "Me rappeler plus tard"
+      },
+      "toasts": {
+        "availableTitle": "Zylara v{{version}} disponible",
+        "availableDescription": "Ouvrez l’avis dans la barre de titre pour télécharger et installer.",
+        "availableAction": "Voir",
+        "remindedTitle": "Rappel programmé",
+        "remindedDescription": "Nous vous rappellerons la v{{version}} plus tard.",
+        "remindFailed": "Impossible de reporter l’avis",
+        "latestTitle": "Vous avez la dernière version",
+        "checkFailed": "Impossible de rechercher des mises à jour",
+        "cancelled": "Téléchargement annulé",
+        "downloadedTitle": "Mise à jour téléchargée",
+        "downloadedDescription": "Le téléchargement a été vérifié et est prêt à être installé.",
+        "downloadFailed": "Échec du téléchargement de la mise à jour",
+        "installerOpenTitle": "Installateur ouvert",
+        "installerOpenManual": "Suivez les instructions de l’installateur du système.",
+        "installerOpenFailed": "Impossible d’ouvrir l’installateur",
+        "managedInstalledTitle": "Mise à jour installée",
+        "managedInstalledDescription": "Zylara exécute maintenant la v{{version}}.",
+        "managedFailedTitle": "Impossible d’appliquer la mise à jour",
+        "managedFailedDescription": "La version précédente a été restaurée. {{message}}",
+        "managedFailedNoMessage": "La version précédente a été restaurée.",
+        "revealFailed": "Impossible d’ouvrir le dossier",
+        "skippedTitle": "Mise à jour ignorée",
+        "skippedDescription": "Vous ne recevrez pas de notification pour la v{{version}}. Une version plus récente s’affichera à nouveau.",
+        "skipFailed": "Impossible d’ignorer cette version",
+        "unskipFailed": "Impossible de réactiver l’avis",
+        "preferenceFailed": "Impossible d’enregistrer la préférence"
+      }
+    },
+    "app": {
+      "routineDone": "Routine terminée\u00A0: {{title}}",
+      "routineDoneDescription": "Le résultat se trouve dans la conversation principale de l’agent.",
+      "routineFailed": "Routine en échec\u00A0: {{title}}",
+      "errorTitle": "Un problème est survenu",
+      "taskDone": "Tâche terminée",
+      "taskFailed": "Tâche en échec",
+      "taskHandoff": "Tâche en attente d’acceptation",
+      "taskNeedsYou": "Une tâche vous attend"
+    },
+    "workspace": {
+      "conversationRegion": "Conversation",
+      "subagentRegion": "Sous-agent {{description}}",
+      "commitsRegion": "Historique des commits",
+      "diffRegion": "Diff de {{path}}",
+      "fileRegion": "Fichier {{path}}",
+      "fileSideRegion": "Fichier secondaire {{path}}",
+      "closeSideFile": "Fermer le fichier secondaire",
+      "planRegion": "Plan approuvé de la session",
+      "terminalRegion": "Terminal",
+      "backToSession": "Retour à la session",
+      "backToChat": "Retour au chat"
+    },
+    "splash": {
+      "loading": "Préparation de votre espace…"
+    }
+  },
+  "errors": {
+    "boundaryTitle": "Quelque chose s’est cassé ici",
+    "boundaryDescription": "L’interface a rencontré une erreur inattendue. Vous pouvez recharger la fenêtre — vos conversations sont enregistrées localement.",
+    "reload": "Recharger"
+  },
+  "computer": {
+    "bannerTitle": "Zylara contrôle l’ordinateur",
+    "unknownAgent": "Agent",
+    "openThread": "Ouvrir le fil",
+    "stopped": "Utilisation de l’ordinateur arrêtée",
+    "stopFailed": "Impossible d’arrêter"
+  }
+}
