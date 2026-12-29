@@ -25,12 +25,12 @@
     },
     "credits": {
       "title": "Insufficient credits",
-      "body": "Your ZylaraAI credit balance cannot cover this request. Add credits to continue.",
+      "body": "Your ZylaraAI credit quota cannot cover this request. Add credits or subscribe to a monthly plan to continue.",
       "buy": "Buy credits"
     },
     "quota": {
       "title": "Monthly quota reached",
-      "body": "Your ZylaraAI monthly spending quota was reached. Raise the quota in Settings → ZylaraAI or wait for the next period.",
+      "body": "Your ZylaraAI monthly credit limit was reached. Raise the limit in Settings → ZylaraAI or wait for the next period.",
       "adjust": "Adjust quota"
     },
     "openProviders": "Open Providers",

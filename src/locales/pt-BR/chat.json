@@ -25,12 +25,12 @@
     },
     "credits": {
       "title": "Créditos insuficientes",
-      "body": "Seu saldo de créditos ZylaraAI não cobre esta requisição. Adicione créditos para continuar.",
+      "body": "Sua cota de créditos ZylaraAI não cobre esta requisição. Adicione créditos ou assine um plano mensal para continuar.",
       "buy": "Comprar créditos"
     },
     "quota": {
-      "title": "Cota mensal atingida",
-      "body": "Sua cota mensal de gastos do ZylaraAI foi atingida. Ajuste a cota em Configurações → ZylaraAI ou aguarde o próximo período.",
+      "title": "Limite mensal atingido",
+      "body": "Seu limite mensal de uso em créditos do ZylaraAI foi atingido. Ajuste o limite em Configurações → ZylaraAI ou aguarde o próximo período.",
       "adjust": "Ajustar cota"
     },
     "openProviders": "Abrir Provedores",

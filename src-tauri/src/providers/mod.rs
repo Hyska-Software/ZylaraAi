@@ -586,6 +586,8 @@ fn is_gateway_error_code(value: &str) -> bool {
             | "insufficient_credits"
             | "insufficient_credit"
             | "quota_exceeded"
+            | "member_quota_exceeded"
+            | "model_not_allowed"
             | "model_not_found"
             | "model_unavailable"
             | "protocol_not_supported"
@@ -732,13 +734,14 @@ impl ProviderError {
                 }
             }
             402 => {
-                if code == Some("quota_exceeded") {
+                if matches!(code, Some("quota_exceeded") | Some("member_quota_exceeded")) {
                     Self::QuotaExceeded(structured)
                 } else {
                     Self::InsufficientCredit(format!("saldo/créditos insuficientes: {excerpt}"))
                 }
             }
             403 => match code {
+                Some("model_not_allowed") => Self::BadRequest(excerpt),
                 Some(CODE_USER_NOT_ELIGIBLE) => Self::PlanNotEligible(structured),
                 Some(CODE_ROUTE_NOT_SUPPORTED) => Self::RouteNotSupported(structured),
                 // Grant/scope problems (`chatpass_v2_scope_not_authorized`,
@@ -784,7 +787,10 @@ impl ProviderError {
                 .filter(|status| !status.trim().is_empty())
         });
         match stream_code {
-            Some("quota_exceeded") => Self::QuotaExceeded(structured),
+            Some("quota_exceeded") | Some("member_quota_exceeded") => {
+                Self::QuotaExceeded(structured)
+            }
+            Some("model_not_allowed") => Self::BadRequest(structured.message.clone()),
             Some("insufficient_credits") | Some("insufficient_credit") => {
                 let body = structured.message.clone();
                 Self::InsufficientCredit(format!("saldo/créditos insuficientes: {body}"))

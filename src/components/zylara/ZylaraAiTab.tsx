@@ -18,6 +18,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  Repeat,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -25,9 +26,12 @@ import { toast } from 'sonner';
 import { isAllowedBillingUrl, openExternal } from '@/lib/genui/open-external';
 import { formatDate } from '@/lib/i18n/format';
 import {
-  formatUsdMicros,
-  MAX_LIMIT_MICROS,
-  parseUsdInputToMicros,
+  DEFAULT_LOW_BALANCE_THRESHOLD_MICRO_CREDITS,
+  formatCredits,
+  formatUsdCents,
+  MAX_LIMIT_MICRO_CREDITS,
+  microCreditsToInput,
+  parseCreditsInputToMicros,
   UPSTREAM_PROVIDER_OPTIONS,
   upstreamProviderLabel,
   usagePresetRange,
@@ -54,14 +58,28 @@ function localeOf(language: string | undefined): string {
   return 'en-US';
 }
 
-function microsToUsdInput(micros: number): string {
-  return (micros / 1_000_000).toFixed(6).replace(/\.?0+$/, '');
+function subscriptionStatusKey(status: string): string {
+  switch (status) {
+    case 'pending':
+    case 'active':
+    case 'trialing':
+    case 'past_due':
+    case 'unpaid':
+    case 'paused':
+    case 'incomplete':
+    case 'canceled':
+      return `zylaraAi.credits.subscription.status.${status}`;
+    default:
+      return 'zylaraAi.credits.subscription.status.other';
+  }
 }
 
 function ledgerKindKey(kind: string): string {
   switch (kind) {
     case 'purchase':
       return 'zylaraAi.credits.kind.purchase';
+    case 'subscription_grant':
+      return 'zylaraAi.credits.kind.subscription_grant';
     case 'usage':
       return 'zylaraAi.credits.kind.usage';
     case 'refund':
@@ -82,7 +100,10 @@ export function ZylaraAiTab() {
   // Store — subscribe to the fields used by this tab.
   const status = useZylaraAiStore((state) => state.status);
   const overview = useZylaraAiStore((state) => state.overview);
-  const packs = useZylaraAiStore((state) => state.packs);
+  const catalog = useZylaraAiStore((state) => state.catalog);
+  const catalogLoading = useZylaraAiStore((state) => state.catalogLoading);
+  const packs = catalog?.packs ?? [];
+  const plans = catalog?.plans ?? [];
   const apiKeys = useZylaraAiStore((state) => state.apiKeys);
   const ledger = useZylaraAiStore((state) => state.ledger);
   const ledgerCursor = useZylaraAiStore((state) => state.ledgerCursor);
@@ -101,6 +122,7 @@ export function ZylaraAiTab() {
   const cancelLogin = useZylaraAiStore((state) => state.cancelLogin);
   const signOut = useZylaraAiStore((state) => state.signOut);
   const buyPack = useZylaraAiStore((state) => state.buyPack);
+  const subscribePlan = useZylaraAiStore((state) => state.subscribePlan);
   const openBillingPortal = useZylaraAiStore((state) => state.openBillingPortal);
   const saveQuota = useZylaraAiStore((state) => state.saveQuota);
   const createApiKey = useZylaraAiStore((state) => state.createApiKey);
@@ -146,6 +168,7 @@ export function ZylaraAiTab() {
   const [statusFilter, setStatusFilter] = useState('');
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
+  const [planInterval, setPlanInterval] = useState<'month' | 'year'>('month');
 
   // Load once on mount; the tab is only mounted while open in Settings.
   useEffect(() => {
@@ -175,11 +198,11 @@ export function ZylaraAiTab() {
   useEffect(() => {
     if (!overview) return;
     setMonthlyInput(
-      overview.quota.monthlyLimitMicros == null
+      overview.quota.monthlyLimitMicroCredits == null
         ? ''
-        : microsToUsdInput(overview.quota.monthlyLimitMicros),
+        : microCreditsToInput(overview.quota.monthlyLimitMicroCredits),
     );
-    setThresholdInput(microsToUsdInput(overview.credits.lowBalanceThresholdMicros));
+    setThresholdInput(microCreditsToInput(overview.credits.lowBalanceThresholdMicroCredits));
   }, [overview]);
 
   const usageParams = useCallback((): ZylaraUsageParams => {
@@ -207,6 +230,13 @@ export function ZylaraAiTab() {
     if (!res || !isAllowedBillingUrl(res.url)) return;
     await openExternal(res.url);
     toast.success(t('zylaraAi.credits.checkoutOpened'));
+  };
+
+  const handleSubscribe = async (planId: string) => {
+    const res = await subscribePlan(planId);
+    if (!res || !isAllowedBillingUrl(res.url)) return;
+    await openExternal(res.url);
+    toast.success(t('zylaraAi.credits.subscriptionCheckoutOpened'));
   };
 
   const handleOpenPortal = async () => {
@@ -266,18 +296,24 @@ export function ZylaraAiTab() {
 
   const handleSaveQuota = async () => {
     setQuotaError('');
-    const monthly = monthlyInput.trim() === '' ? null : parseUsdInputToMicros(monthlyInput);
+    const monthly =
+      monthlyInput.trim() === '' ? null : parseCreditsInputToMicros(monthlyInput);
     if (monthlyInput.trim() !== '' && monthly == null) {
       setQuotaError(t('zylaraAi.quota.invalid'));
       return;
     }
-    if (monthly != null && monthly > MAX_LIMIT_MICROS) {
+    if (monthly != null && monthly > MAX_LIMIT_MICRO_CREDITS) {
       setQuotaError(t('zylaraAi.quota.limitTooHigh'));
       return;
     }
-    const threshold = thresholdInput.trim() === '' ? null : parseUsdInputToMicros(thresholdInput);
+    const threshold =
+      thresholdInput.trim() === '' ? null : parseCreditsInputToMicros(thresholdInput);
     if (thresholdInput.trim() !== '' && threshold == null) {
       setQuotaError(t('zylaraAi.quota.invalid'));
+      return;
+    }
+    if (threshold != null && threshold > MAX_LIMIT_MICRO_CREDITS) {
+      setQuotaError(t('zylaraAi.quota.limitTooHigh'));
       return;
     }
     const ok = await saveQuota(monthly, threshold);
@@ -294,20 +330,67 @@ export function ZylaraAiTab() {
 
   const summaryTotals = usageSummary?.totals;
   const chartGroups = usageSummary?.groups ?? [];
-  const maxChartCost = Math.max(1, ...chartGroups.map((group) => group.costMicros));
+  const maxChartCost = Math.max(1, ...chartGroups.map((group) => group.costMicroCredits));
   const chartLabelStep = Math.max(1, Math.ceil(chartGroups.length / 7));
   const totalTokens =
     (summaryTotals?.inputTokens ?? 0) +
     (summaryTotals?.cacheReadTokens ?? 0) +
     (summaryTotals?.cacheWriteTokens ?? 0) +
     (summaryTotals?.outputTokens ?? 0);
-  const quotaLimit = overview?.quota.monthlyLimitMicros ?? null;
-  const quotaSpent = overview?.quota.monthlySpentMicros ?? 0;
-  const quotaRemaining = overview?.quota.monthlyRemainingMicros ?? null;
+  const quotaLimit = overview?.quota.monthlyLimitMicroCredits ?? null;
+  const quotaSpent = overview?.quota.monthlySpentMicroCredits ?? 0;
+  const quotaRemaining = overview?.quota.monthlyRemainingMicroCredits ?? null;
+  const subscription = overview?.subscription ?? null;
+  const subscriptionPlan = subscription
+    ? plans.find((plan) => plan.id === subscription.planId) ?? null
+    : null;
+  const team = overview?.team ?? null;
+  const activeTeamMember = Boolean(
+    team && team.role === 'member' && team.active && team.memberStatus !== 'suspended',
+  );
   const quotaPercent =
     quotaLimit && quotaLimit > 0
       ? Math.min(100, Math.round((quotaSpent / quotaLimit) * 100))
       : 0;
+  const visiblePlans = plans.filter(
+    (plan) => (plan.interval === 'year' ? 'year' : 'month') === planInterval,
+  );
+  const annualDiscountPercent = (() => {
+    let best = 0;
+    for (const annual of plans.filter((plan) => plan.interval === 'year')) {
+      const monthly = plans.find(
+        (plan) =>
+          plan.interval !== 'year' &&
+          plan.credits === annual.credits &&
+          (plan.maxMembers ?? null) === (annual.maxMembers ?? null),
+      );
+      if (!monthly || monthly.amountCents <= 0) continue;
+      const percent = Math.round(
+        (1 - annual.amountCents / (monthly.amountCents * 12)) * 100,
+      );
+      if (percent > best) best = percent;
+    }
+    return best;
+  })();
+  const subscriptionPlanLine = (plan: NonNullable<typeof subscriptionPlan>) => {
+    const annual = plan.interval === 'year';
+    const credits = formatCredits(plan.credits * 1_000_000, locale);
+    const price = formatUsdCents(annual ? plan.amountCents / 12 : plan.amountCents, locale);
+    if (plan.maxMembers != null) {
+      return t(
+        annual
+          ? 'zylaraAi.credits.subscription.teamPlanLineAnnual'
+          : 'zylaraAi.credits.subscription.teamPlanLine',
+        { credits, price, seats: plan.maxMembers },
+      );
+    }
+    return t(
+      annual
+        ? 'zylaraAi.credits.subscription.planLineAnnual'
+        : 'zylaraAi.credits.subscription.planLine',
+      { credits, price },
+    );
+  };
 
   return (
     <div className="flex flex-col gap-5 pb-6">
@@ -573,18 +656,34 @@ export function ZylaraAiTab() {
                     {t('zylaraAi.credits.balance')}
                   </p>
                   <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-                    {formatUsdMicros(overview?.credits.balanceMicros, locale)}
+                    {formatCredits(overview?.credits.balanceMicroCredits, locale)}{' '}
+                    <span className="text-sm font-medium text-foreground-muted">
+                      {t('zylaraAi.credits.unit')}
+                    </span>
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-foreground-muted">
                     <span>
                       {t('zylaraAi.credits.available')}:{' '}
-                      {formatUsdMicros(overview?.credits.availableMicros, locale)}
+                      {formatCredits(overview?.credits.availableMicroCredits, locale)}
                     </span>
                     <span>
                       {t('zylaraAi.credits.held')}:{' '}
-                      {formatUsdMicros(overview?.credits.heldMicros, locale)}
+                      {formatCredits(overview?.credits.heldMicroCredits, locale)}
                     </span>
                   </div>
+                  {team ? (
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-foreground-subtle">
+                      {team.role === 'owner'
+                        ? t('zylaraAi.credits.teamOwner', {
+                            team: team.name,
+                            used: team.seatsUsed,
+                            max: team.maxMembers,
+                          })
+                        : activeTeamMember
+                          ? t('zylaraAi.credits.teamMember', { team: team.name })
+                          : t('zylaraAi.credits.teamInactiveMember', { team: team.name })}
+                    </p>
+                  ) : null}
                   {overview?.credits.lowBalance ? (
                     <p className="mt-2 flex items-center gap-1.5 text-[12px] font-medium text-warning">
                       <AlertTriangle aria-hidden className="size-3.5" />
@@ -601,7 +700,7 @@ export function ZylaraAiTab() {
                   >
                     {t('zylaraAi.credits.refresh')}
                   </Button>
-                  {overview?.billingConfigured ? (
+                  {overview?.billingConfigured && !activeTeamMember ? (
                     <Button
                       size="sm"
                       variant="outline"
@@ -617,51 +716,220 @@ export function ZylaraAiTab() {
                 </div>
               </div>
 
+              {subscription ? (
+                <div className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-xl bg-surface px-3 py-3">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                      <Repeat aria-hidden className="size-3.5 text-accent" />
+                      {t('zylaraAi.credits.subscription.activeTitle')}
+                    </p>
+                    <p className="mt-1 text-[12px] text-foreground-muted">
+                      {subscriptionPlan
+                        ? subscriptionPlanLine(subscriptionPlan)
+                        : subscription.planId}
+                      {' · '}
+                      {t(subscriptionStatusKey(subscription.status))}
+                    </p>
+                    {subscription.cancelAtPeriodEnd ? (
+                      <p className="mt-1 text-[11px] text-warning">
+                        {subscription.currentPeriodEnd
+                          ? t('zylaraAi.credits.subscription.cancelsOn', {
+                              date: formatDate(new Date(subscription.currentPeriodEnd).getTime(), {
+                                dateStyle: 'medium',
+                              }),
+                            })
+                          : t('zylaraAi.credits.subscription.cancelScheduled')}
+                      </p>
+                    ) : subscription.currentPeriodEnd ? (
+                      <p className="mt-1 text-[11px] text-foreground-subtle">
+                        {t('zylaraAi.credits.subscription.renewsOn', {
+                          date: formatDate(new Date(subscription.currentPeriodEnd).getTime(), {
+                            dateStyle: 'medium',
+                          }),
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleOpenPortal()}
+                    loading={busyAction === 'portal'}
+                    leftIcon={<CreditCard className="size-3.5" />}
+                  >
+                    {t('zylaraAi.credits.subscription.manage')}
+                  </Button>
+                </div>
+              ) : null}
+
               <div className="mt-4 border-t border-border pt-3">
-                <p className="text-[13px] font-medium text-foreground">
-                  {t('zylaraAi.credits.buyTitle')}
-                </p>
-                {overview && !overview.billingConfigured ? (
-                  <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
+                {activeTeamMember ? (
+                  <p className="text-xs leading-relaxed text-foreground-muted">
+                    {t('zylaraAi.credits.teamMemberBillingNote')}
+                  </p>
+                ) : overview && !overview.billingConfigured ? (
+                  <p className="text-xs leading-relaxed text-foreground-muted">
                     {t('zylaraAi.credits.billingUnavailable')}
                   </p>
-                ) : packs.length === 0 ? (
-                  <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
-                    {t('zylaraAi.credits.packsEmpty')}
+                ) : catalogLoading && !catalog ? (
+                  <p className="flex items-center gap-2 text-xs text-foreground-muted">
+                    <Spinner size="sm" />
+                    {t('zylaraAi.credits.loadingCatalog')}
                   </p>
                 ) : (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    {packs.map((pack) => (
-                      <div
-                        key={pack.id}
-                        className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-medium text-foreground">
-                            {pack.name}
-                          </p>
-                          <p className="truncate text-[11px] text-foreground-muted">
-                            {formatUsdMicros(pack.creditsMicroUsd, locale)}
-                          </p>
+                  <>
+                    <div>
+                      <p className="text-[13px] font-medium text-foreground">
+                        {t('zylaraAi.credits.packsTitle')}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-subtle">
+                        {t('zylaraAi.credits.packsHint')}
+                      </p>
+                      {packs.length === 0 ? (
+                        <p className="mt-2 text-xs text-foreground-muted">
+                          {t('zylaraAi.credits.packsEmpty')}
+                        </p>
+                      ) : (
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {packs.map((pack) => (
+                            <div
+                              key={pack.id}
+                              className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-[13px] font-medium text-foreground">
+                                  {formatCredits(pack.credits * 1_000_000, locale)}{' '}
+                                  {t('zylaraAi.credits.unit')}
+                                </p>
+                                <p className="truncate text-[11px] text-foreground-muted">
+                                  {formatUsdCents(pack.amountCents, locale)}
+                                </p>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => void handleBuy(pack.id)}
+                                loading={busyAction === `checkout:pack:${pack.id}`}
+                                disabled={Boolean(busyAction)}
+                                leftIcon={<CreditCard className="size-3.5" />}
+                              >
+                                {busyAction === `checkout:pack:${pack.id}`
+                                  ? t('zylaraAi.credits.buying')
+                                  : t('zylaraAi.credits.buy')}
+                              </Button>
+                            </div>
+                          ))}
                         </div>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => void handleBuy(pack.id)}
-                          loading={busyAction === `checkout:${pack.id}`}
-                          disabled={Boolean(busyAction)}
-                          leftIcon={<CreditCard className="size-3.5" />}
-                        >
-                          {busyAction === `checkout:${pack.id}`
-                            ? t('zylaraAi.credits.buying')
-                            : t('zylaraAi.credits.buy')}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
+                      )}
+                    </div>
+
+                    <div className="mt-4 border-t border-border pt-3">
+                      <p className="text-[13px] font-medium text-foreground">
+                        {t('zylaraAi.credits.plansTitle')}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-subtle">
+                        {t('zylaraAi.credits.plansHint')}
+                      </p>
+                      {subscription ? (
+                        <p className="mt-2 text-xs leading-relaxed text-foreground-muted">
+                          {t('zylaraAi.credits.subscription.alreadyActive')}
+                        </p>
+                      ) : plans.length === 0 ? (
+                        <p className="mt-2 text-xs text-foreground-muted">
+                          {t('zylaraAi.credits.plansEmpty')}
+                        </p>
+                      ) : (
+                        <>
+                          <div
+                            role="tablist"
+                            aria-label={t('zylaraAi.credits.planIntervalLabel')}
+                            className="mt-2 inline-flex items-center gap-0.5 rounded-xl bg-surface p-0.5 ring-1 ring-border ring-inset"
+                          >
+                            {(['month', 'year'] as const).map((interval) => {
+                              const selected = planInterval === interval;
+                              return (
+                                <button
+                                  key={interval}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={selected}
+                                  onClick={() => setPlanInterval(interval)}
+                                  className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                                    selected
+                                      ? 'bg-surface-hover text-foreground'
+                                      : 'text-foreground-muted hover:text-foreground'
+                                  }`}
+                                >
+                                  {interval === 'month'
+                                    ? t('zylaraAi.credits.intervalMonthly')
+                                    : t('zylaraAi.credits.intervalAnnual')}
+                                  {interval === 'year' && annualDiscountPercent > 0 ? (
+                                    <span className="text-[11px] font-semibold text-success">
+                                      -{annualDiscountPercent}%
+                                    </span>
+                                  ) : null}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {visiblePlans.length === 0 ? (
+                            <p className="mt-2 text-xs text-foreground-muted">
+                              {t('zylaraAi.credits.plansEmpty')}
+                            </p>
+                          ) : (
+                            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                              {visiblePlans.map((plan) => (
+                                <div
+                                  key={plan.id}
+                                  className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate text-[13px] font-medium text-foreground">
+                                      {formatCredits(plan.credits * 1_000_000, locale)}{' '}
+                                      {t('zylaraAi.credits.unit')}
+                                    </p>
+                                    <p className="truncate text-[11px] text-foreground-muted">
+                                      {plan.interval === 'year'
+                                        ? t('zylaraAi.credits.perMonthAnnual', {
+                                            price: formatUsdCents(plan.amountCents / 12, locale),
+                                            annual: formatUsdCents(plan.amountCents, locale),
+                                          })
+                                        : t('zylaraAi.credits.perMonth', {
+                                            price: formatUsdCents(plan.amountCents, locale),
+                                          })}
+                                    </p>
+                                    {plan.maxMembers != null ? (
+                                      <p className="truncate text-[11px] text-foreground-subtle">
+                                        {t('zylaraAi.credits.planSeats', {
+                                          seats: plan.maxMembers,
+                                        })}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => void handleSubscribe(plan.id)}
+                                    loading={busyAction === `checkout:plan:${plan.id}`}
+                                    disabled={Boolean(busyAction)}
+                                    leftIcon={<Repeat className="size-3.5" />}
+                                  >
+                                    {busyAction === `checkout:plan:${plan.id}`
+                                      ? t('zylaraAi.credits.subscribing')
+                                      : t('zylaraAi.credits.subscribe')}
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
 
+              {activeTeamMember ? null : (
               <div className="mt-4 border-t border-border pt-3">
                 <button
                   type="button"
@@ -692,18 +960,21 @@ export function ZylaraAiTab() {
                                 })}
                                 {' · '}
                                 {t('zylaraAi.credits.balanceAfter', {
-                                  amount: formatUsdMicros(entry.balanceAfterMicros, locale),
+                                  amount: formatCredits(
+                                    entry.balanceAfterMicroCredits,
+                                    locale,
+                                  ),
                                 })}
                               </p>
                             </div>
                             <span
                               className={
-                                entry.amountMicros >= 0
+                                entry.amountMicroCredits >= 0
                                   ? 'shrink-0 text-[12px] font-semibold text-success'
                                   : 'shrink-0 text-[12px] font-semibold text-foreground'
                               }
                             >
-                              {formatUsdMicros(entry.amountMicros, locale, { signed: true })}
+                              {formatCredits(entry.amountMicroCredits, locale, { signed: true })}
                             </span>
                           </li>
                         ))}
@@ -723,6 +994,7 @@ export function ZylaraAiTab() {
                   )
                 ) : null}
               </div>
+              )}
             </>
           )}
         </SettingsBlock>
@@ -787,6 +1059,12 @@ export function ZylaraAiTab() {
             </p>
           ) : (
             <>
+              {activeTeamMember ? (
+                <p className="text-xs leading-relaxed text-foreground-muted">
+                  {t('zylaraAi.quota.memberManaged')}
+                </p>
+              ) : null}
+              {activeTeamMember ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="zylara-quota-monthly">{t('zylaraAi.quota.monthlyLabel')}</Label>
@@ -809,7 +1087,12 @@ export function ZylaraAiTab() {
                     inputMode="decimal"
                     value={thresholdInput}
                     onChange={(event) => setThresholdInput(event.target.value)}
-                    placeholder={t('zylaraAi.quota.thresholdPlaceholder')}
+                    placeholder={t('zylaraAi.quota.thresholdPlaceholder', {
+                      amount: formatCredits(
+                        DEFAULT_LOW_BALANCE_THRESHOLD_MICRO_CREDITS,
+                        locale,
+                      ),
+                    })}
                     className="mt-1.5"
                   />
                   <p className="mt-1 text-[11px] leading-relaxed text-foreground-subtle">
@@ -817,6 +1100,7 @@ export function ZylaraAiTab() {
                   </p>
                 </div>
               </div>
+              )}
               {quotaError ? (
                 <p role="alert" className="mt-2 text-xs font-medium text-danger">
                   {quotaError}
@@ -825,16 +1109,16 @@ export function ZylaraAiTab() {
               <div className="mt-4 rounded-xl bg-surface px-3 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-foreground-muted">
                   <span>
-                    {t('zylaraAi.quota.spent')}: {formatUsdMicros(quotaSpent, locale)}
+                    {t('zylaraAi.quota.spent')}: {formatCredits(quotaSpent, locale)}
                     {quotaLimit != null
-                      ? ` / ${formatUsdMicros(quotaLimit, locale)}`
+                      ? ` / ${formatCredits(quotaLimit, locale)}`
                       : ` · ${t('zylaraAi.quota.unlimited')}`}
                   </span>
                   <span>
                     {t('zylaraAi.quota.remaining')}:{' '}
                     {quotaRemaining == null
                       ? t('zylaraAi.quota.unlimited')
-                      : formatUsdMicros(Math.max(0, quotaRemaining), locale)}
+                      : formatCredits(Math.max(0, quotaRemaining), locale)}
                   </span>
                 </div>
                 {quotaLimit != null ? (
@@ -855,6 +1139,7 @@ export function ZylaraAiTab() {
                   </p>
                 ) : null}
               </div>
+              {activeTeamMember ? null : (
               <div className="mt-3">
                 <Button
                   size="sm"
@@ -865,6 +1150,7 @@ export function ZylaraAiTab() {
                   {busyAction === 'quota' ? t('zylaraAi.quota.saving') : t('zylaraAi.quota.save')}
                 </Button>
               </div>
+              )}
             </>
           )}
         </SettingsBlock>
@@ -956,7 +1242,7 @@ export function ZylaraAiTab() {
                 <div className="rounded-xl bg-surface px-3 py-2.5">
                   <p className="text-[11px] text-foreground-subtle">{t('zylaraAi.usage.spent')}</p>
                   <p className="mt-1 text-[15px] font-semibold text-foreground">
-                    {formatUsdMicros(summaryTotals?.costMicros ?? 0, locale)}
+                    {formatCredits(summaryTotals?.costMicroCredits ?? 0, locale)}
                   </p>
                 </div>
                 <div className="rounded-xl bg-surface px-3 py-2.5">
@@ -995,7 +1281,7 @@ export function ZylaraAiTab() {
                       {chartGroups.map((group, index) => {
                         const height = Math.max(
                           2,
-                          Math.round((group.costMicros / maxChartCost) * 100),
+                          Math.round((group.costMicroCredits / maxChartCost) * 100),
                         );
                         const showLabel =
                           index === 0 ||
@@ -1005,7 +1291,7 @@ export function ZylaraAiTab() {
                           <div
                             key={group.key}
                             className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                            title={`${group.key}: ${formatUsdMicros(group.costMicros, locale)}`}
+                            title={`${group.key}: ${formatCredits(group.costMicroCredits, locale)}`}
                           >
                             <div
                               className="w-full max-w-8 rounded-t bg-accent/70"
@@ -1073,7 +1359,7 @@ export function ZylaraAiTab() {
                             {tokens.toLocaleString(locale)}
                           </td>
                           <td className="whitespace-nowrap py-2 text-right tabular-nums font-medium text-foreground">
-                            {formatUsdMicros(item.costMicros, locale)}
+                            {formatCredits(item.costMicroCredits, locale)}
                           </td>
                         </tr>
                       );

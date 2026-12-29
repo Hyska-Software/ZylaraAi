@@ -691,8 +691,8 @@ pub async fn overview(app: &AppHandle, state: &AppState) -> Result<Value, String
 pub async fn set_quota(
     app: &AppHandle,
     state: &AppState,
-    monthly_limit_micros: Option<i64>,
-    low_balance_threshold_micros: Option<i64>,
+    monthly_limit_micro_credits: Option<i64>,
+    low_balance_threshold_micro_credits: Option<i64>,
 ) -> Result<Value, String> {
     api_request(
         app,
@@ -701,8 +701,8 @@ pub async fn set_quota(
         "/v1/account/quota",
         &[],
         Some(serde_json::json!({
-            "monthlyLimitMicros": monthly_limit_micros,
-            "lowBalanceThresholdMicros": low_balance_threshold_micros,
+            "monthlyLimitMicroCredits": monthly_limit_micro_credits,
+            "lowBalanceThresholdMicroCredits": low_balance_threshold_micro_credits,
         })),
     )
     .await
@@ -859,8 +859,8 @@ pub async fn api_keys_revoke(
     .await
 }
 
-pub async fn billing_packs(app: &AppHandle, state: &AppState) -> Result<Value, String> {
-    api_request(app, state, reqwest::Method::GET, "/v1/billing/packs", &[], None).await
+pub async fn billing_catalog(app: &AppHandle, state: &AppState) -> Result<Value, String> {
+    api_request(app, state, reqwest::Method::GET, "/v1/billing/catalog", &[], None).await
 }
 
 /// Creates a Stripe Billing Portal session. The returned payload contains the
@@ -878,24 +878,29 @@ pub async fn billing_portal(app: &AppHandle, state: &AppState) -> Result<Value, 
     validate_hosted_billing_url(payload)
 }
 
-/// Creates a Stripe Checkout Session for a credit pack. The returned payload
-/// contains the hosted Checkout URL to be opened in the system browser.
+/// Creates a Stripe Checkout Session for one-time credit pack or a monthly
+/// credit plan. The returned payload contains the hosted Checkout URL to be
+/// opened in the system browser.
 pub async fn create_checkout(
     app: &AppHandle,
     state: &AppState,
-    pack_id: &str,
+    pack_id: Option<&str>,
+    plan_id: Option<&str>,
 ) -> Result<Value, String> {
-    let pack_id = pack_id.trim();
-    if pack_id.is_empty() {
-        return Err(crate::i18n::t("zylara.client.selectPack"));
-    }
+    let pack_id = pack_id.map(str::trim).filter(|value| !value.is_empty());
+    let plan_id = plan_id.map(str::trim).filter(|value| !value.is_empty());
+    let body = match (pack_id, plan_id) {
+        (Some(pack_id), None) => serde_json::json!({ "packId": pack_id }),
+        (None, Some(plan_id)) => serde_json::json!({ "planId": plan_id }),
+        _ => return Err(crate::i18n::t("zylara.client.selectPack")),
+    };
     let payload = api_request(
         app,
         state,
         reqwest::Method::POST,
         "/v1/billing/checkout-sessions",
         &[],
-        Some(serde_json::json!({ "packId": pack_id })),
+        Some(body),
     )
     .await?;
     validate_hosted_billing_url(payload)

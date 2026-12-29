@@ -13,7 +13,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 pub use client::{
-    api_keys_create, api_keys_list, api_keys_revoke, auth_status, billing_packs, billing_portal,
+    api_keys_create, api_keys_list, api_keys_revoke, auth_status, billing_catalog, billing_portal,
     create_checkout, ledger, login_cancel, login_start, login_wait, overview, provider_base_url,
     set_quota, sign_out, usage, usage_summary,
 };

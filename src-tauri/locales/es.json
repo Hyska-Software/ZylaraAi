@@ -538,7 +538,7 @@
   "zylara.client.loginTimeout": "Se agotó el tiempo para completar el inicio de sesión de ZylaraAI.",
   "zylara.client.missingKey": "La API no devolvió la clave de inferencia.",
   "zylara.client.invalidKeyId": "Identificador de API key no válido.",
-  "zylara.client.selectPack": "Elige un paquete de créditos.",
+  "zylara.client.selectPack": "Elige un paquete de créditos o un plan mensual.",
   "oauth.errors.loginSuperseded": "se inició otro inicio de sesión",
   "oauth.errors.loginTimeout": "se agotó el tiempo de espera del inicio de sesión en el navegador",
   "oauth.errors.loginUnauthorized": "inicio de sesión no autorizado: {error} ({description})",

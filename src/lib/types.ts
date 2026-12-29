@@ -3300,34 +3300,62 @@ export interface ZylaraAccountProfile {
 }
 
 export interface ZylaraCredits {
-  balanceMicros: number;
-  heldMicros: number;
-  availableMicros: number;
-  currency: string;
+  balanceMicroCredits: number;
+  heldMicroCredits: number;
+  availableMicroCredits: number;
   lowBalance: boolean;
-  lowBalanceThresholdMicros: number;
+  lowBalanceThresholdMicroCredits: number;
+  /** Provider-cost value of one credit in micro-USD (930 = US$ 0.93 / 1,000 credits). */
+  creditValueMicroUsd: number;
 }
 
 export interface ZylaraQuota {
-  monthlyLimitMicros: number | null;
-  monthlySpentMicros: number;
-  monthlyHeldMicros: number;
-  monthlyRemainingMicros: number | null;
+  monthlyLimitMicroCredits: number | null;
+  monthlySpentMicroCredits: number;
+  monthlyHeldMicroCredits: number;
+  monthlyRemainingMicroCredits: number | null;
   periodStart: string;
   periodEnd: string;
+}
+
+export interface ZylaraSubscription {
+  planId: string;
+  status: string;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface ZylaraTeamInfo {
+  id: string;
+  name: string;
+  role: 'owner' | 'member';
+  planId: string;
+  maxMembers: number;
+  seatsUsed: number;
+  active: boolean;
+  subscriptionStatus: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  memberStatus?: 'active' | 'suspended' | null;
+  monthlyLimitMicroCredits?: number | null;
+  monthlySpentMicroCredits?: number | null;
+  monthlyHeldMicroCredits?: number | null;
+  monthlyRemainingMicroCredits?: number | null;
 }
 
 export interface ZylaraOverview {
   account: ZylaraAccountProfile;
   credits: ZylaraCredits;
   quota: ZylaraQuota;
+  team?: ZylaraTeamInfo | null;
+  subscription?: ZylaraSubscription | null;
   apiKeyConfigured: boolean;
   billingConfigured: boolean;
 }
 
 export interface ZylaraQuotaInput {
-  monthlyLimitMicros: number | null;
-  lowBalanceThresholdMicros: number | null;
+  monthlyLimitMicroCredits: number | null;
+  lowBalanceThresholdMicroCredits: number | null;
 }
 
 export interface ZylaraApiKey {
@@ -3346,8 +3374,8 @@ export interface ZylaraApiKey {
 export interface ZylaraLedgerItem {
   id: number;
   kind: string;
-  amountMicros: number;
-  balanceAfterMicros: number;
+  amountMicroCredits: number;
+  balanceAfterMicroCredits: number;
   referenceType?: string | null;
   referenceId?: string | null;
   metadata?: Record<string, unknown>;
@@ -3381,7 +3409,7 @@ export interface ZylaraUsageItem {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
-  costMicros: number;
+  costMicroCredits: number;
   usageEstimated: boolean;
   latencyMs?: number | null;
   ttftMs?: number | null;
@@ -3401,7 +3429,7 @@ export interface ZylaraUsageTotals {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
-  costMicros: number;
+  costMicroCredits: number;
 }
 
 export interface ZylaraUsageGroup extends ZylaraUsageTotals {
@@ -3421,21 +3449,44 @@ export interface ZylaraCreditPack {
   name: string;
   description?: string;
   amountCents: number;
-  creditsMicroUsd: number;
+  /** Whole credits granted by the pack. */
+  credits: number;
 }
 
-export interface ZylaraPacksResponse {
+export interface ZylaraCreditPlan {
+  id: string;
+  name: string;
+  description?: string;
+  amountCents: number;
+  /** Whole credits granted by each paid monthly invoice. */
+  credits: number;
+  interval: 'month' | string;
+  /** Total seats for business plans (owner included); absent on individual plans. */
+  maxMembers?: number | null;
+}
+
+export interface ZylaraBillingCatalog {
   currency: string;
+  /** Provider-cost value of one credit in micro-USD. */
+  creditValueMicroUsd: number;
   packs: ZylaraCreditPack[];
+  plans: ZylaraCreditPlan[];
+}
+
+export interface ZylaraCheckoutInput {
+  packId?: string;
+  planId?: string;
 }
 
 export interface ZylaraCheckoutResponse {
-  purchaseId: string;
+  mode: 'payment' | 'subscription' | string;
+  purchaseId?: string | null;
   sessionId: string;
   url: string;
-  packId: string;
+  packId?: string | null;
+  planId?: string | null;
   amountCents: number;
-  creditsMicroUsd: number;
+  credits: number;
   currency: string;
 }
 

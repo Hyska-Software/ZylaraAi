@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, RefreshCw, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatUsdMicros } from '@/lib/zylaraAi';
+import { formatCredits } from '@/lib/zylaraAi';
 import { useAppStore } from '@/lib/store/appStore';
 import { useZylaraAiStore } from '@/lib/store/zylaraAiStore';
 import { Badge, Button, Spinner } from '@/components/ui';
@@ -83,7 +83,8 @@ export function ZylaraAiProviderCard({ onOpenZylaraAi }: ZylaraAiProviderCardPro
           <p className="mt-3 text-[13px] text-foreground-muted">
             {t('zylaraAi.providerCard.balance')}:{' '}
             <span className="font-semibold text-foreground">
-              {formatUsdMicros(overview.credits.balanceMicros, locale)}
+              {formatCredits(overview.credits.balanceMicroCredits, locale)}{' '}
+              {t('zylaraAi.credits.unit')}
             </span>
           </p>
         ) : null}

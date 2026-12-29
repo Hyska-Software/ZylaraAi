@@ -1,43 +1,62 @@
 /**
  * Pure helpers for the native ZylaraAI provider UI: credit formatting
- * (micro-USD integers), quota input parsing, picker filtering and usage filter
- * presets. No React or Tauri imports so everything is unit-testable.
+ * (micro-credit integers), quota input parsing, picker filtering and usage
+ * filter presets. No React or Tauri imports so everything is unit-testable.
  */
+
 
 export const ZYLARA_PROVIDER_ID = 'zylara-ai';
-export const MICROS_PER_USD = 1_000_000;
-/** Server-side cap (`MAX_LIMIT_MICRO_USD` in zylara-api). */
-export const MAX_LIMIT_MICROS = 100_000_000_000;
+/** Micro-credits in one whole credit (1 credit = US$ 0.00093 of model usage). */
+export const MICRO_PER_CREDIT = 1_000_000;
+/** Server-side cap (`MAX_LIMIT_CREDITS` in zylara-api). */
+export const MAX_LIMIT_CREDITS = 100_000_000;
+export const MAX_LIMIT_MICRO_CREDITS = MAX_LIMIT_CREDITS * MICRO_PER_CREDIT;
+export const DEFAULT_LOW_BALANCE_THRESHOLD_CREDITS = 1_000;
+export const DEFAULT_LOW_BALANCE_THRESHOLD_MICRO_CREDITS =
+  DEFAULT_LOW_BALANCE_THRESHOLD_CREDITS * MICRO_PER_CREDIT;
 
 /**
- * Formats an integer micro-USD amount as USD. Values below one cent show up to
- * six fraction digits so per-request usage (e.g. US$ 0.0002) stays readable.
+ * Formats an integer micro-credit amount as credits. Small fractional values
+ * (per-request usage) keep up to six decimals; balances stay compact.
  */
-export function formatUsdMicros(
-  micros: number | null | undefined,
+export function formatCredits(
+  microCredits: number | null | undefined,
   locale = 'en-US',
   options: { signed?: boolean } = {},
 ): string {
-  if (micros == null || !Number.isFinite(micros)) return '—';
-  const abs = Math.abs(micros);
-  const fractionDigits = abs > 0 && abs < 10_000 ? 6 : 2;
+  if (microCredits == null || !Number.isFinite(microCredits)) return '—';
+  const credits = microCredits / MICRO_PER_CREDIT;
+  const abs = Math.abs(credits);
+  const maximumFractionDigits = abs === 0 ? 0 : abs < 1 ? 6 : abs < 100 ? 4 : 2;
   const formatter = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
+    minimumFractionDigits: 0,
+    maximumFractionDigits,
     signDisplay: options.signed ? 'exceptZero' : 'auto',
   });
-  return formatter.format(micros / MICROS_PER_USD);
+  return formatter.format(credits);
+}
+
+/** Formats a price in cents as USD (pack and monthly plan prices). */
+export function formatUsdCents(cents: number | null | undefined, locale = 'en-US'): string {
+  if (cents == null || !Number.isFinite(cents)) return '—';
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
 }
 
 /**
- * Parses a user-typed USD amount into integer micro-USD. Accepts `12.34`,
- * `12,34`, `1,234.56`, `1.234,56` and values with a `US$`/`$` prefix.
- * Returns `null` for invalid/empty/negative input.
+ * Parses a user-typed credit amount into integer micro-credits. Accepts
+ * `12.34`, `12,34`, `1,234.56`, `1.234,56` and an optional `créditos`/`credits`
+ * suffix. Returns `null` for invalid/empty/negative input.
  */
-export function parseUsdInputToMicros(raw: string): number | null {
-  let value = raw.trim().replace(/US\$/gi, '').replace(/\$/g, '').replace(/\s+/g, '');
+export function parseCreditsInputToMicros(raw: string): number | null {
+  let value = raw
+    .trim()
+    .replace(/(créditos|creditos|credits)\s*$/i, '')
+    .replace(/\s+/g, '');
   if (!value) return null;
   const lastComma = value.lastIndexOf(',');
   const lastDot = value.lastIndexOf('.');
@@ -49,18 +68,15 @@ export function parseUsdInputToMicros(raw: string): number | null {
     value = value.replace(',', '.');
   }
   if (!/^\d+(\.\d+)?$/.test(value)) return null;
-  const [whole, fraction = ''] = value.split('.');
-  if (fraction.length > 6) {
-    // Round extra fractional digits instead of rejecting a valid amount.
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return null;
-    const micros = Math.round(numeric * MICROS_PER_USD);
-    return Number.isSafeInteger(micros) ? micros : null;
-  }
-  const numeric = Number(`${whole}.${fraction || '0'}`);
+  const numeric = Number(value);
   if (!Number.isFinite(numeric)) return null;
-  const micros = Math.round(numeric * MICROS_PER_USD);
+  const micros = Math.round(numeric * MICRO_PER_CREDIT);
   return Number.isSafeInteger(micros) ? micros : null;
+}
+
+/** Plain input value for a micro-credit amount (no grouping, no trailing zeros). */
+export function microCreditsToInput(microCredits: number): string {
+  return (microCredits / MICRO_PER_CREDIT).toFixed(6).replace(/\.?0+$/, '');
 }
 
 /**

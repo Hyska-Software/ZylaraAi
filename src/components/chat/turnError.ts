@@ -48,6 +48,7 @@ const CREDITS_CODES: Record<string, true> = {
 
 const QUOTA_CODES: Record<string, true> = {
   quota_exceeded: true,
+  member_quota_exceeded: true,
 };
 
 export interface TurnErrorContext {

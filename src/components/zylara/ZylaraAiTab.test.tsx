@@ -5,8 +5,8 @@ import type {
   ModelInfo,
   ProviderInfo,
   ZylaraAuthStatus,
+  ZylaraBillingCatalog,
   ZylaraOverview,
-  ZylaraPacksResponse,
   ZylaraUsagePage,
   ZylaraUsageSummary,
 } from '@/lib/types';
@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   apiKeysList: vi.fn(),
   apiKeysCreate: vi.fn(),
   apiKeysRevoke: vi.fn(),
-  billingPacks: vi.fn(),
+  billingCatalog: vi.fn(),
   createCheckout: vi.fn(),
   billingPortal: vi.fn(),
   openExternal: vi.fn(async () => true),
@@ -52,7 +52,7 @@ vi.mock('@/lib/api', () => ({
     zylaraApiKeysList: mocks.apiKeysList,
     zylaraApiKeysCreate: mocks.apiKeysCreate,
     zylaraApiKeysRevoke: mocks.apiKeysRevoke,
-    zylaraBillingPacks: mocks.billingPacks,
+    zylaraBillingCatalog: mocks.billingCatalog,
     zylaraCreateCheckout: mocks.createCheckout,
     zylaraBillingPortal: mocks.billingPortal,
   },
@@ -138,30 +138,55 @@ const overview: ZylaraOverview = {
     createdAt: '2026-12-01T00:00:00Z',
   },
   credits: {
-    balanceMicros: 10_000_000,
-    heldMicros: 0,
-    availableMicros: 10_000_000,
-    currency: 'usd',
+    balanceMicroCredits: 8_000_000_000,
+    heldMicroCredits: 0,
+    availableMicroCredits: 8_000_000_000,
     lowBalance: false,
-    lowBalanceThresholdMicros: 2_000_000,
+    lowBalanceThresholdMicroCredits: 1_000_000_000,
+    creditValueMicroUsd: 930,
   },
   quota: {
-    monthlyLimitMicros: null,
-    monthlySpentMicros: 200,
-    monthlyHeldMicros: 0,
-    monthlyRemainingMicros: null,
+    monthlyLimitMicroCredits: null,
+    monthlySpentMicroCredits: 200,
+    monthlyHeldMicroCredits: 0,
+    monthlyRemainingMicroCredits: null,
     periodStart: '2026-12-01T00:00:00Z',
     periodEnd: '2027-01-01T00:00:00Z',
   },
+  subscription: null,
   apiKeyConfigured: true,
   billingConfigured: true,
 };
 
-const packs: ZylaraPacksResponse = {
+const catalog: ZylaraBillingCatalog = {
   currency: 'usd',
+  creditValueMicroUsd: 930,
   packs: [
-    { id: 'credits-10', name: 'US$ 10 em créditos', amountCents: 1000, creditsMicroUsd: 10_000_000 },
-    { id: 'credits-25', name: 'US$ 25 em créditos', amountCents: 2500, creditsMicroUsd: 25_000_000 },
+    { id: 'credits-10', name: '8,000 ZylaraAI credits', amountCents: 1000, credits: 8000 },
+    { id: 'credits-25', name: '20,500 ZylaraAI credits', amountCents: 2500, credits: 20500 },
+  ],
+  plans: [
+    {
+      id: 'monthly-10',
+      name: '8,000 ZylaraAI credits per month',
+      amountCents: 1000,
+      credits: 8000,
+      interval: 'month',
+    },
+    {
+      id: 'monthly-25',
+      name: '20,500 ZylaraAI credits per month',
+      amountCents: 2500,
+      credits: 20500,
+      interval: 'month',
+    },
+    {
+      id: 'annual-10',
+      name: '8,000 ZylaraAI credits per month — annual billing',
+      amountCents: 10800,
+      credits: 8000,
+      interval: 'year',
+    },
   ],
 };
 
@@ -173,7 +198,7 @@ const summary: ZylaraUsageSummary = {
     cacheReadTokens: 20,
     cacheWriteTokens: 0,
     outputTokens: 10,
-    costMicros: 200,
+    costMicroCredits: 200,
   },
   groups: [
     {
@@ -184,7 +209,7 @@ const summary: ZylaraUsageSummary = {
       cacheReadTokens: 20,
       cacheWriteTokens: 0,
       outputTokens: 10,
-      costMicros: 200,
+      costMicroCredits: 200,
     },
   ],
   groupBy: 'day',
@@ -203,7 +228,7 @@ const usage: ZylaraUsagePage = {
       cacheReadTokens: 20,
       cacheWriteTokens: 0,
       outputTokens: 10,
-      costMicros: 200,
+      costMicroCredits: 200,
       usageEstimated: false,
       createdAt: '2026-12-23T12:00:00Z',
     },
@@ -217,8 +242,8 @@ function resetZylaraStore() {
     statusLoading: false,
     overview: null,
     overviewLoading: false,
-    packs: [],
-    packsLoading: false,
+    catalog: null,
+    catalogLoading: false,
     apiKeys: [],
     keysLoading: false,
     ledger: [],
@@ -259,7 +284,7 @@ beforeEach(async () => {
 
   mocks.authStatus.mockResolvedValue(signedIn);
   mocks.overview.mockResolvedValue(overview);
-  mocks.billingPacks.mockResolvedValue(packs);
+  mocks.billingCatalog.mockResolvedValue(catalog);
   mocks.apiKeysList.mockResolvedValue({
     items: [
       {
@@ -278,8 +303,8 @@ beforeEach(async () => {
       {
         id: 1,
         kind: 'purchase',
-        amountMicros: 10_000_000,
-        balanceAfterMicros: 10_000_000,
+        amountMicroCredits: 8_000_000_000,
+        balanceAfterMicroCredits: 8_000_000_000,
         createdAt: '2026-12-20T10:00:00Z',
       },
     ],
@@ -292,12 +317,13 @@ beforeEach(async () => {
   mocks.setProviderKey.mockResolvedValue(undefined);
   mocks.validateProvider.mockResolvedValue({ providerId: 'zylara-ai', ok: true, models: 2 });
   mocks.createCheckout.mockResolvedValue({
+    mode: 'payment',
     purchaseId: 'p-1',
     sessionId: 'cs_test_1',
     url: 'https://checkout.stripe.com/cs_test_1',
     packId: 'credits-10',
     amountCents: 1000,
-    creditsMicroUsd: 10_000_000,
+    credits: 8_000,
     currency: 'usd',
   });
   mocks.billingPortal.mockResolvedValue({
@@ -305,7 +331,11 @@ beforeEach(async () => {
   });
   mocks.setQuota.mockResolvedValue({
     ...overview,
-    quota: { ...overview.quota, monthlyLimitMicros: 25_000_000, monthlyRemainingMicros: 24_999_800 },
+    quota: {
+      ...overview.quota,
+      monthlyLimitMicroCredits: 25_000_000_000,
+      monthlyRemainingMicroCredits: 24_999_999_800,
+    },
   });
 });
 
@@ -336,37 +366,210 @@ describe('ZylaraAiTab', () => {
     await waitFor(() => expect(mocks.loginWait).toHaveBeenCalledWith('attempt-1'));
     await waitFor(() => expect(mocks.overview).toHaveBeenCalled());
     await waitFor(() => expect(screen.getAllByText('user@example.com').length).toBeGreaterThan(0));
-    expect(screen.getAllByText('$10.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('8,000').length).toBeGreaterThan(0);
     expect(mocks.loginStart).toHaveBeenCalledTimes(1);
   });
 
-  it('opens Stripe Checkout for a credit pack in the system browser', async () => {
+  it('opens Stripe Checkout for a one-time credit pack in the system browser', async () => {
     render(<ZylaraAiTab />);
-    await screen.findAllByText('$10.00');
+    await screen.findAllByText('8,000');
 
     const buyButtons = await screen.findAllByRole('button', { name: 'Buy' });
     fireEvent.click(buyButtons[0]);
 
-    await waitFor(() => expect(mocks.createCheckout).toHaveBeenCalledWith('credits-10'));
+    await waitFor(() => expect(mocks.createCheckout).toHaveBeenCalledWith({ packId: 'credits-10' }));
     await waitFor(() =>
       expect(mocks.openExternal).toHaveBeenCalledWith('https://checkout.stripe.com/cs_test_1'),
     );
     expect(mocks.toastSuccess).toHaveBeenCalled();
   });
 
-  it('saves the monthly quota and low-balance threshold in USD', async () => {
+  it('opens Stripe Checkout for a monthly credit plan', async () => {
+    mocks.createCheckout.mockResolvedValueOnce({
+      mode: 'subscription',
+      sessionId: 'cs_sub_1',
+      url: 'https://checkout.stripe.com/cs_sub_1',
+      planId: 'monthly-10',
+      amountCents: 1000,
+      credits: 8_000,
+      currency: 'usd',
+    });
     render(<ZylaraAiTab />);
-    const monthly = await screen.findByLabelText('Monthly spending limit (US$)');
-    const threshold = screen.getByLabelText('Low-balance alert threshold (US$)');
-    expect((threshold as HTMLInputElement).value).toBe('2');
+    await screen.findAllByText('8,000');
 
-    fireEvent.change(monthly, { target: { value: '25' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save quota' }));
+    const subscribeButtons = await screen.findAllByRole('button', { name: 'Subscribe' });
+    fireEvent.click(subscribeButtons[0]);
+
+    await waitFor(() => expect(mocks.createCheckout).toHaveBeenCalledWith({ planId: 'monthly-10' }));
+    await waitFor(() =>
+      expect(mocks.openExternal).toHaveBeenCalledWith('https://checkout.stripe.com/cs_sub_1'),
+    );
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      i18n.t('settings:zylaraAi.credits.subscriptionCheckoutOpened'),
+    );
+  });
+
+  it('shows an active monthly plan and opens the billing portal to manage it', async () => {
+    mocks.overview.mockResolvedValue({
+      ...overview,
+      subscription: {
+        planId: 'monthly-10',
+        status: 'active',
+        currentPeriodEnd: '2027-01-20T00:00:00Z',
+        cancelAtPeriodEnd: false,
+      },
+    });
+    render(<ZylaraAiTab />);
+    expect(await screen.findByText('Active plan')).toBeTruthy();
+    expect(
+      screen.getByText(/8,000 credits per month · \$10 \/ month · Active/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage subscription' }));
+    await waitFor(() =>
+      expect(mocks.openExternal).toHaveBeenCalledWith('https://billing.stripe.com/portal'),
+    );
+  });
+
+  it('defaults to monthly plans and switches to the annual discounted plan', async () => {
+    render(<ZylaraAiTab />);
+    await screen.findAllByText('8,000');
+
+    expect(screen.getByRole('tab', { name: 'Monthly' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: /Annual/ }).getAttribute('aria-selected')).toBe('false');
+    expect(screen.queryByText('$9 / month · billed $108/year')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Annual/ }));
+    expect(await screen.findByText('$9 / month · billed $108/year')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Annual/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: /Annual/ }).textContent).toContain('-10%');
+
+    const subscribeButtons = screen.getAllByRole('button', { name: 'Subscribe' });
+    fireEvent.click(subscribeButtons[0]);
+    await waitFor(() => expect(mocks.createCheckout).toHaveBeenCalledWith({ planId: 'annual-10' }));
+  });
+
+  it('shows an active annual plan at its monthly-equivalent price', async () => {
+    mocks.overview.mockResolvedValueOnce({
+      ...overview,
+      subscription: {
+        planId: 'annual-10',
+        status: 'active',
+        currentPeriodEnd: '2027-01-20T00:00:00Z',
+        cancelAtPeriodEnd: false,
+      },
+    });
+    render(<ZylaraAiTab />);
+    expect(await screen.findByText('Active plan')).toBeTruthy();
+    expect(
+      screen.getByText(/8,000 credits per month · \$9 \/ month billed annually · Active/),
+    ).toBeTruthy();
+  });
+
+  it('shows the team owner pool and seats for the Business plan', async () => {
+    const businessPlan = {
+      id: 'business-149',
+      name: 'Business — 120,000 ZylaraAI credits per month',
+      amountCents: 14_900,
+      credits: 120_000,
+      interval: 'month',
+      maxMembers: 10,
+    };
+    mocks.billingCatalog.mockResolvedValueOnce({
+      ...catalog,
+      plans: [...catalog.plans, businessPlan],
+    });
+    mocks.overview.mockResolvedValueOnce({
+      ...overview,
+      credits: {
+        ...overview.credits,
+        balanceMicroCredits: 120_000_000_000,
+        availableMicroCredits: 120_000_000_000,
+      },
+      team: {
+        id: 'team-1',
+        name: 'Acme',
+        role: 'owner',
+        planId: 'business-149',
+        maxMembers: 10,
+        seatsUsed: 3,
+        active: true,
+        subscriptionStatus: 'active',
+        currentPeriodEnd: '2027-01-20T00:00:00Z',
+        cancelAtPeriodEnd: false,
+      },
+      subscription: {
+        planId: 'business-149',
+        status: 'active',
+        currentPeriodEnd: '2027-01-20T00:00:00Z',
+        cancelAtPeriodEnd: false,
+      },
+    });
+    render(<ZylaraAiTab />);
+    expect(await screen.findByText('Team Acme · 3 of 10 seats used')).toBeTruthy();
+    expect(
+      screen.getByText(/120,000 credits per month · \$149 \/ month · up to 10 people · Active/),
+    ).toBeTruthy();
+  });
+
+  it('shows the shared team pool to a member without billing or quota editing', async () => {
+    mocks.overview.mockResolvedValueOnce({
+      ...overview,
+      credits: {
+        ...overview.credits,
+        balanceMicroCredits: 119_000_000_000,
+        availableMicroCredits: 119_000_000_000,
+      },
+      quota: {
+        ...overview.quota,
+        monthlyLimitMicroCredits: 100_000_000,
+        monthlySpentMicroCredits: 1_000_000,
+        monthlyRemainingMicroCredits: 99_000_000,
+      },
+      team: {
+        id: 'team-1',
+        name: 'Acme',
+        role: 'member',
+        planId: 'business-149',
+        maxMembers: 10,
+        seatsUsed: 3,
+        active: true,
+        subscriptionStatus: 'active',
+        currentPeriodEnd: '2027-01-20T00:00:00Z',
+        cancelAtPeriodEnd: false,
+        memberStatus: 'active',
+        monthlyLimitMicroCredits: 100_000_000,
+        monthlySpentMicroCredits: 1_000_000,
+        monthlyRemainingMicroCredits: 99_000_000,
+      },
+      subscription: null,
+    });
+    render(<ZylaraAiTab />);
+    expect(await screen.findByText('Using the shared pool of team Acme')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Billing portal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buy' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).toBeNull();
+    expect(screen.queryByLabelText('Monthly usage limit (credits)')).toBeNull();
+    expect(
+      screen.getByText(/You use the team's shared pool\./),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Your monthly limit is set by the team owner\./),
+    ).toBeTruthy();
+  });
+
+  it('saves the monthly credit limit and low-quota threshold in credits', async () => {
+    render(<ZylaraAiTab />);
+    const monthly = await screen.findByLabelText('Monthly usage limit (credits)');
+    const threshold = screen.getByLabelText('Low-quota alert threshold (credits)');
+    expect((threshold as HTMLInputElement).value).toBe('1000');
+
+    fireEvent.change(monthly, { target: { value: '25000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save limit' }));
 
     await waitFor(() =>
       expect(mocks.setQuota).toHaveBeenCalledWith({
-        monthlyLimitMicros: 25_000_000,
-        lowBalanceThresholdMicros: 2_000_000,
+        monthlyLimitMicroCredits: 25_000_000_000,
+        lowBalanceThresholdMicroCredits: 1_000_000_000,
       }),
     );
     expect(mocks.toastSuccess).toHaveBeenCalled();
@@ -374,9 +577,9 @@ describe('ZylaraAiTab', () => {
 
   it('rejects an invalid quota amount without calling the backend', async () => {
     render(<ZylaraAiTab />);
-    const monthly = await screen.findByLabelText('Monthly spending limit (US$)');
+    const monthly = await screen.findByLabelText('Monthly usage limit (credits)');
     fireEvent.change(monthly, { target: { value: 'abc' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save quota' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save limit' }));
 
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
@@ -480,7 +683,7 @@ describe('ZylaraAiTab', () => {
 
   it('opens the Stripe Billing Portal from the credits section', async () => {
     render(<ZylaraAiTab />);
-    await screen.findAllByText('$10.00');
+    await screen.findAllByText('8,000');
     fireEvent.click(screen.getByRole('button', { name: 'Billing portal' }));
 
     await waitFor(() =>
@@ -491,7 +694,7 @@ describe('ZylaraAiTab', () => {
   it('applies usage filters and renders the cost summary, chart and table', async () => {
     render(<ZylaraAiTab />);
     await waitFor(() => expect(mocks.usage).toHaveBeenCalled());
-    await screen.findAllByText('$0.000200');
+    await screen.findAllByText('0.0002');
 
     fireEvent.change(screen.getByLabelText('Upstream provider'), {
       target: { value: 'openai' },
@@ -508,8 +711,8 @@ describe('ZylaraAiTab', () => {
     expect(mocks.usageSummary).toHaveBeenLastCalledWith(
       expect.objectContaining({ provider: 'openai', status: 'completed', groupBy: 'day' }),
     );
-    expect(screen.getByRole('img', { name: /Bar chart of daily spending/i })).toBeTruthy();
-    expect(screen.getAllByText('$0.000200').length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: /Bar chart of daily credit usage/i })).toBeTruthy();
+    expect(screen.getAllByText('0.0002').length).toBeGreaterThan(0);
   });
 
   it('creates an API key for the device and refreshes the provider models', async () => {
@@ -525,7 +728,7 @@ describe('ZylaraAiTab', () => {
       saved: true,
     });
     render(<ZylaraAiTab />);
-    await screen.findAllByText('$10.00');
+    await screen.findAllByText('8,000');
 
     fireEvent.click(screen.getByRole('button', { name: 'Create API key' }));
 

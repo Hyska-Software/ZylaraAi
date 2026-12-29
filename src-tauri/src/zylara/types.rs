@@ -62,9 +62,18 @@ pub struct ZylaraUsageParams {
 #[serde(rename_all = "camelCase")]
 pub struct ZylaraQuotaInput {
     #[serde(default)]
-    pub monthly_limit_micros: Option<i64>,
+    pub monthly_limit_micro_credits: Option<i64>,
     #[serde(default)]
-    pub low_balance_threshold_micros: Option<i64>,
+    pub low_balance_threshold_micro_credits: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZylaraCheckoutInput {
+    #[serde(default)]
+    pub pack_id: Option<String>,
+    #[serde(default)]
+    pub plan_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatUsdMicros,
+  formatCredits,
+  formatUsdCents,
   hiddenZylaraModelKeys,
-  parseUsdInputToMicros,
+  microCreditsToInput,
+  parseCreditsInputToMicros,
   totalUsageTokens,
   UPSTREAM_PROVIDER_OPTIONS,
   upstreamProviderLabel,
@@ -10,55 +12,62 @@ import {
   ZYLARA_PROVIDER_ID,
 } from '@/lib/zylaraAi';
 
-describe('formatUsdMicros', () => {
-  it('formats regular balances in USD with two decimals', () => {
-    expect(formatUsdMicros(12_340_000, 'en-US')).toBe('$12.34');
-    expect(formatUsdMicros(10_000_000, 'en-US')).toBe('$10.00');
-    expect(formatUsdMicros(0, 'en-US')).toBe('$0.00');
-    expect(formatUsdMicros(-1_500_000, 'en-US')).toBe('-$1.50');
+describe('formatCredits', () => {
+  it('formats whole balances without decimals and fractional usage precisely', () => {
+    expect(formatCredits(8_000_000_000, 'en-US')).toBe('8,000');
+    expect(formatCredits(8_000_000_000, 'pt-BR')).toBe('8.000');
+    expect(formatCredits(0, 'en-US')).toBe('0');
+    expect(formatCredits(215_054, 'en-US')).toBe('0.215054');
+    expect(formatCredits(32_258_065, 'en-US')).toBe('32.2581');
+    expect(formatCredits(-1_500_000_000, 'en-US')).toBe('-1,500');
   });
 
-  it('shows micro-usage below one cent with six decimals', () => {
-    expect(formatUsdMicros(200, 'en-US')).toBe('$0.000200');
-    expect(formatUsdMicros(9_999, 'en-US')).toBe('$0.009999');
-    expect(formatUsdMicros(10_000, 'en-US')).toBe('$0.01');
-  });
-
-  it('supports signed amounts, localized output and missing values', () => {
-    const signed = formatUsdMicros(25_000_000, 'en-US', { signed: true });
+  it('supports signed amounts and missing values', () => {
+    const signed = formatCredits(25_000_000_000, 'en-US', { signed: true });
     expect(signed.startsWith('+')).toBe(true);
-    expect(signed).toContain('25.00');
-    expect(formatUsdMicros(1_234_000, 'pt-BR')).toContain('1,23');
-    expect(formatUsdMicros(1_234_000, 'pt-BR')).toContain('US$');
-    expect(formatUsdMicros(null)).toBe('—');
-    expect(formatUsdMicros(undefined)).toBe('—');
-    expect(formatUsdMicros(Number.NaN)).toBe('—');
+    expect(signed).toContain('25,000');
+    expect(formatCredits(null)).toBe('—');
+    expect(formatCredits(undefined)).toBe('—');
+    expect(formatCredits(Number.NaN)).toBe('—');
   });
 });
 
-describe('parseUsdInputToMicros', () => {
-  it('accepts dot and comma decimal formats with optional currency symbol', () => {
-    expect(parseUsdInputToMicros('12.34')).toBe(12_340_000);
-    expect(parseUsdInputToMicros('12,34')).toBe(12_340_000);
-    expect(parseUsdInputToMicros('1,234.56')).toBe(1_234_560_000);
-    expect(parseUsdInputToMicros('1.234,56')).toBe(1_234_560_000);
-    expect(parseUsdInputToMicros('US$ 25')).toBe(25_000_000);
-    expect(parseUsdInputToMicros('$0.50')).toBe(500_000);
-    expect(parseUsdInputToMicros('0')).toBe(0);
-    expect(parseUsdInputToMicros('25,5')).toBe(25_500_000);
+describe('formatUsdCents', () => {
+  it('formats pack prices in USD, omitting cents when zero', () => {
+    expect(formatUsdCents(1000, 'en-US')).toBe('$10');
+    expect(formatUsdCents(1050, 'en-US')).toBe('$10.50');
+    expect(formatUsdCents(null)).toBe('—');
+  });
+});
+
+describe('parseCreditsInputToMicros', () => {
+  it('accepts dot and comma decimal formats with optional credit suffix', () => {
+    expect(parseCreditsInputToMicros('12.34')).toBe(12_340_000);
+    expect(parseCreditsInputToMicros('12,34')).toBe(12_340_000);
+    expect(parseCreditsInputToMicros('1,234.56')).toBe(1_234_560_000);
+    expect(parseCreditsInputToMicros('1.234,56')).toBe(1_234_560_000);
+    expect(parseCreditsInputToMicros('2500 créditos')).toBe(2_500_000_000);
+    expect(parseCreditsInputToMicros('2500 credits')).toBe(2_500_000_000);
+    expect(parseCreditsInputToMicros('0')).toBe(0);
+    expect(parseCreditsInputToMicros('25,5')).toBe(25_500_000);
   });
 
-  it('rounds extra fractional digits to micro-USD', () => {
-    expect(parseUsdInputToMicros('0.0000004')).toBe(0);
-    expect(parseUsdInputToMicros('0.0000006')).toBe(1);
-    expect(parseUsdInputToMicros('0.1234567')).toBe(123_457);
+  it('rounds extra fractional digits to micro-credits', () => {
+    expect(parseCreditsInputToMicros('0.0000004')).toBe(0);
+    expect(parseCreditsInputToMicros('0.0000006')).toBe(1);
+    expect(parseCreditsInputToMicros('0.1234567')).toBe(123_457);
   });
 
   it('rejects empty, negative, malformed and absurd values', () => {
     for (const raw of ['', '   ', '-1', 'abc', '1.2.3', '1e3', '10 USD', '$']) {
-      expect(parseUsdInputToMicros(raw), raw).toBeNull();
+      expect(parseCreditsInputToMicros(raw), raw).toBeNull();
     }
-    expect(parseUsdInputToMicros('999999999999999999999')).toBeNull();
+    expect(parseCreditsInputToMicros('999999999999999999999')).toBeNull();
+  });
+
+  it('round-trips with microCreditsToInput', () => {
+    expect(microCreditsToInput(2_500_000_000)).toBe('2500');
+    expect(microCreditsToInput(12_340_000)).toBe('12.34');
   });
 });
 

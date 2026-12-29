@@ -538,7 +538,7 @@
   "zylara.client.loginTimeout": "Timed out waiting for the ZylaraAI sign-in.",
   "zylara.client.missingKey": "The API did not return the inference key.",
   "zylara.client.invalidKeyId": "Invalid API key identifier.",
-  "zylara.client.selectPack": "Choose a credit pack.",
+  "zylara.client.selectPack": "Choose a credit pack or monthly plan.",
   "oauth.errors.loginSuperseded": "superseding login started",
   "oauth.errors.loginTimeout": "timed out waiting for the browser login",
   "oauth.errors.loginUnauthorized": "unauthorized login: {error} ({description})",

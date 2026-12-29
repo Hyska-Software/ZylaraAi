@@ -8,8 +8,8 @@ import { api } from '@/lib/api';
 import type {
   ZylaraApiKey,
   ZylaraAuthStatus,
+  ZylaraBillingCatalog,
   ZylaraCheckoutResponse,
-  ZylaraCreditPack,
   ZylaraLedgerItem,
   ZylaraLoginChallenge,
   ZylaraOverview,
@@ -34,8 +34,8 @@ export interface ZylaraAiState {
   statusLoading: boolean;
   overview: ZylaraOverview | null;
   overviewLoading: boolean;
-  packs: ZylaraCreditPack[];
-  packsLoading: boolean;
+  catalog: ZylaraBillingCatalog | null;
+  catalogLoading: boolean;
   apiKeys: ZylaraApiKey[];
   keysLoading: boolean;
   ledger: ZylaraLedgerItem[];
@@ -57,12 +57,13 @@ export interface ZylaraAiState {
   startLogin: () => Promise<ZylaraLoginChallenge | null>;
   cancelLogin: () => Promise<void>;
   signOut: () => Promise<void>;
-  loadPacks: () => Promise<void>;
+  loadCatalog: () => Promise<void>;
   buyPack: (packId: string) => Promise<ZylaraCheckoutResponse | null>;
+  subscribePlan: (planId: string) => Promise<ZylaraCheckoutResponse | null>;
   openBillingPortal: () => Promise<ZylaraPortalResponse | null>;
   saveQuota: (
-    monthlyLimitMicros: number | null,
-    lowBalanceThresholdMicros: number | null,
+    monthlyLimitMicroCredits: number | null,
+    lowBalanceThresholdMicroCredits: number | null,
   ) => Promise<boolean>;
   loadApiKeys: () => Promise<void>;
   createApiKey: (name?: string) => Promise<boolean>;
@@ -84,8 +85,8 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
   statusLoading: false,
   overview: null,
   overviewLoading: false,
-  packs: [],
-  packsLoading: false,
+  catalog: null,
+  catalogLoading: false,
   apiKeys: [],
   keysLoading: false,
   ledger: [],
@@ -119,7 +120,7 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
     if (!signedIn(status)) {
       set({
         overview: null,
-        packs: [],
+        catalog: null,
         apiKeys: [],
         ledger: [],
         ledgerCursor: null,
@@ -131,7 +132,7 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
     }
     await Promise.all([
       get().refreshOverview(),
-      get().loadPacks(),
+      get().loadCatalog(),
       get().loadApiKeys(),
       get().loadLedger(true),
     ]);
@@ -158,7 +159,7 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
       set({ status, loginChallenge: null, loginPending: false });
       await Promise.all([
         get().refreshOverview(),
-        get().loadPacks(),
+        get().loadCatalog(),
         get().loadApiKeys(),
         get().loadLedger(true),
       ]);
@@ -194,6 +195,7 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
         status,
         busyAction: null,
         overview: null,
+        catalog: null,
         apiKeys: [],
         ledger: [],
         ledgerCursor: null,
@@ -206,21 +208,33 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
     }
   },
 
-  loadPacks: async () => {
+  loadCatalog: async () => {
     if (!signedIn(get().status)) return;
-    set({ packsLoading: true });
+    set({ catalogLoading: true });
     try {
-      const response = await api.zylaraBillingPacks();
-      set({ packs: response.packs, packsLoading: false });
+      const catalog = await api.zylaraBillingCatalog();
+      set({ catalog, catalogLoading: false });
     } catch (error) {
-      set({ packsLoading: false, error: errorMessage(error) });
+      set({ catalogLoading: false, error: errorMessage(error) });
     }
   },
 
   buyPack: async (packId) => {
-    set({ busyAction: `checkout:${packId}`, error: null });
+    set({ busyAction: `checkout:pack:${packId}`, error: null });
     try {
-      const response = await api.zylaraCreateCheckout(packId);
+      const response = await api.zylaraCreateCheckout({ packId });
+      set({ busyAction: null });
+      return response;
+    } catch (error) {
+      set({ busyAction: null, error: errorMessage(error) });
+      return null;
+    }
+  },
+
+  subscribePlan: async (planId) => {
+    set({ busyAction: `checkout:plan:${planId}`, error: null });
+    try {
+      const response = await api.zylaraCreateCheckout({ planId });
       set({ busyAction: null });
       return response;
     } catch (error) {
@@ -241,12 +255,12 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
     }
   },
 
-  saveQuota: async (monthlyLimitMicros, lowBalanceThresholdMicros) => {
+  saveQuota: async (monthlyLimitMicroCredits, lowBalanceThresholdMicroCredits) => {
     set({ busyAction: 'quota', error: null });
     try {
       const overview = await api.zylaraSetQuota({
-        monthlyLimitMicros,
-        lowBalanceThresholdMicros,
+        monthlyLimitMicroCredits,
+        lowBalanceThresholdMicroCredits,
       });
       set({ overview, busyAction: null });
       return true;

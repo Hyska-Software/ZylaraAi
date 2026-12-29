@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   apiKeysList: vi.fn(),
   apiKeysCreate: vi.fn(),
   apiKeysRevoke: vi.fn(),
-  billingPacks: vi.fn(),
+  billingCatalog: vi.fn(),
   createCheckout: vi.fn(),
   billingPortal: vi.fn(),
 }));
@@ -40,7 +40,7 @@ vi.mock('@/lib/api', () => ({
     zylaraApiKeysList: mocks.apiKeysList,
     zylaraApiKeysCreate: mocks.apiKeysCreate,
     zylaraApiKeysRevoke: mocks.apiKeysRevoke,
-    zylaraBillingPacks: mocks.billingPacks,
+    zylaraBillingCatalog: mocks.billingCatalog,
     zylaraCreateCheckout: mocks.createCheckout,
     zylaraBillingPortal: mocks.billingPortal,
   },
@@ -71,21 +71,22 @@ const overview: ZylaraOverview = {
     createdAt: '2026-12-01T00:00:00Z',
   },
   credits: {
-    balanceMicros: 10_000_000,
-    heldMicros: 0,
-    availableMicros: 10_000_000,
-    currency: 'usd',
+    balanceMicroCredits: 8_000_000_000,
+    heldMicroCredits: 0,
+    availableMicroCredits: 8_000_000_000,
     lowBalance: false,
-    lowBalanceThresholdMicros: 2_000_000,
+    lowBalanceThresholdMicroCredits: 1_000_000_000,
+    creditValueMicroUsd: 930,
   },
   quota: {
-    monthlyLimitMicros: null,
-    monthlySpentMicros: 200,
-    monthlyHeldMicros: 0,
-    monthlyRemainingMicros: null,
+    monthlyLimitMicroCredits: null,
+    monthlySpentMicroCredits: 200,
+    monthlyHeldMicroCredits: 0,
+    monthlyRemainingMicroCredits: null,
     periodStart: '2026-12-01T00:00:00Z',
     periodEnd: '2027-01-01T00:00:00Z',
   },
+  subscription: null,
   apiKeyConfigured: false,
   billingConfigured: true,
 };
@@ -98,7 +99,7 @@ const usageSummary: ZylaraUsageSummary = {
     cacheReadTokens: 20,
     cacheWriteTokens: 0,
     outputTokens: 10,
-    costMicros: 200,
+    costMicroCredits: 200,
   },
   groups: [
     {
@@ -109,7 +110,7 @@ const usageSummary: ZylaraUsageSummary = {
       cacheReadTokens: 20,
       cacheWriteTokens: 0,
       outputTokens: 10,
-      costMicros: 200,
+      costMicroCredits: 200,
     },
   ],
   groupBy: 'day',
@@ -128,7 +129,7 @@ const usagePage: ZylaraUsagePage = {
       cacheReadTokens: 20,
       cacheWriteTokens: 0,
       outputTokens: 10,
-      costMicros: 200,
+      costMicroCredits: 200,
       usageEstimated: false,
       createdAt: '2026-12-23T12:00:00Z',
     },
@@ -144,8 +145,8 @@ function resetStore() {
     statusLoading: false,
     overview: null,
     overviewLoading: false,
-    packs: [],
-    packsLoading: false,
+    catalog: null,
+    catalogLoading: false,
     apiKeys: [],
     keysLoading: false,
     ledger: [],
@@ -168,14 +169,24 @@ beforeEach(() => {
   useAppStore.setState({ refreshProviderModels: refreshModels });
   mocks.authStatus.mockResolvedValue(signedInStatus);
   mocks.overview.mockResolvedValue(overview);
-  mocks.billingPacks.mockResolvedValue({
+  mocks.billingCatalog.mockResolvedValue({
     currency: 'usd',
+    creditValueMicroUsd: 930,
     packs: [
       {
         id: 'credits-10',
-        name: 'US$ 10 em créditos',
+        name: '8,000 ZylaraAI credits',
         amountCents: 1000,
-        creditsMicroUsd: 10_000_000,
+        credits: 8_000,
+      },
+    ],
+    plans: [
+      {
+        id: 'monthly-10',
+        name: '8,000 ZylaraAI credits per month',
+        amountCents: 1000,
+        credits: 8_000,
+        interval: 'month',
       },
     ],
   });
@@ -185,8 +196,8 @@ beforeEach(() => {
       {
         id: 1,
         kind: 'purchase',
-        amountMicros: 10_000_000,
-        balanceAfterMicros: 10_000_000,
+        amountMicroCredits: 8_000_000_000,
+        balanceAfterMicroCredits: 8_000_000_000,
         createdAt: '2026-12-23T10:00:00Z',
       },
     ],
@@ -197,17 +208,18 @@ beforeEach(() => {
 });
 
 describe('useZylaraAiStore', () => {
-  it('loads the signed-in overview, packs, keys and ledger on init', async () => {
+  it('loads the signed-in overview, catalog, keys and ledger on init', async () => {
     await useZylaraAiStore.getState().init();
     const state = useZylaraAiStore.getState();
     expect(mocks.authStatus).toHaveBeenCalledTimes(1);
     expect(mocks.overview).toHaveBeenCalledTimes(1);
-    expect(mocks.billingPacks).toHaveBeenCalledTimes(1);
+    expect(mocks.billingCatalog).toHaveBeenCalledTimes(1);
     expect(mocks.apiKeysList).toHaveBeenCalledTimes(1);
     expect(mocks.creditsLedger).toHaveBeenCalledWith(null, 20);
     expect(state.status?.state).toBe('signed-in');
-    expect(state.overview?.credits.balanceMicros).toBe(10_000_000);
-    expect(state.packs).toHaveLength(1);
+    expect(state.overview?.credits.balanceMicroCredits).toBe(8_000_000_000);
+    expect(state.catalog?.packs).toHaveLength(1);
+    expect(state.catalog?.plans).toHaveLength(1);
     expect(state.ledger[0]?.kind).toBe('purchase');
   });
 
@@ -215,7 +227,7 @@ describe('useZylaraAiStore', () => {
     mocks.authStatus.mockResolvedValue({ ...signedInStatus, state: 'signed-out', hasRefreshToken: false });
     await useZylaraAiStore.getState().init();
     expect(mocks.overview).not.toHaveBeenCalled();
-    expect(mocks.billingPacks).not.toHaveBeenCalled();
+    expect(mocks.billingCatalog).not.toHaveBeenCalled();
     expect(mocks.usage).not.toHaveBeenCalled();
     expect(useZylaraAiStore.getState().overview).toBeNull();
   });
@@ -293,18 +305,20 @@ describe('useZylaraAiStore', () => {
       ...overview,
       quota: {
         ...overview.quota,
-        monthlyLimitMicros: 25_000_000,
-        monthlyRemainingMicros: 25_000_000 - 200,
+        monthlyLimitMicroCredits: 25_000_000_000,
+        monthlyRemainingMicroCredits: 25_000_000_000 - 200,
       },
     };
     mocks.setQuota.mockResolvedValue(updated);
-    const ok = await useZylaraAiStore.getState().saveQuota(25_000_000, 1_000_000);
+    const ok = await useZylaraAiStore.getState().saveQuota(25_000_000_000, 1_000_000_000);
     expect(ok).toBe(true);
     expect(mocks.setQuota).toHaveBeenCalledWith({
-      monthlyLimitMicros: 25_000_000,
-      lowBalanceThresholdMicros: 1_000_000,
+      monthlyLimitMicroCredits: 25_000_000_000,
+      lowBalanceThresholdMicroCredits: 1_000_000_000,
     });
-    expect(useZylaraAiStore.getState().overview?.quota.monthlyLimitMicros).toBe(25_000_000);
+    expect(useZylaraAiStore.getState().overview?.quota.monthlyLimitMicroCredits).toBe(
+      25_000_000_000,
+    );
   });
 
   it('loads usage with filters and appends the next page using the cursor', async () => {
@@ -343,23 +357,42 @@ describe('useZylaraAiStore', () => {
 
   it('buyPack returns the checkout payload and surfaces errors', async () => {
     const checkout = {
+      mode: 'payment',
       purchaseId: 'p-1',
       sessionId: 'cs_1',
       url: 'https://checkout.stripe.test/cs_1',
       packId: 'credits-10',
       amountCents: 1000,
-      creditsMicroUsd: 10_000_000,
+      credits: 8_000,
       currency: 'usd',
     };
     mocks.createCheckout.mockResolvedValue(checkout);
     const result = await useZylaraAiStore.getState().buyPack('credits-10');
     expect(result).toEqual(checkout);
-    expect(mocks.createCheckout).toHaveBeenCalledWith('credits-10');
+    expect(mocks.createCheckout).toHaveBeenCalledWith({ packId: 'credits-10' });
+    expect(useZylaraAiStore.getState().busyAction).toBeNull();
 
     mocks.createCheckout.mockRejectedValueOnce(new Error('billing offline'));
     const failed = await useZylaraAiStore.getState().buyPack('credits-10');
     expect(failed).toBeNull();
     expect(useZylaraAiStore.getState().error).toBe('billing offline');
+  });
+
+  it('subscribePlan starts a monthly plan checkout', async () => {
+    const checkout = {
+      mode: 'subscription',
+      sessionId: 'cs_sub_1',
+      url: 'https://checkout.stripe.test/cs_sub_1',
+      planId: 'monthly-10',
+      amountCents: 1000,
+      credits: 8_000,
+      currency: 'usd',
+    };
+    mocks.createCheckout.mockResolvedValue(checkout);
+    const result = await useZylaraAiStore.getState().subscribePlan('monthly-10');
+    expect(result).toEqual(checkout);
+    expect(mocks.createCheckout).toHaveBeenCalledWith({ planId: 'monthly-10' });
+    expect(useZylaraAiStore.getState().busyAction).toBeNull();
   });
 
   it('openBillingPortal returns the hosted URL and surfaces errors', async () => {

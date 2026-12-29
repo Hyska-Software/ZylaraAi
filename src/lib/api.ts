@@ -155,11 +155,12 @@ import type {
   WorkspaceTreeSnapshot,
   ZylaraApiKey,
   ZylaraAuthStatus,
+  ZylaraBillingCatalog,
+  ZylaraCheckoutInput,
   ZylaraCheckoutResponse,
   ZylaraLedgerPage,
   ZylaraLoginChallenge,
   ZylaraOverview,
-  ZylaraPacksResponse,
   ZylaraPortalResponse,
   ZylaraQuotaInput,
   ZylaraUsagePage,
@@ -346,9 +347,10 @@ export const api = {
     invoke<{ key: ZylaraApiKey; saved: boolean }>('zylara_api_keys_create', { input }),
   zylaraApiKeysRevoke: (keyId: string) =>
     invoke<{ revoked: boolean }>('zylara_api_keys_revoke', { keyId }),
-  zylaraBillingPacks: () => invoke<ZylaraPacksResponse>('zylara_billing_packs'),
-  zylaraCreateCheckout: (packId: string) =>
-    invoke<ZylaraCheckoutResponse>('zylara_create_checkout', { packId }),
+  zylaraBillingCatalog: () =>
+    invoke<ZylaraBillingCatalog>('zylara_billing_catalog'),
+  zylaraCreateCheckout: (input: ZylaraCheckoutInput) =>
+    invoke<ZylaraCheckoutResponse>('zylara_create_checkout', { input }),
   zylaraBillingPortal: () => invoke<ZylaraPortalResponse>('zylara_billing_portal'),
 
   /* -------- conversations -------- */

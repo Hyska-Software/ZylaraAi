@@ -538,7 +538,7 @@
   "zylara.client.loginTimeout": "Tempo esgotado para concluir o login ZylaraAI.",
   "zylara.client.missingKey": "A API não retornou a chave de inferência.",
   "zylara.client.invalidKeyId": "Identificador de API key inválido.",
-  "zylara.client.selectPack": "Escolha um pacote de créditos.",
+  "zylara.client.selectPack": "Escolha um pacote de créditos ou um plano mensal.",
   "oauth.errors.loginSuperseded": "login substituto iniciado",
   "oauth.errors.loginTimeout": "tempo esgotado aguardando o login no navegador",
   "oauth.errors.loginUnauthorized": "login não autorizado: {error} ({description})",

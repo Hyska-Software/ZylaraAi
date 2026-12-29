@@ -7,7 +7,8 @@ use tauri::{AppHandle, State};
 
 use crate::state::AppState;
 use crate::zylara::types::{
-    ZylaraApiKeyInput, ZylaraAuthStatus, ZylaraLoginChallenge, ZylaraQuotaInput, ZylaraUsageParams,
+    ZylaraApiKeyInput, ZylaraAuthStatus, ZylaraCheckoutInput, ZylaraLoginChallenge,
+    ZylaraQuotaInput, ZylaraUsageParams,
 };
 
 #[tauri::command]
@@ -62,8 +63,8 @@ pub async fn zylara_set_quota(
     crate::zylara::set_quota(
         &app,
         &state,
-        input.monthly_limit_micros,
-        input.low_balance_threshold_micros,
+        input.monthly_limit_micro_credits,
+        input.low_balance_threshold_micro_credits,
     )
     .await
 }
@@ -123,20 +124,26 @@ pub async fn zylara_api_keys_revoke(
 }
 
 #[tauri::command]
-pub async fn zylara_billing_packs(
+pub async fn zylara_billing_catalog(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    crate::zylara::billing_packs(&app, &state).await
+    crate::zylara::billing_catalog(&app, &state).await
 }
 
 #[tauri::command]
 pub async fn zylara_create_checkout(
     app: AppHandle,
     state: State<'_, AppState>,
-    pack_id: String,
+    input: ZylaraCheckoutInput,
 ) -> Result<Value, String> {
-    crate::zylara::create_checkout(&app, &state, &pack_id).await
+    crate::zylara::create_checkout(
+        &app,
+        &state,
+        input.pack_id.as_deref(),
+        input.plan_id.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -166,7 +173,7 @@ mod tests {
             "commands::zylara::zylara_api_keys_list",
             "commands::zylara::zylara_api_keys_create",
             "commands::zylara::zylara_api_keys_revoke",
-            "commands::zylara::zylara_billing_packs",
+            "commands::zylara::zylara_billing_catalog",
             "commands::zylara::zylara_create_checkout",
             "commands::zylara::zylara_billing_portal",
         ] {
