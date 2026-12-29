@@ -1,0 +1,215 @@
+{
+  "header": {
+    "back": "Назад в чат",
+    "title": "Библиотека",
+    "description": "Все файлы из ваших бесед, а также те, что вы загрузили. Агент может обращаться к ним во время беседы.",
+    "searchPlaceholder": "Поиск по библиотеке",
+    "searchAria": "Поиск по библиотеке",
+    "clearSearch": "Очистить поиск",
+    "sortAria": "Сортировка: {{label}}",
+    "sortMenu": "Сортировать по",
+    "viewAria": "Режим просмотра",
+    "grid": "Сетка",
+    "list": "Список",
+    "upload": "Загрузить файлы",
+    "uploading": "Загрузка файлов…"
+  },
+  "filters": {
+    "aria": "Фильтр библиотеки",
+    "all": "Все",
+    "favorites": "Избранное",
+    "images": "Изображения",
+    "documents": "Документы",
+    "code": "Код",
+    "media": "Медиа",
+    "others": "Другие",
+    "countLabel_one": "{{label}} ({{count}} файл)",
+    "countLabel_few": "{{label}} ({{count}} файла)",
+    "countLabel_many": "{{label}} ({{count}} файлов)",
+    "countLabel_other": "{{label}} ({{count}} файла)"
+  },
+  "sorts": {
+    "recent": "Недавние",
+    "oldest": "Сначала старые",
+    "name": "Имя (А–Я)",
+    "size": "Размер"
+  },
+  "card": {
+    "openAria": "Открыть {{name}} — {{kind}} · {{origin}}",
+    "favorite": "Добавить {{name}} в избранное",
+    "unfavorite": "Убрать {{name}} из избранного",
+    "actionsAria": "Действия с {{name}}",
+    "rename": "Переименовать",
+    "favoriteAction": "Добавить в избранное",
+    "unfavoriteAction": "Убрать из избранного",
+    "saveAs": "Сохранить как…",
+    "open": "Открыть",
+    "delete": "Удалить",
+    "thumbnailAlt": "Миниатюра {{name}}",
+    "originFallback": "Библиотека"
+  },
+  "view": {
+    "aria": "Библиотека файлов",
+    "loading": "Загрузка библиотеки…",
+    "loadErrorTitle": "Не удалось загрузить библиотеку",
+    "retry": "Повторить",
+    "emptyTitle": "Ваша библиотека пуста",
+    "emptyDescription": "Файлы, созданные агентом во время бесед, появляются здесь. Вы также можете загрузить свои файлы, чтобы обращаться к ним в чате.",
+    "filteredEmptyTitle": "Артефакты не найдены",
+    "filteredEmptyDescription": "Ни один файл не соответствует поиску или выбранному фильтру.",
+    "clearFilters": "Сбросить фильтры",
+    "count_one": "{{count}} файл",
+    "count_few": "{{count}} файла",
+    "count_many": "{{count}} файлов",
+    "count_other": "{{count}} файла",
+    "visibleCount_one": "{{visible}} из {{count}} файла",
+    "visibleCount_few": "{{visible}} из {{count}} файлов",
+    "visibleCount_many": "{{visible}} из {{count}} файлов",
+    "visibleCount_other": "{{visible}} из {{count}} файлов",
+    "listAria": "Файлы библиотеки",
+    "dropTitle": "Отпустите, чтобы загрузить в библиотеку",
+    "noFiles": "Файлы не загружены",
+    "importError": "Не удалось загрузить файлы",
+    "pickerError": "Не удалось открыть выбор файлов",
+    "pickerTitle": "Загрузить файлы в библиотеку",
+    "favoriteError": "Не удалось добавить файл в избранное",
+    "unfavoriteError": "Не удалось убрать файл из избранного",
+    "renamed": "Файл переименован",
+    "deleted": "Файл удалён",
+    "saveSuccess": "Файл сохранён",
+    "saveError": "Не удалось сохранить файл",
+    "openError": "Не удалось открыть файл",
+    "import_one": "Загружен {{count}} файл",
+    "import_few": "Загружено {{count}} файла",
+    "import_many": "Загружено {{count}} файлов",
+    "import_other": "Загружено {{count}} файла"
+  },
+  "dialog": {
+    "previous": "Предыдущий файл",
+    "next": "Следующий файл",
+    "position": "{{current}} из {{total}}",
+    "positionUnknown": "— из {{total}}",
+    "renameAria": "Переименовать файл",
+    "nameRequired": "Введите имя файла.",
+    "favorite": "Добавить в избранное",
+    "unfavorite": "Убрать из избранного",
+    "rename": "Переименовать",
+    "saveAs": "Сохранить как…",
+    "open": "Открыть",
+    "deleteFile": "Удалить файл",
+    "deleteConfirmAria": "Подтвердить удаление {{name}}",
+    "deleteConfirm": "Удалить «{{name}}»? Это действие нельзя отменить.",
+    "delete": "Удалить",
+    "deleteError": "Не удалось удалить файл",
+    "previewAria": "Предпросмотр {{name}}",
+    "loading": "Загрузка предпросмотра…",
+    "loadingLabel": "Загрузка предпросмотра",
+    "loadErrorTitle": "Не удалось загрузить предпросмотр",
+    "retry": "Повторить",
+    "footer": "{{origin}} · Создано {{date}}",
+    "noContent": "Содержимое артефакта не найдено."
+  },
+  "skills": {
+    "sources": {
+      "user": {
+        "group": "Zylara",
+        "label": "Из Zylara"
+      },
+      "agents": {
+        "group": "Агенты",
+        "label": "Агенты"
+      },
+      "codex": {
+        "group": "Codex",
+        "label": "Codex"
+      },
+      "claude": {
+        "group": "Claude",
+        "label": "Claude"
+      },
+      "opencode": {
+        "group": "OpenCode",
+        "label": "OpenCode"
+      },
+      "bundled": {
+        "group": "Встроенные",
+        "label": "Встроенные"
+      },
+      "other": "Другой источник"
+    },
+    "builtin": {
+      "imagens": {
+        "name": "Изображения",
+        "description": "Создавать SVG-изображения и файлы PNG/JPG для графиков, иконок и иллюстраций."
+      },
+      "pdf": {
+        "name": "PDF",
+        "description": "Создавать PDF-документы и работать с ними."
+      },
+      "office-docx": {
+        "name": "Документы Word",
+        "description": "Создавать документы Word (.docx)."
+      },
+      "office-pptx": {
+        "name": "Презентации PowerPoint",
+        "description": "Создавать презентации PowerPoint (.pptx)."
+      },
+      "office-xlsx": {
+        "name": "Книги Excel",
+        "description": "Создавать книги Excel (.xlsx)."
+      }
+    },
+    "view": {
+      "aria": "Управление навыками",
+      "back": "Назад в чат",
+      "openFolder": "Открыть папку навыков",
+      "title": "Навыки",
+      "description": "Инструкции и скрипты, к которым агент может обращаться во время беседы. Включайте, отключайте или удаляйте пользовательские навыки.",
+      "searchPlaceholder": "Поиск навыков",
+      "refresh": "Обновить навыки",
+      "refreshAria": "Обновить навыки",
+      "clearSearch": "Очистить поиск",
+      "externalNote": "Навыки других агентов доступны только для чтения: отключите их, чтобы агент их не использовал; Zylara никогда не изменяет эти файлы.",
+      "filteredEmptyTitle": "Подходящих навыков нет",
+      "filteredEmptyBody": "Ни один навык не соответствует поиску или выбранному фильтру.",
+      "tabs": {
+        "all": "Все",
+        "zylara": "Zylara",
+        "external": "Другие агенты",
+        "bundled": "Встроенные"
+      },
+      "loading": "Загрузка навыков…",
+      "loadingLabel": "Загрузка навыков",
+      "loadErrorTitle": "Не удалось загрузить навыки",
+      "retry": "Повторить",
+      "emptyTitle": "Навыки не найдены",
+      "emptyDescription": "Добавьте в папку навыков Zylara папку с файлом <code>{{file}}</code> (кнопка «Открыть папку навыков») и повторите попытку. Навыки других агентов обнаруживаются автоматически.",
+      "disabledNote": "Отключённые навыки не используются агентом.",
+      "createNote": "Чтобы создать навык, добавьте <code>{{path}}</code> в папку навыков. Встроенные и внешние навыки нельзя удалить — отключите их, если не хотите использовать.",
+      "readOnly": "Только чтение",
+      "externalDescription": "Репозиторий другого агента: отключите его, чтобы агент его не использовал; Zylara не изменяет эти файлы.",
+      "disabledBadge": "Отключён",
+      "deleteQuestion": "Удалить?",
+      "deleteConfirmAria": "Подтвердить удаление {{name}}",
+      "enableAria": "Включить навык {{name}}",
+      "previewAria": "Предпросмотр навыка {{name}}",
+      "deleteAria": "Удалить навык {{name}}",
+      "updateError": "Не удалось обновить навык",
+      "deleted": "Навык удалён",
+      "deleteError": "Не удалось удалить навык",
+      "openFolderError": "Не удалось открыть папку навыков"
+    },
+    "preview": {
+      "viewAria": "Режим просмотра навыка",
+      "document": "Документ",
+      "code": "Код",
+      "history": "История версий ({{count}})",
+      "contentAria": "Содержимое навыка: {{name}}",
+      "loading": "Загрузка содержимого навыка…",
+      "loadErrorTitle": "Не удалось загрузить содержимое навыка",
+      "retry": "Повторить",
+      "empty": "У этого навыка нет инструкций.",
+      "disabledBadge": "Отключён"
+    }
+  }
+}

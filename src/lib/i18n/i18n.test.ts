@@ -45,7 +45,7 @@ describe('i18n catalogs', () => {
   it('registers every supported language and namespace', async () => {
     await initI18n();
     expect(DEFAULT_LANGUAGE).toBe('en');
-    expect(SUPPORTED_LANGUAGES.map((entry) => entry.code)).toEqual(['en', 'pt-BR', 'es', 'zh-CN', 'fr']);
+    expect(SUPPORTED_LANGUAGES.map((entry) => entry.code)).toEqual(['en', 'pt-BR', 'es', 'zh-CN', 'fr', 'ru']);
     for (const language of SUPPORTED_LANGUAGES) {
       expect(Object.keys(resources[language.code]).sort()).toEqual([...NAMESPACES].sort());
     }
@@ -102,6 +102,11 @@ describe('i18n language state', () => {
     expect(getLanguage()).toBe('fr');
     expect(i18n.t('common:conversation.defaultTitle')).toBe('Nouvelle conversation');
     expect(document.documentElement.lang).toBe('fr');
+
+    await setLanguage('ru', { persist: false });
+    expect(getLanguage()).toBe('ru');
+    expect(i18n.t('common:conversation.defaultTitle')).toBe('Новый чат');
+    expect(document.documentElement.lang).toBe('ru');
   });
 
   it('normalizes unknown languages to English', async () => {

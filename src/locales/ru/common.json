@@ -1,0 +1,288 @@
+{
+  "actions": {
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "delete": "Удалить",
+    "close": "Закрыть",
+    "retry": "Повторить",
+    "copy": "Копировать",
+    "open": "Открыть",
+    "stop": "Остановить",
+    "confirm": "Подтвердить",
+    "back": "Назад",
+    "next": "Далее",
+    "add": "Добавить",
+    "remove": "Убрать",
+    "edit": "Изменить",
+    "done": "Готово"
+  },
+  "layouts": {
+    "chat": {
+      "label": "Чат",
+      "title": "Макет чата",
+      "description": "Беседа с ассистентом, артефакты и источники."
+    },
+    "code": {
+      "label": "Код",
+      "title": "Макет кода",
+      "description": "Рабочая среда: рабочие области, файлы, терминал и изменения."
+    },
+    "agent": {
+      "label": "Агенты",
+      "title": "Макет агентов",
+      "description": "Команды персон, каналы и рутины."
+    },
+    "menuLabel": "Макеты",
+    "groupAria": "Режим приложения"
+  },
+  "conversation": {
+    "defaultTitle": "Новый чат"
+  },
+  "language": {
+    "text": "Текст"
+  },
+  "status": {
+    "loading": "Загрузка"
+  },
+  "time": {
+    "justNow": "только что",
+    "minutesShort": "{{count}} мин",
+    "hoursShort": "{{count}} ч",
+    "daysShort": "{{count}} дн",
+    "groups": {
+      "pinned": "Закреплённые",
+      "today": "Сегодня",
+      "yesterday": "Вчера",
+      "last7": "Последние 7 дней",
+      "last30": "Последние 30 дней",
+      "older": "Ранее"
+    },
+    "thinking": {
+      "lessThanSecond": "меньше 1 с",
+      "seconds": "{{count}} с",
+      "minutesSeconds": "{{minutes}} мин {{seconds}} с",
+      "minutes": "{{count}} мин",
+      "hours": "{{count}} ч",
+      "hoursMinutes": "{{hours}} ч {{minutes}} мин"
+    }
+  },
+  "sortable": {
+    "instructions": "Используйте Alt+Arrow up или Alt+Arrow down, чтобы изменить порядок.",
+    "instructionsHorizontal": "Используйте Alt+Arrow left или Alt+Arrow right, чтобы изменить порядок.",
+    "moved": "{{label}}: {{item}} перемещён на позицию {{position}} из {{total}}"
+  },
+  "panelResizer": {
+    "hint": "Перетащите, чтобы изменить размер · двойной клик для сброса",
+    "sidebarLabel": "Изменить размер боковой панели"
+  },
+  "shell": {
+    "rail": {
+      "aria": "Панель активности",
+      "brand": "Приложение"
+    },
+    "labels": {
+      "conversations": "Беседы",
+      "sessions": "Сессии",
+      "agents": "Агенты"
+    },
+    "alphaNotice": {
+      "badge": "Ранняя альфа",
+      "title": "Zylara на стадии ранней альфы",
+      "description": "Проект находится на стадии ранней альфы, поэтому возможны ошибки и нестабильная работа. Вы можете сообщать о проблемах или предлагать улучшения на GitHub.",
+      "dontShowAgain": "Больше не показывать",
+      "openGithub": "Открыть GitHub"
+    },
+    "sidebar": {
+      "aria": "Беседы",
+      "newChat": "Новый чат",
+      "close": "Закрыть боковую панель",
+      "library": "Библиотека",
+      "openLibrary": "Открыть библиотеку",
+      "apps": "Приложения",
+      "openApps": "Открыть приложения",
+      "skills": "Навыки",
+      "manageSkills": "Управление навыками",
+      "plugins": "Плагины",
+      "openPlugins": "Открыть плагины",
+      "settings": "Настройки",
+      "search": "Поиск по беседам",
+      "loading": "Загрузка бесед",
+      "emptyTitle": "Бесед пока нет.",
+      "emptyHint": "Начните новый чат.",
+      "renameAria": "Переименовать беседу",
+      "optionsAria": "Параметры беседы",
+      "rowTimeNow": "сейчас",
+      "rowNoActivity": "Сообщений пока нет",
+      "rowStatusNew": "Новая",
+      "rowStatusRunning": "Выполняется",
+      "rowStatusFinished": "Завершена",
+      "rowStatusFailed": "Ошибка",
+      "rowStatusCancelled": "Отменена",
+      "rowStatusIncomplete": "Не завершена",
+      "expandSubagents": "Показать субагентов",
+      "collapseSubagents": "Скрыть субагентов",
+      "subagentsTitle": "Субагенты · {{count}}",
+      "runningSubagentsTitle": "Выполняющиеся субагенты · {{count}}",
+      "subagentsLoading": "Загрузка субагентов…",
+      "subagentsEmpty": "В этой беседе нет субагентов.",
+      "subagentsError": "Не удалось загрузить субагентов."
+    },
+    "menu": {
+      "pin": "Закрепить",
+      "unpin": "Открепить",
+      "rename": "Переименовать",
+      "export": "Экспортировать",
+      "useInCode": "Использовать в Коде",
+      "removeFromCode": "Убрать из Кода"
+    },
+    "deleteDialog": {
+      "title": "Удалить беседу",
+      "description": "Беседа «{{title}}» будет удалена навсегда. Это действие нельзя отменить."
+    },
+    "toasts": {
+      "dismiss": "Скрыть уведомление",
+      "codeLinkAddError": "Не удалось добавить сессию в Код",
+      "codeLinkRemoveError": "Не удалось убрать сессию из Кода",
+      "codeLinkAdded": "Сессия добавлена в Код",
+      "codeLinkRemoved": "Сессия убрана из Кода",
+      "codeLinkAddedDescription": "Теперь она отображается в обоих макетах.",
+      "codeLinkRemovedDescription": "Она остаётся доступной в чате.",
+      "exported": "Беседа экспортирована",
+      "exportError": "Не удалось экспортировать"
+    },
+    "titlebar": {
+      "toggleSidebar": "Показать или скрыть боковую панель",
+      "minimize": "Свернуть",
+      "restore": "Восстановить",
+      "maximize": "Развернуть"
+    },
+    "update": {
+      "popoverAria": "Обновление Zylara",
+      "available": "Доступна версия v{{version}}",
+      "availableTitle": "Доступно обновление v{{version}}",
+      "checking": "Проверка…",
+      "checkingTitle": "Проверка обновлений",
+      "downloading": "Загрузка {{percent}}%",
+      "downloadingTitle": "Загрузка обновления — {{percent}}%",
+      "verifying": "Проверка…",
+      "verifyingTitle": "Проверка целостности загрузки",
+      "ready": "Установить v{{version}}",
+      "readyTitle": "Обновление v{{version}} готово к установке",
+      "installing": "Открытие установщика…",
+      "installingManaged": "Закрытие для обновления…",
+      "installingTitle": "Открытие установщика",
+      "installingManagedTitle": "Закрытие Zylara для применения обновления",
+      "error": "Ошибка обновления",
+      "checkedNow": "Проверено только что",
+      "checkedAgo": "Проверено {{relative}} назад",
+      "checkedAt": "Проверено {{date}}",
+      "released": "опубликовано {{date}}",
+      "downloadAction": "Скачать и установить",
+      "downloadUpdate": "Скачать обновление",
+      "installNow": "Установить сейчас",
+      "installAndRestart": "Установить и перезапустить",
+      "openDmg": "Открыть DMG",
+      "openFolder": "Открыть папку",
+      "openInstaller": "Открыть установщик",
+      "hintSetup": "Zylara закроется во время установки. Ваши беседы и настройки сохранятся.",
+      "hintManaged": "Zylara закроется, применит v{{version}} и снова откроется. Ваши беседы и настройки сохранятся.",
+      "hintDmg": "Перетащите Zylara в папку Applications и откройте новую версию.",
+      "hintAppImage": "Замените текущий AppImage новым файлом и откройте его снова.",
+      "hintSystem": "Откроется системный установщик, чтобы завершить обновление.",
+      "hintDefault": "Следуйте инструкциям установщика, чтобы завершить обновление.",
+      "downloadingAria": "Загрузка обновления",
+      "verifyingIntegrity": "Проверка целостности…",
+      "progress": "{{received}} из {{total}}",
+      "downloadLabel": "Загрузка обновления",
+      "speed": "{{speed}}/с",
+      "keepOpen": "Не закрывайте Zylara, пока проверка не завершится.",
+      "verified": "Загрузка проверена",
+      "noAsset": "Для этой версии нет установщика для вашей платформы. Откройте релиз на GitHub, чтобы скачать его вручную.",
+      "viewGithub": "Открыть на GitHub",
+      "checkingPanelTitle": "Проверка обновлений…",
+      "upToDate": "Всё обновлено",
+      "checkingPanelDescription": "Поиск последней версии на GitHub.",
+      "upToDateDescription": "Вы используете последнюю версию Zylara.",
+      "newVersion": "Доступна новая версия",
+      "newBadge": "Новое",
+      "stale": "Не удалось проверить сейчас. Показан последний результат.",
+      "verifyAgain": "Проверить снова",
+      "whatsNew": "Что нового",
+      "loadingNotes": "Загрузка примечаний к релизу",
+      "notesFallback": "Посмотрите, что изменилось в этой версии, на GitHub.",
+      "notNow": "Не сейчас",
+      "skip": "Пропустить эту версию",
+      "dialog": {
+        "title": "Доступно обновление — v{{version}}",
+        "description": "Установлена Zylara v{{current}}. Изучите улучшения в v{{version}} перед установкой.",
+        "remindLater": "Напомнить позже"
+      },
+      "toasts": {
+        "availableTitle": "Доступна Zylara v{{version}}",
+        "availableDescription": "Откройте уведомление в заголовке, чтобы скачать и установить.",
+        "availableAction": "Открыть",
+        "remindedTitle": "Напоминание запланировано",
+        "remindedDescription": "Мы напомним вам о v{{version}} позже.",
+        "remindFailed": "Не удалось отложить уведомление",
+        "latestTitle": "У вас последняя версия",
+        "checkFailed": "Не удалось проверить обновления",
+        "cancelled": "Загрузка отменена",
+        "downloadedTitle": "Обновление загружено",
+        "downloadedDescription": "Загрузка проверена и готова к установке.",
+        "downloadFailed": "Не удалось скачать обновление",
+        "installerOpenTitle": "Установщик открыт",
+        "installerOpenManual": "Следуйте инструкциям системного установщика.",
+        "installerOpenFailed": "Не удалось открыть установщик",
+        "managedInstalledTitle": "Обновление установлено",
+        "managedInstalledDescription": "Zylara теперь работает на версии v{{version}}.",
+        "managedFailedTitle": "Не удалось применить обновление",
+        "managedFailedDescription": "Предыдущая версия восстановлена. {{message}}",
+        "managedFailedNoMessage": "Предыдущая версия восстановлена.",
+        "revealFailed": "Не удалось открыть папку",
+        "skippedTitle": "Обновление пропущено",
+        "skippedDescription": "Вы не получите уведомление о v{{version}}. Более новая версия появится снова.",
+        "skipFailed": "Не удалось пропустить эту версию",
+        "unskipFailed": "Не удалось снова включить уведомление",
+        "preferenceFailed": "Не удалось сохранить настройку"
+      }
+    },
+    "app": {
+      "routineDone": "Рутина завершена: {{title}}",
+      "routineDoneDescription": "Результат находится в основной беседе агента.",
+      "routineFailed": "Рутина не выполнена: {{title}}",
+      "errorTitle": "Что-то пошло не так",
+      "taskDone": "Задача выполнена",
+      "taskFailed": "Задача не выполнена",
+      "taskHandoff": "Задача ждёт принятия",
+      "taskNeedsYou": "Задача требует вашего внимания"
+    },
+    "workspace": {
+      "conversationRegion": "Беседа",
+      "subagentRegion": "Субагент {{description}}",
+      "commitsRegion": "История коммитов",
+      "diffRegion": "Дифф {{path}}",
+      "fileRegion": "Файл {{path}}",
+      "fileSideRegion": "Второй файл {{path}}",
+      "closeSideFile": "Закрыть второй файл",
+      "planRegion": "Одобренный план для сессии",
+      "terminalRegion": "Терминал",
+      "backToSession": "Назад к сессии",
+      "backToChat": "Назад к чату"
+    },
+    "splash": {
+      "loading": "Подготовка вашего пространства…"
+    }
+  },
+  "errors": {
+    "boundaryTitle": "Здесь что-то сломалось",
+    "boundaryDescription": "В интерфейсе произошла неожиданная ошибка. Вы можете перезагрузить окно — ваши беседы сохранены локально.",
+    "reload": "Перезагрузить"
+  },
+  "computer": {
+    "bannerTitle": "Zylara управляет компьютером",
+    "unknownAgent": "Агент",
+    "openThread": "Открыть поток",
+    "stopped": "Управление компьютером остановлено",
+    "stopFailed": "Не удалось остановить"
+  }
+}

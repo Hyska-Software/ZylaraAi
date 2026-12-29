@@ -1,0 +1,262 @@
+{
+  "effort": {
+    "none": "Выкл.",
+    "minimal": "Минимальное",
+    "low": "Низкое",
+    "medium": "Среднее",
+    "high": "Высокое",
+    "xhigh": "Очень высокое",
+    "max": "Максимальное"
+  },
+  "effortDescriptions": {
+    "none": "Без расширенного рассуждения.",
+    "minimal": "Почти напрямую — минимальное рассуждение.",
+    "low": "Быстро, для простых задач.",
+    "medium": "Баланс между скоростью и глубиной.",
+    "high": "Больше размышляет перед ответом; подходит для сложных задач.",
+    "xhigh": "Очень высокое усилие; более медленные и подробные ответы.",
+    "max": "Максимальное доступное усилие; медленнее и больше токенов.",
+    "fallback": "Регулирует, сколько модель размышляет перед ответом."
+  },
+  "reasoning": {
+    "shortOff": "выкл.",
+    "shortOn": "вкл.",
+    "noControl": "Нет управления рассуждением",
+    "thinkingOff": "Размышление выкл.",
+    "default": "По умолчанию",
+    "thinkingOn": "Размышление вкл.",
+    "effortLabel": "Рассуждение {{effort}}",
+    "budget": "Бюджет {{value}}"
+  },
+  "price": {
+    "free": "Бесплатно",
+    "freeShort": "бесплатно",
+    "pair": "{{input}} / {{output}}"
+  },
+  "badges": {
+    "free": "Бесплатно",
+    "vision": "Зрение",
+    "reasoning": "Рассуждение",
+    "open": "Открытые",
+    "preview": "Превью",
+    "unavailable": "Недоступно",
+    "disabled": "Отключено"
+  },
+  "capabilities": {
+    "free": "Бесплатно",
+    "freeTitle": "Бесплатная модель на шлюзе",
+    "vision": "Зрение",
+    "visionTitle": "Принимает {{modalities}}",
+    "attachments": "вложения",
+    "reasoning": "Рассуждение",
+    "reasoningTitle": "Предоставляет управление режимом размышления",
+    "open": "Открытые",
+    "openTitle": "Открытые веса",
+    "preview": "Превью",
+    "previewTitle": "Превью-модель",
+    "unavailable": "Недоступно",
+    "unavailableTitle": "Эта модель недоступна на шлюзе",
+    "disabled": "Отключено",
+    "disabledTitle": "Провайдер отключён на шлюзе"
+  },
+  "family": {
+    "other": "Другие"
+  },
+  "filters": {
+    "favorites": {
+      "label": "Избранное",
+      "title": "Показать только избранные модели"
+    },
+    "vision": {
+      "label": "Зрение",
+      "title": "Модели, принимающие изображения и вложения"
+    },
+    "reasoning": {
+      "label": "Рассуждение",
+      "title": "Модели с управлением размышлением"
+    },
+    "free": {
+      "label": "Бесплатно",
+      "title": "Бесплатные модели на шлюзе"
+    }
+  },
+  "groups": {
+    "favorites": "Избранное",
+    "providerFamily": "{{provider}} · {{family}}"
+  },
+  "budget": {
+    "fast": {
+      "label": "Быстро",
+      "description": "Около 4 тысяч токенов рассуждения."
+    },
+    "balanced": {
+      "label": "Сбалансированно",
+      "description": "Около 8 тысяч токенов рассуждения."
+    },
+    "deep": {
+      "label": "Глубоко",
+      "description": "Около 16 тысяч токенов рассуждения."
+    },
+    "max": {
+      "label": "Максимум",
+      "description": "Около 32 тысяч токенов рассуждения."
+    },
+    "custom": {
+      "label": "{{budget}} токенов",
+      "description": "Бюджет, заявленный моделью."
+    }
+  },
+  "thinking": {
+    "offLabel": "Выкл.",
+    "offDescription": "Отвечает напрямую, без расширенного рассуждения.",
+    "onLabel": "Вкл.",
+    "onDescription": "Включает рассуждение модели без настройки усилия.",
+    "alwaysEffort": "Эта модель всегда размышляет; выберите уровень усилия.",
+    "alwaysBudget": "Эта модель всегда размышляет; выберите бюджет токенов.",
+    "noControl": "Эта модель не предоставляет управление рассуждением.",
+    "noReasoningHint": "Эта модель не предоставляет управление рассуждением",
+    "defaultLabel": "По умолчанию",
+    "headlineNoControl": "Нет управления рассуждением",
+    "headlineOff": "Размышление выкл.",
+    "headlineDefault": "По умолчанию модели",
+    "headlineEffort": "Рассуждение {{effort}}",
+    "headlineOn": "Размышление вкл.",
+    "headlineBudget": "Бюджет рассуждения: {{value}} токенов",
+    "budgetK": "{{value}}k",
+    "modeLabel": "Режим размышления",
+    "backToList": "Назад к списку моделей",
+    "empty": "Эта модель не предоставляет управление рассуждением.",
+    "budgetLabel": "Бюджет",
+    "budgetSliderAria": "Бюджет рассуждения в токенах",
+    "budgetSliderLabel": "Бюджет рассуждения",
+    "budgetRange": "От {{min}} до {{max}} токенов зарезервировано на рассуждение.",
+    "tokens": "{{value}} токенов",
+    "sliderAria": "Уровень размышления",
+    "sliderLabel": "Рассуждение",
+    "resetAria": "Сбросить уровень размышления к значению модели по умолчанию",
+    "sliderModel": "{{model}}"
+  },
+  "details": {
+    "context": "Контекст",
+    "maxOutput": "Макс. вывод",
+    "cost": "Стоимость (1 млн ток.)",
+    "input": "Ввод",
+    "protocol": "Протокол",
+    "knowledge": "Знания до",
+    "release": "Выпуск"
+  },
+  "modalities": {
+    "text": "Текст",
+    "image": "Изображение",
+    "pdf": "PDF",
+    "audio": "Аудио",
+    "video": "Видео"
+  },
+  "protocols": {
+    "openai-chat": "OpenAI Chat",
+    "openai-responses": "OpenAI Responses",
+    "anthropic": "Anthropic Messages",
+    "google": "Google Gemini",
+    "acp": "Agent Client Protocol (ACP)"
+  },
+  "status": {
+    "unavailable": "Недоступно на шлюзе — использовать нельзя.",
+    "disabled": "Провайдер отключён на шлюзе — использовать нельзя.",
+    "beta": "Превью-модель: может измениться или исчезнуть из каталога.",
+    "free": "Бесплатная модель на шлюзе, с ограничениями использования."
+  },
+  "keys": {
+    "settings": "Ключ настроен",
+    "env": "Ключ из переменной окружения",
+    "opencodeCli": "Ключ OpenCode CLI",
+    "chatgpt": "Аккаунт ChatGPT подключён",
+    "chatgptPlan": "План ChatGPT подключён",
+    "chatgptExpired": "Сессия ChatGPT истекла",
+    "noChatgpt": "Нет аккаунта ChatGPT",
+    "noKey": "Нет API-ключа"
+  },
+  "detail": {
+    "emptyTitle": "Выберите модель",
+    "emptyDescription": "Здесь появятся сведения и режим размышления.",
+    "favoriteAdd": "Добавить {{name}} в избранное",
+    "favoriteRemove": "Удалить {{name}} из избранного",
+    "estimated": "Оценочно",
+    "estimatedTitle": "Модель из вашего аккаунта: возможности оценены приблизительно.",
+    "planIncluded": "Входит в ваш план ChatGPT",
+    "planUsageNote": "Использование учитывается в общем лимите вашего плана.",
+    "manageUsage": "Управлять использованием",
+    "accountReauth": "Сессия ChatGPT истекла. Войдите снова, чтобы продолжить пользоваться планом.",
+    "accountReauthAction": "Подключить снова",
+    "accountPlanDisabled": "Аккаунт ChatGPT подключён, но использование плана не включено для этого приложения.",
+    "accountPlanDisabledAction": "Включить использование плана",
+    "accountSignIn": "Подключите аккаунт ChatGPT, чтобы использовать эти модели по вашему плану.",
+    "accountSignInAction": "Подключить аккаунт ChatGPT",
+    "planNotActive": "Использование плана не включено для этого аккаунта. Включите его, чтобы пользоваться моделями без оплаты за каждый токен.",
+    "planNotActiveAction": "Включить использование плана",
+    "missingKey": "Нет API-ключа для {{provider}}. Настройте его в разделе «Настройки › Провайдеры».",
+    "configure": "Настроить",
+    "apiKeyNote": "Этот провайдер также можно использовать, вставив API-ключ OpenAI.",
+    "unavailableTitle": "Недоступно на шлюзе — использовать нельзя.",
+    "disabledTitle": "Отключено на шлюзе — использовать нельзя."
+  },
+  "row": {
+    "favoriteAdd": "Добавить {{name}} в избранное",
+    "favoriteRemove": "Удалить {{name}} из избранного",
+    "favoriteRemoveShort": "Убрать из избранного",
+    "favoriteAddShort": "В избранное",
+    "estimatedTitle": "Модель из вашего аккаунта: возможности оценены приблизительно."
+  },
+  "list": {
+    "emptyTitle": "Модели не найдены",
+    "emptyHint": "Попробуйте другой запрос или сбросьте фильтры."
+  },
+  "search": {
+    "placeholder": "Поиск моделей…",
+    "clear": "Очистить поиск"
+  },
+  "picker": {
+    "title": "Выберите модель",
+    "description": "Ищите по названию, семейству, идентификатору или возможностям и настройте размышление перед подтверждением.",
+    "searchAria": "Поиск моделей",
+    "filtersAria": "Фильтры моделей",
+    "planBadge": "План ChatGPT",
+    "planBadgeTitle": "Модели, входящие в ваш план ChatGPT",
+    "allProviders": "Все провайдеры",
+    "providersAria": "Провайдеры",
+    "acpBadge": "ACP",
+    "acpTitle": "Агент ACP",
+    "resultsAria": "Результаты поиска моделей",
+    "providerModelsAria": "Модели провайдера",
+    "detailsAria": "Сведения о модели",
+    "footerNavigate": "перемещение",
+    "footerUse": "выбор",
+    "footerClose": "закрыть",
+    "inUse": "Используется",
+    "useModel": "Использовать эту модель",
+    "lockedHint": "Настроить режим размышления можно кнопкой ✦ в поле ввода.",
+    "noResultsTitle": "Модели не найдены",
+    "noResultsHint": "Попробуйте другой запрос или измените фильтры.",
+    "noModelsTitle": "Нет доступных моделей",
+    "noModelsHint": "Каталог этого провайдера сейчас пуст.",
+    "clearSearchAndFilters": "Очистить поиск и фильтры",
+    "emptyPillHint": "Попробуйте другой запрос или ищите по провайдеру.",
+    "clearSearch": "Очистить поиск",
+    "allProvidersTitle": "Ищет по всем провайдерам",
+    "modelsAria": "Модели",
+    "providerAria": "Провайдер",
+    "thinkingStep": "применить",
+    "chooseStep": "выбрать",
+    "kbdNavigate": "Перемещение",
+    "kbdApply": "Применить",
+    "kbdClose": "Закрыть",
+    "selectModel": "Выбрать модель",
+    "selectModelCurrent": "Выбрать модель. Текущая: {{name}}",
+    "selectThinking": "Выбрать режим размышления. Текущий: {{value}}",
+    "lockedStreamingAria": "Смена модели недоступна во время ответа. Текущая: {{name}}",
+    "lockedConversationAria": "Модель закреплена в этой беседе. Текущая: {{name}}",
+    "viewAllModels": "Показать все модели…",
+    "detailsGroupAria": "Сведения о модели",
+    "countOne": "{{count}} модель",
+    "countOther": "{{count}} моделей"
+  }
+}

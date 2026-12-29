@@ -57,6 +57,7 @@ function localeOf(language: string | undefined): string {
   if (language?.toLowerCase().startsWith('es')) return 'es';
   if (language?.toLowerCase().startsWith('zh')) return 'zh-CN';
   if (language?.toLowerCase().startsWith('fr')) return 'fr';
+  if (language?.toLowerCase().startsWith('ru')) return 'ru';
   return 'en-US';
 }
 

@@ -3,6 +3,20 @@
  * other locale must expose the same keys (enforced by `pnpm i18n:check` and
  * the catalog parity test).
  */
+import ruAgents from '@/locales/ru/agents.json';
+import ruArtifacts from '@/locales/ru/artifacts.json';
+import ruChat from '@/locales/ru/chat.json';
+import ruCode from '@/locales/ru/code.json';
+import ruCommon from '@/locales/ru/common.json';
+import ruComposer from '@/locales/ru/composer.json';
+import ruGenui from '@/locales/ru/genui.json';
+import ruInstaller from '@/locales/ru/installer.json';
+import ruLibrary from '@/locales/ru/library.json';
+import ruModels from '@/locales/ru/models.json';
+import ruPalette from '@/locales/ru/palette.json';
+import ruPlugins from '@/locales/ru/plugins.json';
+import ruSettings from '@/locales/ru/settings.json';
+
 import frAgents from '@/locales/fr/agents.json';
 import frArtifacts from '@/locales/fr/artifacts.json';
 import frChat from '@/locales/fr/chat.json';
@@ -148,5 +162,20 @@ export const resources = {
     plugins: frPlugins,
     genui: frGenui,
     installer: frInstaller,
+  },
+  ru: {
+    common: ruCommon,
+    chat: ruChat,
+    composer: ruComposer,
+    models: ruModels,
+    settings: ruSettings,
+    code: ruCode,
+    agents: ruAgents,
+    artifacts: ruArtifacts,
+    library: ruLibrary,
+    palette: ruPalette,
+    plugins: ruPlugins,
+    genui: ruGenui,
+    installer: ruInstaller,
   },
 } as const;

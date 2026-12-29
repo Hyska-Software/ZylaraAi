@@ -1,0 +1,313 @@
+{
+  "kinds": {
+    "markdown": {
+      "label": "Markdown",
+      "description": "Документ Markdown"
+    },
+    "code": {
+      "label": "Код",
+      "description": "Файл исходного кода"
+    },
+    "text": {
+      "label": "Текст",
+      "description": "Простой текст"
+    },
+    "html": {
+      "label": "HTML",
+      "description": "Страница HTML"
+    },
+    "csv": {
+      "label": "CSV",
+      "description": "Таблица CSV"
+    },
+    "json": {
+      "label": "JSON",
+      "description": "Данные JSON"
+    },
+    "svg": {
+      "label": "SVG",
+      "description": "Векторная графика"
+    },
+    "image": {
+      "label": "Изображение",
+      "description": "Изображение"
+    },
+    "pdf": {
+      "label": "PDF",
+      "description": "Документ PDF"
+    },
+    "docx": {
+      "label": "Документ",
+      "description": "Документ Word"
+    },
+    "xlsx": {
+      "label": "Таблица",
+      "description": "Таблица Excel"
+    },
+    "pptx": {
+      "label": "Презентация",
+      "description": "Презентация PowerPoint"
+    },
+    "audio": {
+      "label": "Аудио",
+      "description": "Аудиофайл"
+    },
+    "video": {
+      "label": "Видео",
+      "description": "Видеофайл"
+    },
+    "archive": {
+      "label": "Архив",
+      "description": "Пакет ZIP"
+    },
+    "binary": {
+      "label": "Файл",
+      "description": "Бинарный файл"
+    }
+  },
+  "card": {
+    "open": "Открыть",
+    "openNamed": "Открыть {{name}}",
+    "previewAlt": "Предпросмотр {{name}}",
+    "openExternalNamed": "Открыть {{name}} в приложении по умолчанию",
+    "saveAs": "Сохранить как…",
+    "saveNamed": "Сохранить {{name}} как…",
+    "saveSuccess": "Файл сохранён",
+    "saveError": "Не удалось сохранить файл",
+    "openError": "Не удалось открыть файл",
+    "subtitle": "{{kind}} · {{size}}",
+    "share": "Поделиться с агентом",
+    "shareNamed": "Поделиться {{name}} с агентом",
+    "shareSuccess": "Файл передан агенту"
+  },
+  "share": {
+    "title": "Поделиться с агентом",
+    "description": "Копирует этот файл в рабочую область выбранного агента. Копия создаётся явно и фиксируется в журнале аудита.",
+    "target": "Беседа целевого агента",
+    "path": "Путь назначения",
+    "pathPlaceholder": "reports/relatorio.pdf",
+    "pathHint": "Относительно рабочей области агента. Абсолютные пути и переход в родительские папки отклоняются.",
+    "empty": "Нет доступных бесед с агентами",
+    "unknownAgent": "Неизвестный агент",
+    "cancel": "Отмена",
+    "confirm": "Копировать файл"
+  },
+  "list": {
+    "ariaLabel": "Артефакты беседы",
+    "emptyTitle": "В этой беседе нет артефактов",
+    "emptyDescription": "Когда модель создаёт файл, он появляется здесь с предпросмотром и действиями."
+  },
+  "preview": {
+    "errorTitle": "Не удалось загрузить предпросмотр"
+  },
+  "panel": {
+    "title": "Артефакты",
+    "ariaLabel": "Панель артефактов",
+    "close": "Закрыть",
+    "closeLabel": "Закрыть панель артефактов",
+    "viewList": "Показать список",
+    "viewListLabel": "Показать список артефактов",
+    "previous": "Предыдущий артефакт",
+    "next": "Следующий артефакт",
+    "saveAs": "Сохранить как…",
+    "openExternal": "Открыть в приложении по умолчанию",
+    "delete": "Удалить",
+    "deleteLabel": "Удалить артефакт",
+    "deleteConfirm": "Удалить «{{name}}»? Это действие нельзя отменить.",
+    "deleteSuccess": "Артефакт удалён",
+    "deleteError": "Не удалось удалить артефакт",
+    "loading": "Загрузка артефакта…",
+    "loadingLabel": "Загрузка артефакта",
+    "loadErrorTitle": "Не удалось загрузить артефакт",
+    "noContent": "Содержимое артефакта не найдено.",
+    "retry": "Повторить",
+    "count_one": "{{current}} из {{total}} артефакта",
+    "count_few": "{{current}} из {{total}} артефактов",
+    "count_many": "{{current}} из {{total}} артефактов",
+    "count_other": "{{current}} из {{total}} артефакта",
+    "createdAt": "Создано {{date}}",
+    "listHint": "Выберите «Открыть», чтобы увидеть предпросмотр",
+    "listCount_one": "{{count}} артефакт",
+    "listCount_few": "{{count}} артефакта",
+    "listCount_many": "{{count}} артефактов",
+    "listCount_other": "{{count}} артефакта",
+    "countUnknown_one": "— артефакт",
+    "countUnknown_few": "— артефакта",
+    "countUnknown_many": "— артефактов",
+    "countUnknown_other": "— артефакта",
+    "dockedTooltip": "Разместить панель поверх чата",
+    "overlayTooltip": "Закрепить панель рядом с чатом",
+    "dockDisabledTooltip": "Увеличьте окно, чтобы закрепить панель",
+    "resize": "Изменить размер панели артефактов"
+  },
+  "code": {
+    "toolbar": "Управление кодом",
+    "wrap": "Переносить строки",
+    "noWrap": "Горизонтальная прокрутка",
+    "empty": "Нечего показать.",
+    "lineCount_one": "{{count}} строка",
+    "lineCount_few": "{{count}} строки",
+    "lineCount_many": "{{count}} строк",
+    "lineCount_other": "{{count}} строки"
+  },
+  "csv": {
+    "empty": "Пустой CSV.",
+    "truncated": "Показаны первые {{shown}} из {{total}} строк."
+  },
+  "markdown": {
+    "viewAria": "Режим просмотра Markdown",
+    "document": "Документ",
+    "code": "Код",
+    "previewAria": "Предпросмотр Markdown",
+    "empty": "Пустой Markdown."
+  },
+  "json": {
+    "viewAria": "Режим просмотра JSON",
+    "tree": "Дерево",
+    "code": "Код",
+    "empty": "Пустой JSON.",
+    "noJson": "Нет содержимого JSON для отображения.",
+    "invalid": "Некорректный JSON — показано исходное содержимое.",
+    "treeAria": "Дерево JSON для {{name}}",
+    "treeLabel": "Дерево JSON",
+    "truncated": "Предпросмотр обрезан — JSON слишком большой",
+    "lineCount_one": "{{count}} строка",
+    "lineCount_few": "{{count}} строки",
+    "lineCount_many": "{{count}} строк",
+    "lineCount_other": "{{count}} строки",
+    "items_one": "{{count}} элемент",
+    "items_few": "{{count}} элемента",
+    "items_many": "{{count}} элементов",
+    "items_other": "{{count}} элемента",
+    "keys_one": "{{count}} ключ",
+    "keys_few": "{{count}} ключа",
+    "keys_many": "{{count}} ключей",
+    "keys_other": "{{count}} ключа",
+    "characters_one": "({{count}} символ)",
+    "characters_few": "({{count}} символа)",
+    "characters_many": "({{count}} символов)",
+    "characters_other": "({{count}} символа)",
+    "expand": "Развернуть {{label}}",
+    "collapse": "Свернуть {{label}}"
+  },
+  "archive": {
+    "loading": "Чтение архива…",
+    "empty": "Пустой архив.",
+    "listError": "Не удалось получить список записей архива.",
+    "summaryTitle": "Сводка содержимого",
+    "entriesAria": "Записи архива",
+    "summary_one": "{{count}} файл · {{size}}",
+    "summary_few": "{{count}} файла · {{size}}",
+    "summary_many": "{{count}} файлов · {{size}}",
+    "summary_other": "{{count}} файла · {{size}}",
+    "directorySummary_one": " · {{count}} папка",
+    "directorySummary_few": " · {{count}} папки",
+    "directorySummary_many": " · {{count}} папок",
+    "directorySummary_other": " · {{count}} папки",
+    "showing": "Показаны {{shown}} из {{total}} записей",
+    "files_one": "{{count}} файл",
+    "files_few": "{{count}} файла",
+    "files_many": "{{count}} файлов",
+    "files_other": "{{count}} файла",
+    "folders_one": "{{count}} папка",
+    "folders_few": "{{count}} папки",
+    "folders_many": "{{count}} папок",
+    "folders_other": "{{count}} папки"
+  },
+  "binary": {
+    "saveAs": "Сохранить как…",
+    "open": "Открыть",
+    "retry": "Повторить",
+    "previewUnavailable": "предпросмотр недоступен",
+    "subtitle": "{{kind}} · {{size}}",
+    "subtitleUnavailable": "{{kind}} · {{size}} · предпросмотр недоступен",
+    "subtitleWithFormat": "{{kind}} · {{format}} · {{size}}",
+    "subtitleWithFormatUnavailable": "{{kind}} · {{format}} · {{size}} · предпросмотр недоступен",
+    "readError": "Не удалось прочитать первые байты: {{message}}",
+    "readingBytes": "Чтение первых байт",
+    "readingBytesEllipsis": "Чтение первых байт…",
+    "firstBytesAria": "Первые байты файла",
+    "firstBytes": "Первые {{count}} байт",
+    "totalSize": "всего {{size}}",
+    "hexdumpLabel": "Первые {{count}} байт файла {{name}}"
+  },
+  "hexdump": {
+    "defaultLabel": "Шестнадцатеричный дамп первых байт",
+    "empty": "Нет байтов для отображения."
+  },
+  "audio": {
+    "largeDetail": "Файл слишком большой для встроенного воспроизведения; используйте «Открыть»/«Сохранить».",
+    "fileSizeTitle": "Размер файла",
+    "durationTitle": "Длительность аудио",
+    "durationUnknown": "Длительность —",
+    "playerAria": "Аудиоплеер для {{name}}",
+    "playError": "Не удалось воспроизвести аудио; используйте «Открыть»/«Сохранить».",
+    "localPlayback": "Локальное воспроизведение во встроенном плеере.",
+    "formatFallback": "АУДИО"
+  },
+  "video": {
+    "fileSizeTitle": "Размер файла",
+    "durationTitle": "Длительность видео",
+    "durationUnknown": "Длительность —",
+    "playerAria": "Видеоплеер для {{name}}",
+    "playError": "Не удалось воспроизвести видео; используйте «Открыть»/«Сохранить».",
+    "formatFallback": "ВИДЕО"
+  },
+  "image": {
+    "toolbarAria": "Управление изображением",
+    "stageAria": "Просмотр изображения",
+    "zoomOut": "Уменьшить",
+    "zoomIn": "Увеличить",
+    "dimensionsTitle": "Размеры изображения в пикселях",
+    "fit": "Вписать в окно",
+    "actual": "Фактический размер",
+    "loading": "Загрузка изображения…",
+    "noData": "У изображения нет данных для отображения.",
+    "decodeError": "Не удалось декодировать изображение.",
+    "svgNotRecognized": "Разметка не распознана как SVG; показана как текст.",
+    "svgToolbarAria": "Управление SVG",
+    "svgStageAria": "Просмотр SVG"
+  },
+  "pdf": {
+    "noData": "В этом PDF отсутствуют данные, необходимые для предпросмотра.",
+    "renderErrorTitle": "Не удалось отобразить PDF",
+    "retry": "Повторить",
+    "toolbarAria": "Управление PDF",
+    "previousPage": "Предыдущая страница",
+    "nextPage": "Следующая страница",
+    "pageStatus": "Страница {{page}} из {{total}}",
+    "loadingShort": "Загрузка…",
+    "zoomOut": "Уменьшить",
+    "zoomIn": "Увеличить",
+    "rendering": "Отображение страницы",
+    "previewAria": "Предпросмотр PDF",
+    "loading": "Загрузка PDF",
+    "loadingEllipsis": "Загрузка PDF…",
+    "canvasAria": "Страница {{page}} из {{total}} PDF {{name}}",
+    "pageRenderError": "Не удалось отобразить эту страницу.",
+    "cancelled": "Отображение PDF отменено.",
+    "decodeEmpty": "PDF без данных для отображения."
+  },
+  "docx": {
+    "loading": "Загрузка документа…"
+  },
+  "xlsx": {
+    "loading": "Загрузка таблицы…",
+    "empty": "Пустая таблица.",
+    "noRows": "Нет строк с данными.",
+    "truncated": "Предпросмотр обрезан: показана только часть строк этой таблицы.",
+    "noSheets": "В таблице нет листов для отображения.",
+    "tabsAria": "Листы в файле",
+    "sheetDefault": "Лист {{index}}"
+  },
+  "pptx": {
+    "loading": "Загрузка презентации…",
+    "empty": "В презентации нет слайдов для отображения.",
+    "slide": "Слайд {{position}}",
+    "withNotes": "с заметками",
+    "slideNoText": "Слайд без текста",
+    "notes": "Заметки докладчика:",
+    "simplified": "Упрощённый предпросмотр: показан текст слайдов без исходного макета и темы.",
+    "slidesAria": "Слайды презентации"
+  }
+}

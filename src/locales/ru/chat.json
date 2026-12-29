@@ -1,0 +1,649 @@
+{
+  "queue": {
+    "aria": "Очередь сообщений",
+    "sendNow": "Отправить сейчас",
+    "remove": "Убрать из очереди",
+    "attachments": "Вложений: {{count}}",
+    "more": "+{{count}} сообщений"
+  },
+  "system": {
+    "fallback": "Основная модель {{from}} была недоступна — продолжаю с резервной {{to}}."
+  },
+  "turnError": {
+    "planLimit": {
+      "title": "Достигнут лимит использования",
+      "body": "Лимит может относиться к тарифу или к этому приложению.",
+      "manageUsage": "Управлять использованием"
+    },
+    "planNotEligible": {
+      "title": "Использование тарифа недоступно",
+      "body": "У вашего аккаунта или рабочей области нет доступа к тарифу ChatGPT. Используйте API-ключ или другой аккаунт."
+    },
+    "authRequired": {
+      "title": "Требуются учётные данные",
+      "body": "Переподключите провайдера, чтобы продолжить отправку сообщений."
+    },
+    "credits": {
+      "title": "Недостаточно кредитов",
+      "body": "Квоты кредитов ZylaraAI недостаточно для этого запроса. Пополните кредиты или оформите подписку на месячный тариф, чтобы продолжить.",
+      "buy": "Купить кредиты"
+    },
+    "quota": {
+      "title": "Достигнута месячная квота",
+      "body": "Месячный лимит кредитов ZylaraAI исчерпан. Увеличьте лимит в разделе «Настройки → ZylaraAI» или дождитесь следующего периода.",
+      "adjust": "Изменить квоту"
+    },
+    "openProviders": "Открыть раздел провайдеров",
+    "dismiss": "Скрыть уведомление"
+  },
+  "credentialGate": {
+    "oauth": "Войдите в аккаунт ChatGPT или добавьте API-ключ, чтобы отправлять сообщения.",
+    "apiKey": "Добавьте API-ключ этого провайдера, чтобы отправлять сообщения."
+  },
+  "message": {
+    "copyFailed": "Не удалось скопировать",
+    "editAria": "Редактировать сообщение",
+    "saveAndResend": "Сохранить и отправить снова",
+    "copied": "Сообщение скопировано",
+    "copy": "Копировать сообщение",
+    "edit": "Редактировать сообщение",
+    "generating": "Генерация ответа…",
+    "queued": "Ожидание свободного слота…",
+    "failedTitle": "Не удалось завершить",
+    "failedHint": "Повторите попытку чуть позже.",
+    "attempts": "Не удалось после {{count}} попыток.",
+    "retrying": "Соединение нестабильно · повтор через {{seconds}} с ({{attempt}}/{{maxAttempts}})",
+    "retryAuth": "Обновление сессии и повторная попытка…",
+    "openSettings": "Открыть настройки",
+    "responseCopied": "Ответ скопирован",
+    "copyResponse": "Копировать ответ",
+    "regenerate": "Создать ответ заново",
+    "useful": "Полезный ответ",
+    "notUseful": "Бесполезный ответ",
+    "cancelled": "Отменено",
+    "incomplete": "Остановлено с незавершённой работой",
+    "resume": "Продолжить",
+    "tokens": "{{tokens}} токенов",
+    "tokensAndDuration": "{{tokens}} токенов · {{duration}}"
+  },
+  "loading": {
+    "aria": "Загрузка беседы",
+    "text": "Загрузка беседы…"
+  },
+  "code": {
+    "copyFailed": "Не удалось скопировать код",
+    "copiedAria": "Код скопирован",
+    "copyAria": "Копировать код",
+    "copied": "Скопировано",
+    "copy": "Копировать"
+  },
+  "markdown": {
+    "taskDone": "Готово",
+    "taskPending": "Ожидает",
+    "footnotes": "Примечания",
+    "backref": "Назад к ссылке",
+    "backrefWithId": "Назад к ссылке {{id}}"
+  },
+  "alerts": {
+    "note": "Примечание",
+    "tip": "Совет",
+    "important": "Важно",
+    "warning": "Предупреждение",
+    "caution": "Осторожно"
+  },
+  "image": {
+    "unavailable": "Изображение недоступно",
+    "unavailableWithDescription": "Изображение недоступно: {{description}}"
+  },
+  "sources": {
+    "panelAria": "Панель источников",
+    "title": "Источники",
+    "unpin": "Сделать панель плавающей поверх чата",
+    "pin": "Закрепить панель рядом с чатом",
+    "pinHint": "Увеличьте окно, чтобы закрепить панель",
+    "closeTooltip": "Закрыть",
+    "close": "Закрыть панель источников",
+    "listAria": "Источники беседы",
+    "emptyTitle": "В этой беседе нет источников",
+    "emptyBody": "Когда агент ищет в интернете, источники появляются здесь.",
+    "opensExternally": "Открывается в браузере по умолчанию",
+    "resize": "Изменить размер панели источников",
+    "countOne": "{{count}} источник",
+    "countMany": "{{count}} источников"
+  },
+  "citations": {
+    "openHidden_one": "Открыть {{count}} источник в боковой панели",
+    "openHidden_few": "Открыть {{count}} источника в боковой панели",
+    "openHidden_many": "Открыть {{count}} источников в боковой панели",
+    "openHidden_other": "Открыть {{count}} источника в боковой панели",
+    "hidden_one": "{{count}} источник",
+    "hidden_few": "{{count}} источника",
+    "hidden_many": "{{count}} источников",
+    "hidden_other": "{{count}} источника"
+  },
+  "welcome": {
+    "title": "Чем я могу помочь?",
+    "description": "Задавайте вопросы, ищите, анализируйте документы или создавайте файлы с моделями OpenCode и OpenAI — в том числе в рамках вашего тарифа ChatGPT.",
+    "suggestionsLabel": "Предложения",
+    "suggestions": {
+      "document": {
+        "title": "Проанализировать документ",
+        "description": "Кратко изложите содержимое PDF, DOCX или таблицы и выделите ключевые моменты.",
+        "prompt": "Проанализируй вложенный документ и кратко изложи ключевые моменты."
+      },
+      "web": {
+        "title": "Найти в интернете",
+        "description": "Найдите актуальную информацию и укажите источники.",
+        "prompt": "Найди в интернете последние новости о "
+      },
+      "file": {
+        "title": "Создать файл",
+        "description": "Создайте артефакт в формате Markdown, HTML, CSV или в виде кода.",
+        "prompt": "Создай файл в формате Markdown с содержанием: "
+      },
+      "code": {
+        "title": "Объяснить код",
+        "description": "Разберитесь во фрагменте кода или найдите причину ошибки.",
+        "prompt": "Объясни, что делает приведённый ниже код, и предложи улучшения:\n\n```\n\n```"
+      }
+    },
+    "commands": "Команды",
+    "sidebar": "Боковая панель",
+    "send": "Отправить"
+  },
+  "modelSwitch": {
+    "label": "Модель изменена на {{model}}",
+    "labelWithProvider": "Модель изменена на {{model}} · {{provider}}"
+  },
+  "goalRound": {
+    "text": "Продолжение цели",
+    "label": "Продолжение цели — раунд выполняется",
+    "labelWithTime": "Продолжение цели — {{when}}"
+  },
+  "compaction": {
+    "active": "Сжатие контекста…",
+    "activeAria": "Сжатие контекста",
+    "activeHint": "Краткое изложение старых сообщений, чтобы освободить место",
+    "done": "Контекст сжат",
+    "messages_one": "Сжато {{count}} сообщение",
+    "messages_few": "Сжато {{count}} сообщения",
+    "messages_many": "Сжато {{count}} сообщений",
+    "messages_other": "Сжато {{count}} сообщения",
+    "tokensFreed": "Освобождено ~{{tokens}} токенов",
+    "ariaDone": "Контекст сжат — {{summary}}",
+    "method": {
+      "local": "Локальное сжатие",
+      "provider": "Сжатие провайдером"
+    },
+    "fallback": "Локальный резервный вариант после сбоя провайдера",
+    "failed": "Не удалось сжать контекст",
+    "failedHint": "Агент продолжит с полной историей",
+    "failedHintIdle": "История не изменена",
+    "failedAria": "Не удалось сжать контекст: {{message}}"
+  },
+  "trace": {
+    "thought": "Размышление",
+    "reasoning": "Рассуждение",
+    "labelWithDuration": "{{label}} {{duration}}",
+    "toolsRunning": "Выполнение инструментов…",
+    "thinking": "Размышление…",
+    "workedFor": "Работал {{duration}}",
+    "workingFor": "Работает {{duration}}",
+    "thoughtFor": "Размышлял {{duration}}",
+    "steps_one": "{{count}} шаг",
+    "steps_few": "{{count}} шага",
+    "steps_many": "{{count}} шагов",
+    "steps_other": "{{count}} шага",
+    "worked": "Работал",
+    "reasoned": "Рассуждал",
+    "working": "Работает…",
+    "progressUpdates": "Обновления выполнения агента",
+    "sourcesAria": "Источники: {{domains}}",
+    "openPageAria": "Открыть {{title}} в браузере",
+    "toolLabel": "{{verb}} {{detail}}",
+    "toolLabelPlain": "{{verb}}",
+    "summary": {
+      "commands_one": "выполнил {{count}} команду",
+      "commands_few": "выполнил {{count}} команды",
+      "commands_many": "выполнил {{count}} команд",
+      "commands_other": "выполнил {{count}} команды",
+      "reads_one": "прочитал {{count}} файл",
+      "reads_few": "прочитал {{count}} файла",
+      "reads_many": "прочитал {{count}} файлов",
+      "reads_other": "прочитал {{count}} файла",
+      "searches_one": "искал {{count}} раз",
+      "searches_few": "искал {{count}} раза",
+      "searches_many": "искал {{count}} раз",
+      "searches_other": "искал {{count}} раза",
+      "other_one": "использовал {{count}} другой инструмент",
+      "other_few": "использовал {{count}} других инструмента",
+      "other_many": "использовал {{count}} других инструментов",
+      "other_other": "использовал {{count}} других инструмента"
+    },
+    "families": {
+      "shell": "Оболочка",
+      "checks": "Проверки",
+      "read": "Чтение",
+      "list": "Просмотр",
+      "search": "Поиск",
+      "edit": "Правка",
+      "tasks": "Задачи",
+      "plan": "План",
+      "question": "Вопрос",
+      "subagent": "Субагент",
+      "jobs": "Задания",
+      "git": "Git",
+      "goal": "Цель",
+      "ui": "UI",
+      "web": "Поиск в интернете",
+      "pages": "Страницы",
+      "files": "Файлы",
+      "code": "Код",
+      "skills": "Навыки",
+      "artifacts": "Артефакты",
+      "composio": "Composio",
+      "mcp": "MCP"
+    },
+    "activity": {
+      "run_command": "Выполнение команд",
+      "run_checks": "Выполнение проверок",
+      "read_file": "Чтение файлов",
+      "read_tool_output": "Чтение вывода инструмента",
+      "list_dir": "Просмотр файлов",
+      "search_files": "Поиск файлов",
+      "search_text": "Поиск по коду",
+      "write_file": "Создание файлов",
+      "edit_file": "Редактирование файлов",
+      "todo_write": "Обновление задач",
+      "submit_plan": "Отправка плана",
+      "ask_user": "Ожидание ответа пользователя",
+      "task": "Делегирование субагенту",
+      "job_list": "Проверка заданий",
+      "job_output": "Чтение вывода задания",
+      "job_kill": "Остановка задания",
+      "git_status": "Проверка git",
+      "git_diff": "Чтение git-диффа",
+      "git_log": "Проверка истории git",
+      "goal": "Обновление цели",
+      "validate_ui": "Проверка UI",
+      "web_search": "Поиск в интернете",
+      "fetch_url": "Чтение страниц",
+      "create_file": "Создание файлов",
+      "run_code": "Выполнение кода",
+      "list_skills": "Проверка навыков",
+      "read_skill": "Чтение навыка",
+      "list_artifacts": "Проверка артефактов",
+      "read_artifact": "Чтение артефакта",
+      "composio__search": "Поиск инструментов Composio",
+      "composio__schemas": "Чтение схем инструментов Composio",
+      "composio__multi_execute": "Выполнение действий Composio",
+      "composio__connections": "Проверка подключений Composio",
+      "composio__wait": "Ожидание подключения Composio",
+      "mcp": "Вызов инструмента MCP {{tool}} на {{server}}",
+      "mcp_manage": "Настройка серверов MCP",
+      "fallback": "Используется: {{family}}"
+    },
+    "analyzing": "Анализ запроса",
+    "subagentKind": {
+      "review": "проверочную",
+      "general": "общую",
+      "explore": "исследовательскую",
+      "worker": "рабочую"
+    },
+    "group": {
+      "web_search": {
+        "running": "Поиск в интернете…",
+        "found_one": "Найдена {{count}} веб-страница",
+        "found_few": "Найдено {{count}} веб-страницы",
+        "found_many": "Найдено {{count}} веб-страниц",
+        "found_other": "Найдено {{count}} веб-страницы",
+        "failed": "Не удалось выполнить поиск в интернете",
+        "empty": "Ничего не найдено"
+      },
+      "fetch_url": {
+        "running_one": "Чтение {{count}} страницы…",
+        "running_few": "Чтение {{count}} страниц…",
+        "running_many": "Чтение {{count}} страниц…",
+        "running_other": "Чтение {{count}} страницы…",
+        "read_one": "Прочитана {{count}} страница",
+        "read_few": "Прочитано {{count}} страницы",
+        "read_many": "Прочитано {{count}} страниц",
+        "read_other": "Прочитано {{count}} страницы",
+        "failed_one": "Не удалось прочитать страницу",
+        "failed_few": "Не удалось прочитать страницы",
+        "failed_many": "Не удалось прочитать страницы",
+        "failed_other": "Не удалось прочитать страницы"
+      },
+      "create_file": {
+        "running_one": "Создание {{count}} файла…",
+        "running_few": "Создание {{count}} файлов…",
+        "running_many": "Создание {{count}} файлов…",
+        "running_other": "Создание {{count}} файла…",
+        "created_one": "Создан {{count}} файл",
+        "created_few": "Создано {{count}} файла",
+        "created_many": "Создано {{count}} файлов",
+        "created_other": "Создано {{count}} файла",
+        "failed": "Не удалось создать файл"
+      },
+      "validate_ui": {
+        "running": "Проверка UI…",
+        "failed": "Проверка UI не пройдена",
+        "done_one": "UI проверен",
+        "done_few": "UI проверен {{count}} раза",
+        "done_many": "UI проверен {{count}} раз",
+        "done_other": "UI проверен {{count}} раза"
+      },
+      "run_code": {
+        "running": "Выполнение кода…",
+        "failed": "Не удалось выполнить код",
+        "done": "Код выполнен",
+        "doneWithDetail": "Код выполнен · {{detail}}"
+      },
+      "list_skills": {
+        "running": "Проверка навыков…",
+        "failed": "Не удалось получить список навыков",
+        "done": "Доступные навыки проверены"
+      },
+      "read_skill": {
+        "runningNamed": "Чтение навыка {{name}}…",
+        "runningMany": "Чтение {{count}} навыков…",
+        "running": "Чтение навыка…",
+        "doneNamed": "Навык {{name}} прочитан",
+        "doneMany": "Прочитано {{count}} навыков",
+        "done": "Навык прочитан",
+        "failed": "Не удалось прочитать навык"
+      },
+      "list_artifacts": {
+        "running": "Поиск по артефактам…",
+        "failed": "Не удалось выполнить поиск по артефактам",
+        "done": "Артефакты проверены",
+        "empty": "Артефакты не найдены",
+        "found_one": "Найден {{count}} артефакт",
+        "found_few": "Найдено {{count}} артефакта",
+        "found_many": "Найдено {{count}} артефактов",
+        "found_other": "Найдено {{count}} артефакта"
+      },
+      "read_artifact": {
+        "runningNamed": "Чтение артефакта {{name}}…",
+        "runningMany": "Чтение {{count}} артефактов…",
+        "running": "Чтение артефакта…",
+        "doneNamed": "Артефакт {{name}} прочитан",
+        "doneMany": "Прочитано {{count}} артефактов",
+        "done": "Артефакт прочитан",
+        "failed": "Не удалось прочитать артефакт"
+      },
+      "default": {
+        "running": "Выполнение {{name}}…",
+        "failed": "Не удалось выполнить {{name}}",
+        "done_one": "Выполнено: {{name}}",
+        "done_few": "Выполнено: {{name}} ({{count}} раза)",
+        "done_many": "Выполнено: {{name}} ({{count}} раз)",
+        "done_other": "Выполнено: {{name}} ({{count}} раза)"
+      },
+      "list_dir": {
+        "runningPath": "Просмотр {{path}}…",
+        "running": "Просмотр папки…",
+        "failedPath": "Не удалось просмотреть {{path}}",
+        "failed": "Не удалось просмотреть папку",
+        "donePath": "Просмотрено: {{path}}",
+        "done": "Содержимое папки показано"
+      },
+      "search_text": {
+        "runningPattern": "Поиск «{{pattern}}»…",
+        "running": "Поиск в рабочей области…",
+        "failed": "Не удалось выполнить поиск в рабочей области",
+        "donePattern": "Поиск «{{pattern}}» выполнен",
+        "done": "Поиск в рабочей области выполнен"
+      },
+      "read_file": {
+        "runningPath": "Чтение {{path}}…",
+        "running": "Чтение файлов…",
+        "failedPath": "Не удалось прочитать {{path}}",
+        "failed": "Не удалось прочитать файлы",
+        "done_one": "Прочитан {{path}}",
+        "done_few": "Прочитано {{count}} файла",
+        "done_many": "Прочитано {{count}} файлов",
+        "done_other": "Прочитано {{count}} файлов",
+        "done": "Файл прочитан"
+      },
+      "write_file": {
+        "runningPath": "Запись {{path}}…",
+        "running": "Запись файлов…",
+        "failedPath": "Не удалось записать {{path}}",
+        "failed": "Не удалось записать файлы",
+        "done_one": "Изменён {{path}}",
+        "done_few": "Изменено {{count}} файла",
+        "done_many": "Изменено {{count}} файлов",
+        "done_other": "Изменено {{count}} файлов",
+        "done": "Файл изменён"
+      },
+      "run_command": {
+        "runningCommand": "Выполнение {{command}}…",
+        "running": "Выполнение команды…",
+        "failedCommand": "Сбой команды: {{command}}",
+        "failed": "Команда завершилась с ошибкой",
+        "doneCommand": "Выполнено: {{command}}",
+        "done": "Команда выполнена"
+      },
+      "run_checks": {
+        "running": "Выполнение проверок…",
+        "failed": "Проверки не пройдены",
+        "done": "Проверки выполнены"
+      },
+      "todo_write": {
+        "running": "Обновление задач…",
+        "failed": "Не удалось обновить задачи",
+        "done": "Задачи обновлены"
+      },
+      "submit_plan": {
+        "running": "Отправка плана на проверку…",
+        "failedFeedback": "План не одобрен",
+        "failed": "Не удалось отправить план",
+        "approved": "План одобрен",
+        "reviewingFeedback": "План доработан",
+        "reviewing": "План отправлен на проверку",
+        "proposed": "План предложен"
+      },
+      "goal": {
+        "running": "Обновление цели…",
+        "failed": "Не удалось обновить цель",
+        "completed": "Цель достигнута",
+        "blocked": "Цель заблокирована",
+        "paused": "Цель приостановлена",
+        "progressed": "Прогресс по цели"
+      },
+      "ask_user": {
+        "running": "Ожидание ответа пользователя…",
+        "failed": "Вопрос не завершён",
+        "done": "Вопрос задан пользователю"
+      },
+      "task": {
+        "running": "Делегирование субагенту…",
+        "failed": "Сбой субагента",
+        "done": "Делегировал субагенту {{kind}} задачу"
+      },
+      "job_list": {
+        "running": "Проверка заданий…",
+        "failed": "Не удалось проверить задание",
+        "kill": "Задание остановлено",
+        "output": "Вывод задания прочитан",
+        "list": "Задания показаны"
+      },
+      "git_status": {
+        "running": "Проверка git…",
+        "failed": "Команда git завершилась с ошибкой",
+        "diff": "Дифф git просмотрен",
+        "log": "История git проверена",
+        "status": "Состояние git проверено"
+      },
+      "read_tool_output": {
+        "running": "Чтение полного вывода…",
+        "failed": "Не удалось прочитать вывод",
+        "done": "Полный вывод инструмента прочитан"
+      }
+    },
+    "verb": {
+      "read": "Прочитал",
+      "list": "Показал",
+      "search": "Нашёл",
+      "created": "Создал",
+      "deleted": "Удалил",
+      "renamed": "Переименовал",
+      "changed": "Изменил",
+      "command": "Выполнил",
+      "checksFailed": "Проверки не пройдены",
+      "checksDone": "Проверки выполнены",
+      "todoFailed": "Не удалось обновить задачи",
+      "todoDone": "Задачи обновлены",
+      "goalFailed": "Не удалось обновить цель",
+      "goalCompleted": "Цель достигнута",
+      "goalBlocked": "Цель заблокирована",
+      "goalPaused": "Цель приостановлена",
+      "goalProgressed": "Прогресс по цели",
+      "planNotApproved": "План не одобрен",
+      "planFailed": "Не удалось отправить план",
+      "planApproved": "План одобрен",
+      "planRevised": "План доработан",
+      "planSentForReview": "План отправлен на проверку",
+      "planProposed": "План предложен",
+      "askFailed": "Вопрос не завершён",
+      "askRunning": "Ожидание ответа пользователя",
+      "askDone": "Вопрос задан пользователю",
+      "taskFailed": "Сбой субагента",
+      "taskDone": "Делегировал субагенту {{kind}} задачу",
+      "jobsFailed": "Не удалось проверить задания",
+      "jobsDone": "Задания показаны",
+      "jobOutputFailed": "Не удалось прочитать вывод задания",
+      "jobOutputDone": "Вывод задания прочитан",
+      "jobKillFailed": "Не удалось остановить задание",
+      "jobKillDone": "Задание остановлено",
+      "gitStatusFailed": "Не удалось проверить состояние git",
+      "gitStatusDone": "Состояние git проверено",
+      "gitDiffFailed": "Не удалось получить дифф git",
+      "gitDiffDone": "Дифф git просмотрен",
+      "gitLogFailed": "Не удалось прочитать историю git",
+      "gitLogDone": "История git проверена",
+      "readOutputFailed": "Не удалось прочитать полный вывод",
+      "readOutputDone": "Полный вывод инструмента прочитан",
+      "uiFailed": "Проверка UI не пройдена",
+      "uiDone": "UI проверен",
+      "composioSearchDone": "Поиск инструментов Composio выполнен",
+      "composioSearchFailed": "Сбой поиска инструментов Composio",
+      "composioSchemasDone": "Схемы инструментов Composio прочитаны",
+      "composioSchemasFailed": "Не удалось прочитать схемы инструментов Composio",
+      "composioExecuteDone": "Действия Composio выполнены",
+      "composioExecuteFailed": "Сбой действий Composio",
+      "composioConnectInitiated": "Начато подключение",
+      "composioConnectDone": "Подключено",
+      "composioConnectFailed": "Ошибка подключения",
+      "composioWaitDone": "Ожидание подключения завершено",
+      "composioWaitFailed": "Время ожидания подключения истекло",
+      "agentUpdated": "Агент изменён",
+      "agentUpdateFailed": "Не удалось изменить агента",
+      "mcpDone": "MCP",
+      "mcpFailed": "Сбой MCP",
+      "mcpConfigured": "Сервер MCP настроен",
+      "mcpConfigureFailed": "Не удалось настроить сервер MCP",
+      "mcpTested": "Сервер MCP проверен",
+      "mcpTestFailed": "Проверка сервера MCP не пройдена",
+      "mcpRemoved": "Сервер MCP удалён",
+      "mcpRemoveFailed": "Не удалось удалить сервер MCP",
+      "mcpListed": "Серверы MCP показаны",
+      "mcpManageFailed": "Сбой управления MCP",
+      "defaultFailed": "Не удалось выполнить {{name}}",
+      "defaultDone": "Выполнено: {{name}}"
+    }
+  },
+  "tool": {
+    "copyOutputFailed": "Не удалось скопировать вывод",
+    "outputFailed": "Вывод (ошибка)",
+    "output": "Вывод",
+    "copyOutput": "Копировать вывод",
+    "imageUnavailable": "Изображение недоступно",
+    "openScreenshot": "Открыть скриншот {{index}}",
+    "screenshotAlt": "Скриншот, полученный от инструмента ({{index}})",
+    "statusLive": "выполняется",
+    "statusDone": "готово",
+    "statusError": "ошибка",
+    "statusCancelled": "отменено",
+    "steps_one": "{{count}} шаг",
+    "steps_few": "{{count}} шага",
+    "steps_many": "{{count}} шагов",
+    "steps_other": "{{count}} шага",
+    "tokens": "{{tokens}} токенов",
+    "effort": "Усилие: {{effort}}",
+    "openChat": "Открыть чат",
+    "subagentDefault": "Субагент",
+    "subagentAlreadyOpen": "Этот субагент уже открыт во вкладке."
+  },
+  "toasts": {
+    "approvalNeeded": "Требуется одобрение",
+    "agentQuestion": "Агент задал вопрос",
+    "agentThreadFallback": "Поток агента",
+    "agentFallback": "Агент",
+    "acpNotice": "Уведомление агента: {{title}}",
+    "acpPlan": "План агента обновлён",
+    "acpCompaction": "Агент сжал сессию",
+    "agentFinished": "{{agent}} завершил ответ",
+    "responseFailed": "Сбой ответа",
+    "responseError": "Ответ завершился ошибкой",
+    "threadBusy": "Поток занят",
+    "threadBusyHint": "Сообщение возвращено в очередь; продолжите, когда завершится текущий ход.",
+    "goalRoundFailed": "Не удалось запустить раунд цели",
+    "messageFailed": "Не удалось завершить сообщение",
+    "resumeFailed": "Не удалось продолжить этот ход",
+    "turnCancelled": "Ход отменён",
+    "turnLost": "Ход завершился без результата",
+    "queuePaused": "Очередь на паузе: восстановите агента, чтобы продолжить",
+    "interruptFailed": "Не удалось прервать текущий ответ",
+    "selectAgentToStart": "Выберите агента, чтобы начать беседу",
+    "createConversationFailed": "Не удалось создать беседу",
+    "deleteFailed": "Не удалось удалить",
+    "renameFailed": "Не удалось переименовать",
+    "mainConversationPinned": "Основная беседа остаётся закреплённой.",
+    "pinFailed": "Не удалось закрепить",
+    "reorderFailed": "Не удалось изменить порядок бесед",
+    "selectAgentForModel": "Выберите агента, чтобы сменить модель",
+    "agentModelUpdated": "Модель агента обновлена",
+    "sessionModelChanged": "Модель сессии изменена",
+    "nextResponsesModel": "Следующие ответы будут использовать модель {{model}}.",
+    "changeModelFailed": "Не удалось сменить модель",
+    "changeReasoningFailed": "Не удалось сменить режим рассуждения",
+    "attachImportFailed": "Не удалось импортировать вложение",
+    "pasteAttachmentFailed": "Не удалось вставить вложение",
+    "waitForResponse": "Дождитесь завершения текущего ответа",
+    "queueFull": "Очередь заполнена",
+    "queueFullHint": "В этом потоке уже {{count}} сообщений в очереди. Дождитесь или очистите очередь.",
+    "messageQueued": "Сообщение добавлено в очередь",
+    "messageQueuedHint": "Оно будет отправлено после завершения текущего ответа.",
+    "connectCredential": "Подключите учётные данные, чтобы отправить сообщение",
+    "connectCredentialGoal": "Подключите учётные данные, чтобы продолжить работу над целью",
+    "connectCredentialOauth": "Войдите в ChatGPT (Настройки → Провайдеры) или добавьте API-ключ.",
+    "connectCredentialApiKey": "Добавьте API-ключ этого провайдера в разделе «Настройки → Провайдеры».",
+    "goalRoundNotRegenerable": "Раунд цели нельзя создать заново",
+    "goalRoundNotRegenerableHint": "Используйте «Новый раунд» в цели, чтобы продолжить работу.",
+    "regenerateFailed": "Не удалось создать заново",
+    "editFailed": "Не удалось изменить"
+  },
+  "modelLock": {
+    "locked": {
+      "title": "Модель заблокирована в этой беседе",
+      "description": "Модель нельзя изменить после начала беседы. Настройте режим размышления кнопкой ✦."
+    },
+    "streaming": {
+      "title": "Дождитесь завершения текущего ответа",
+      "description": "Смена модели станет доступна после завершения текущего ответа."
+    }
+  },
+  "errors": {
+    "agentMissing": "агент больше не существует",
+    "agentRequiredBeforeSend": "Выберите агента перед отправкой сообщения."
+  },
+  "chatView": {
+    "jumpToLatest": "Перейти к концу беседы"
+  },
+  "artifacts": {
+    "viewAll": "Показать все ({{count}})",
+    "viewAllAria": "Показать все созданные артефакты ({{count}})"
+  }
+}

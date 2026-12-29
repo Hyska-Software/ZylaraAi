@@ -1165,6 +1165,7 @@ mod tests {
         assert!(prompt_for_locale("es").contains("**Spanish**"));
         assert!(prompt_for_locale("zh-CN").contains("**Simplified Chinese**"));
         assert!(prompt_for_locale("fr").contains("**French**"));
+        assert!(prompt_for_locale("ru").contains("**Russian**"));
         // Unknown locale falls back to the English default.
         assert!(prompt_for_locale("xx").contains("**English**"));
     }

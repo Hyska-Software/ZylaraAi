@@ -46,6 +46,14 @@ export const SUPPORTED_LANGUAGES = [
     promptName: 'French',
     direction: 'ltr',
   },
+  {
+    code: 'ru',
+    nativeName: 'Русский',
+    englishName: 'Russian',
+    intlLocale: 'ru',
+    promptName: 'Russian',
+    direction: 'ltr',
+  },
 ] as const;
 
 export type AppLocale = (typeof SUPPORTED_LANGUAGES)[number]['code'];

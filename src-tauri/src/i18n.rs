@@ -54,6 +54,12 @@ pub const LANGUAGES: &[LanguageMeta] = &[
         date_pattern: "%d/%m/%Y %H:%M",
         accept_language: "fr;q=0.9,en;q=0.5",
     },
+    LanguageMeta {
+        code: "ru",
+        prompt_name: "Russian",
+        date_pattern: "%d.%m.%Y %H:%M",
+        accept_language: "ru;q=0.9,en;q=0.5",
+    },
 ];
 
 pub fn supported_languages() -> impl Iterator<Item = &'static str> {
@@ -168,6 +174,12 @@ static FR_CATALOG: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
         include_str!("../locales/fr/tools.json"),
     ])
 });
+static RU_CATALOG: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+    parse_catalogs(&[
+        include_str!("../locales/ru.json"),
+        include_str!("../locales/ru/tools.json"),
+    ])
+});
 
 fn catalog(language: &str) -> &'static HashMap<String, String> {
     match normalize_language(language) {
@@ -175,6 +187,7 @@ fn catalog(language: &str) -> &'static HashMap<String, String> {
         "es" => &ES_CATALOG,
         "zh-CN" => &ZH_CATALOG,
         "fr" => &FR_CATALOG,
+        "ru" => &RU_CATALOG,
         _ => &EN_CATALOG,
     }
 }
@@ -255,6 +268,7 @@ mod tests {
             include_str!("../locales/es.json"),
             include_str!("../locales/zh-CN.json"),
             include_str!("../locales/fr.json"),
+            include_str!("../locales/ru.json"),
         ] {
             assert_eq!(en, keys(raw));
         }
@@ -280,6 +294,7 @@ mod tests {
             ("es", include_str!("../locales/es.json")),
             ("zh-CN", include_str!("../locales/zh-CN.json")),
             ("fr", include_str!("../locales/fr.json")),
+            ("ru", include_str!("../locales/ru.json")),
         ] {
             let catalog = parse_catalog(raw);
             for (key, value) in &en {
@@ -300,6 +315,7 @@ mod tests {
         assert_eq!(normalize_language("pt-BR"), "pt-BR");
         assert_eq!(normalize_language("zh-CN"), "zh-CN");
         assert_eq!(normalize_language("fr"), "fr");
+        assert_eq!(normalize_language("ru"), "ru");
     }
 
     #[test]
@@ -319,6 +335,10 @@ mod tests {
         assert_eq!(
             translate_for("fr", "common.defaultConversationTitle", &[]),
             "Nouvelle conversation"
+        );
+        assert_eq!(
+            translate_for("ru", "common.defaultConversationTitle", &[]),
+            "Новый чат"
         );
         assert_eq!(translate_for("xx", "missing.key", &[]), "missing.key");
     }

@@ -347,15 +347,16 @@ describe('GeneralTab — layouts visíveis', () => {
 
 
 describe('GeneralTab — interface language', () => {
-  it('offers the five languages and persists the chosen locale', async () => {
+  it('offers the six languages and persists the chosen locale', async () => {
     render(<GeneralTab />);
 
     const select = screen.getByRole('combobox', {
       name: 'Idioma da interface',
     }) as HTMLSelectElement;
-    expect([...select.options].map((option) => option.value)).toEqual(['en', 'pt-BR', 'es', 'zh-CN', 'fr']);
+    expect([...select.options].map((option) => option.value)).toEqual(['en', 'pt-BR', 'es', 'zh-CN', 'fr', 'ru']);
     expect(screen.getByRole('option', { name: '简体中文' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Français' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Русский' })).toBeTruthy();
 
     fireEvent.change(select, { target: { value: 'es' } });
 
@@ -384,6 +385,15 @@ describe('GeneralTab — interface language', () => {
     });
     expect(i18n.language).toBe('fr');
     expect(document.documentElement.lang).toBe('fr');
+
+    fireEvent.change(select, { target: { value: 'ru' } });
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ locale: 'ru' }),
+      );
+    });
+    expect(i18n.language).toBe('ru');
+    expect(document.documentElement.lang).toBe('ru');
   });
 });
 

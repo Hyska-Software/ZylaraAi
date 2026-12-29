@@ -1622,7 +1622,7 @@ impl PluginManager {
             let mut locales = BTreeMap::new();
             for dir in &plugin.manifest.contributes.locales {
                 let path = plugin.root.join(dir);
-                for locale in ["en", "pt-BR", "es", "zh-CN", "fr"] {
+                for locale in ["en", "pt-BR", "es", "zh-CN", "fr", "ru"] {
                     let file = path.join(format!("{locale}.json"));
                     let Ok(raw) = std::fs::read(&file) else {
                         continue;

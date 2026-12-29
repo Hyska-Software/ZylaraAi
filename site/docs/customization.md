@@ -12,7 +12,7 @@ Appearance settings are split between **General** (behaviour and basics), **Them
 | --- | --- | --- |
 | Theme | **Settings → General → Theme** | **Light**, **Dark**, **System** |
 | Text size | **Settings → General → Text size** | 90% to 115%, in 5% steps |
-| Language | **Settings → General → Language** | English (default), Português (Brasil), Español, 简体中文, Français |
+| Language | **Settings → General → Language** | English (default), Português (Brasil), Español, 简体中文, Français, Русский |
 | Reduce motion | **Settings → General → Reduce motion** | Disables transitions and animations |
 | Layouts | **Settings → General → Layouts** | Shows or hides Chat, Code and Agents |
 

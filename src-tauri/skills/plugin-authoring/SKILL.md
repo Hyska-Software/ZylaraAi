@@ -100,7 +100,7 @@ and explicit consent. Never mark a plugin trusted for convenience.
 ```
 manifest.json
 README.md
-locales/en.json  locales/pt-BR.json  locales/es.json  locales/zh-CN.json  locales/fr.json
+locales/en.json  locales/pt-BR.json  locales/es.json  locales/zh-CN.json  locales/fr.json  locales/ru.json
 ui/page.html  ui/panel.html  ui/action.html  ui/toolbar.html
 backend/index.html
 main.js                    # trusted only

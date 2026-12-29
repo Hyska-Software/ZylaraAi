@@ -13,7 +13,7 @@ tabs at the end.
 | Control | Values |
 | --- | --- |
 | **Theme** | **Light**, **Dark**, **System** |
-| **Language** | English (default), Português (Brasil), Español, 简体中文, Français |
+| **Language** | English (default), Português (Brasil), Español, 简体中文, Français, Русский |
 | **Text size** | 90%–115%, in 5% steps |
 | **Layouts** | Show or hide **Chat**, **Code**, **Agents** |
 | **Send with** | `Enter` or `Ctrl/⌘ Enter`; `Shift+Enter` is always a newline |
