@@ -42,6 +42,12 @@ pub const LANGUAGES: &[LanguageMeta] = &[
         date_pattern: "%d/%m/%Y %H:%M",
         accept_language: "es;q=0.9,en;q=0.5",
     },
+    LanguageMeta {
+        code: "zh-CN",
+        prompt_name: "Simplified Chinese",
+        date_pattern: "%Y/%m/%d %H:%M",
+        accept_language: "zh-CN,zh;q=0.9,en;q=0.8",
+    },
 ];
 
 pub fn supported_languages() -> impl Iterator<Item = &'static str> {
@@ -144,11 +150,18 @@ static ES_CATALOG: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
         include_str!("../locales/es/tools.json"),
     ])
 });
+static ZH_CATALOG: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+    parse_catalogs(&[
+        include_str!("../locales/zh-CN.json"),
+        include_str!("../locales/zh-CN/tools.json"),
+    ])
+});
 
 fn catalog(language: &str) -> &'static HashMap<String, String> {
     match normalize_language(language) {
         "pt-BR" => &PT_CATALOG,
         "es" => &ES_CATALOG,
+        "zh-CN" => &ZH_CATALOG,
         _ => &EN_CATALOG,
     }
 }
@@ -227,6 +240,7 @@ mod tests {
         for raw in [
             include_str!("../locales/pt-BR.json"),
             include_str!("../locales/es.json"),
+            include_str!("../locales/zh-CN.json"),
         ] {
             assert_eq!(en, keys(raw));
         }
@@ -250,6 +264,7 @@ mod tests {
         for (code, raw) in [
             ("pt-BR", include_str!("../locales/pt-BR.json")),
             ("es", include_str!("../locales/es.json")),
+            ("zh-CN", include_str!("../locales/zh-CN.json")),
         ] {
             let catalog = parse_catalog(raw);
             for (key, value) in &en {
@@ -268,6 +283,7 @@ mod tests {
         assert_eq!(normalize_language("xx"), "en");
         assert_eq!(normalize_language("es"), "es");
         assert_eq!(normalize_language("pt-BR"), "pt-BR");
+        assert_eq!(normalize_language("zh-CN"), "zh-CN");
     }
 
     #[test]
@@ -279,6 +295,10 @@ mod tests {
         assert_eq!(
             translate_for("es", "common.defaultConversationTitle", &[]),
             "Nuevo chat"
+        );
+        assert_eq!(
+            translate_for("zh-CN", "common.defaultConversationTitle", &[]),
+            "新对话"
         );
         assert_eq!(translate_for("xx", "missing.key", &[]), "missing.key");
     }

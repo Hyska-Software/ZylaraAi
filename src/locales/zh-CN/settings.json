@@ -1,0 +1,1896 @@
+{
+  "general": {
+    "languageAndText": {
+      "title": "语言和文本",
+      "description": "界面语言和文本大小。"
+    },
+    "theme": {
+      "label": "主题",
+      "description": "“跟随系统”会遵循操作系统的偏好设置。",
+      "aria": "界面主题",
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    },
+    "language": {
+      "label": "语言",
+      "description": "界面语言。",
+      "aria": "界面语言"
+    },
+    "fontSize": {
+      "label": "文本大小",
+      "description": "默认大小的 {{percent}}%，影响整个界面。",
+      "aria": "文本大小"
+    },
+    "layouts": {
+      "title": "布局",
+      "description": "选择在标题栏选择器中显示哪些模式。只启用一个布局时该选择器会隐藏；至少会保留一个布局处于启用状态。",
+      "toggleAria": "布局 {{name}}"
+    },
+    "legacyLayout": {
+      "label": "经典布局",
+      "description": "恢复原始的代码与智能体侧边栏，不使用紧凑活动栏。其他布局不受影响。",
+      "aria": "不含紧凑活动栏的经典布局"
+    },
+    "behavior": {
+      "title": "行为",
+      "description": "输入区如何发送并显示消息。"
+    },
+    "sendWith": {
+      "label": "发送快捷键",
+      "description": "Shift+Enter 始终插入换行。",
+      "aria": "发送消息的按键"
+    },
+    "reduceMotion": {
+      "label": "减少动态效果",
+      "description": "禁用变换动画、闪烁效果和较长的过渡。",
+      "aria": "减少动态效果"
+    },
+    "showTokenUsage": {
+      "label": "显示 Token 用量",
+      "description": "在每条回复下方显示 Token 数量和预估费用。",
+      "aria": "显示 Token 用量"
+    },
+    "thinkingCollapsed": {
+      "label": "默认折叠推理",
+      "description": "推理和智能体步骤区块默认收起，流式输出期间不会自行展开。你可以随时展开它。",
+      "aria": "默认折叠推理"
+    },
+    "detailedAgentSteps": {
+      "label": "详细对话步骤",
+      "description": "在对话中显示展开的步骤时间线及每次调用的详细信息，而不是紧凑的可滚动操作列表。",
+      "aria": "详细对话步骤"
+    },
+    "agentStepViewer": {
+      "label": "智能体步骤查看器",
+      "description": "在智能体布局中显示详细的推理和工具时间线。关闭后，智能体布局仅显示工作动画和简短的进度更新。",
+      "aria": "智能体步骤查看器"
+    },
+    "agentBubbleMessages": {
+      "label": "智能体消息气泡",
+      "description": "以紧凑气泡形式显示智能体回复，包含 Markdown、卡片和附件。关闭后使用当前的整宽格式。",
+      "aria": "智能体消息气泡"
+    },
+    "compactContextManager": {
+      "label": "精简上下文管理器",
+      "description": "在上下文面板中仅显示必要行：用量、组成和提示词缓存命中。会话费用保持不变。",
+      "aria": "精简上下文管理器"
+    },
+    "appBehavior": {
+      "title": "应用行为",
+      "description": "窗口关闭时的动效和后台行为。"
+    },
+    "keepInTray": {
+      "label": "在系统托盘中继续运行",
+      "description": "关闭窗口时隐藏 Zylara 而不是退出，因此智能体回合、例行任务和任务会继续运行。可以重新打开窗口，或从托盘图标退出。",
+      "aria": "窗口关闭时在系统托盘中继续运行"
+    }
+  },
+  "terminal": {
+    "appearance": {
+      "title": "终端外观",
+      "description": "代码布局中集成终端的排版。"
+    },
+    "fontFamily": {
+      "label": "字体",
+      "description": "CSS font-family 列表。留空以使用内置的 JetBrains Mono 字体栈。",
+      "placeholder": "JetBrains Mono Variable",
+      "aria": "终端字体"
+    },
+    "fontSize": {
+      "label": "字号",
+      "description": "集成终端的字符大小。",
+      "aria": "终端字号"
+    }
+  },
+  "editor": {
+    "appearance": {
+      "title": "文件查看器",
+      "description": "代码布局中文件和差异视图的排版与配色。"
+    },
+    "reading": {
+      "title": "阅读",
+      "description": "文件和差异视图的行距、行号栏和换行。"
+    },
+    "theme": {
+      "label": "查看器主题",
+      "description": "跟随应用主题，或为文件和差异视图强制使用浅色/深色调色板。",
+      "app": "跟随应用",
+      "light": "浅色",
+      "dark": "深色",
+      "aria": "文件查看器主题"
+    },
+    "fontFamily": {
+      "label": "字体",
+      "description": "CSS font-family 列表。留空以使用内置的 JetBrains Mono 字体栈。",
+      "placeholder": "JetBrains Mono Variable",
+      "aria": "文件查看器字体"
+    },
+    "fontSize": {
+      "label": "字号",
+      "description": "文件和差异视图中的字符大小。",
+      "aria": "文件查看器字号"
+    },
+    "lineHeight": {
+      "label": "行高",
+      "description": "文件和差异视图中行与行之间的间距。",
+      "aria": "文件查看器行高"
+    },
+    "tabSize": {
+      "label": "制表符宽度",
+      "description": "一个制表符显示为多少个空格。",
+      "aria": "文件查看器制表符宽度"
+    },
+    "lineNumbers": {
+      "label": "行号",
+      "description": "在源代码旁显示行号栏。",
+      "aria": "在文件和差异视图中显示行号"
+    },
+    "wrap": {
+      "label": "自动换行",
+      "description": "换行长行而不是水平滚动。也可在编辑器工具栏中切换。",
+      "aria": "在文件视图中换行长行"
+    },
+    "diff": {
+      "title": "文件差异",
+      "description": "点击“更改”选项卡中的某一行时，该文件的差异打开的位置。",
+      "label": "打开文件差异",
+      "aria": "打开文件差异的位置",
+      "tab": "对话选项卡",
+      "panel": "在“更改”中内嵌"
+    },
+    "fontLigatures": {
+      "label": "字体连字",
+      "description": "使用所选字体的编程连字（例如 fi 和 ->）。",
+      "aria": "在编辑器中启用字体连字"
+    },
+    "highlight": {
+      "label": "语法高亮",
+      "description": "按语言为源代码着色。关闭后以纯文本显示，在超大文件上速度更快。",
+      "aria": "在编辑器中高亮语法"
+    },
+    "indentation": {
+      "title": "缩进",
+      "description": "输入时编辑器如何缩进和续行。"
+    },
+    "insertSpaces": {
+      "label": "插入空格",
+      "description": "使用空格而不是制表符缩进。",
+      "aria": "使用空格缩进"
+    },
+    "detectIndentation": {
+      "label": "检测缩进",
+      "description": "读取文件已有的缩进，并在该选项卡中沿用。",
+      "aria": "检测每个文件的缩进"
+    },
+    "autoIndent": {
+      "label": "自动缩进",
+      "description": "按 Enter 时沿用上一行的缩进。",
+      "aria": "在新行中保持缩进"
+    },
+    "autoCloseBrackets": {
+      "label": "自动闭合括号",
+      "description": "输入时自动闭合括号和引号，并跳过闭合字符。",
+      "aria": "自动闭合括号和引号"
+    },
+    "saving": {
+      "title": "保存",
+      "description": "编辑器何时以及如何将文件写回磁盘。"
+    },
+    "autoSave": {
+      "label": "自动保存",
+      "description": "在暂停输入后或窗口失去焦点时自动写入文件。",
+      "aria": "自动保存模式",
+      "off": "关闭",
+      "delay": "暂停后",
+      "blur": "失去焦点时"
+    },
+    "autoSaveDelay": {
+      "label": "自动保存延迟",
+      "description": "自动保存执行前的空闲时间。",
+      "aria": "自动保存延迟"
+    },
+    "trimTrailingWhitespace": {
+      "label": "清除行尾空白",
+      "description": "保存时移除每行末尾的空格和制表符。",
+      "aria": "保存时清除行尾空白"
+    },
+    "insertFinalNewline": {
+      "label": "插入末尾换行",
+      "description": "确保保存的文件以换行结尾。",
+      "aria": "保存时插入末尾换行"
+    },
+    "restore": {
+      "title": "重置",
+      "description": "将所有编辑器偏好恢复为默认值。",
+      "action": "恢复编辑器默认值"
+    }
+  },
+  "trayPrompt": {
+    "title": "让 Zylara 在后台继续运行？",
+    "description": "关闭窗口时，Zylara 可以留在系统托盘中，让后台的智能体工作继续进行。之后可在 设置 → 通用 中更改。",
+    "enable": "在后台继续运行",
+    "disable": "关闭窗口时退出"
+  },
+  "themes": {
+    "mode": {
+      "title": "外观",
+      "description": "选择浅色、深色或跟随系统。主题会同时提供两套调色板。",
+      "label": "模式",
+      "aria": "主题模式"
+    },
+    "radius": {
+      "title": "圆角",
+      "description": "关闭后所有圆角都变为直角，与当前主题无关。",
+      "label": "圆角",
+      "aria": "切换圆角"
+    },
+    "chatExecutionAnimation": {
+      "title": "对话执行动画",
+      "description": "关闭后完全去除运行指示器。输入区外观与空闲时相同。",
+      "label": "回复时播放动画",
+      "aria": "切换对话执行动画"
+    },
+    "library": {
+      "title": "已安装的主题",
+      "description": "主题自带调色板、圆角、字体和壁纸。安装包含 theme.json 清单的 .zip 包即可。"
+    },
+    "builtin": {
+      "name": "Zylara",
+      "description": "Zylara 的默认外观。"
+    },
+    "bundled": {
+      "aurora": "轻盈表面上的冷调青色与靛蓝。",
+      "cursor": "中性灰与来自 Cursor IDE 的 VS Code 蓝色强调色。",
+      "ember": "温暖的琥珀色与赤陶色，带纸张质感。",
+      "grove": "鼠尾草绿与深邃森林色调。",
+      "nebula": "深色宇宙表面上的紫色与薄荷色。",
+      "nocturne": "夜色调色板上的紫罗兰、粉色与薄荷色。",
+      "phosphor": "取自终端的绿色荧光、等宽界面和直角。"
+    },
+    "actions": {
+      "install": "安装主题…",
+      "refresh": "重新加载主题",
+      "openFolder": "打开主题文件夹",
+      "openFolderAria": "打开主题文件夹",
+      "use": "使用",
+      "active": "使用中",
+      "remove": "移除",
+      "removeAria": "移除主题 {{name}}"
+    },
+    "package": {
+      "filter": "主题包",
+      "pickTitle": "选择主题包"
+    },
+    "meta": {
+      "version": "v{{version}}",
+      "by": "作者 {{author}}"
+    },
+    "pluginBadge": "插件",
+    "pluginFrom": "来自 {{name}}",
+    "loading": "正在加载主题…",
+    "empty": "暂无自定义主题。安装 .zip 包即可添加。",
+    "loadFailed": "无法加载已安装的主题。",
+    "retry": "重试",
+    "toasts": {
+      "installed": "主题已安装",
+      "updated": "主题已更新",
+      "installFailed": "无法安装主题",
+      "removed": "主题已移除",
+      "removeFailed": "无法移除主题",
+      "openFolderFailed": "无法打开主题文件夹"
+    },
+    "removeConfirm": {
+      "title": "移除主题？",
+      "body": "要从这台计算机上移除“{{name}}”吗？磁盘上的包文件不受影响。",
+      "ok": "移除"
+    }
+  },
+  "experimental": {
+    "label": "实验性功能",
+    "notice": "这些功能仍在开发中。界面和行为可能会发生变化；是否开启由你决定。",
+    "title": "实验性功能",
+    "description": "开启功能即可试用。关闭后会再次隐藏，但不会删除你的数据。",
+    "badge": "实验性",
+    "empty": "当前没有可用的实验性功能。",
+    "features": {
+      "pluginPlatform": {
+        "label": "插件平台",
+        "description": "安装并运行第三方插件，包括插件提供的界面和工具。第三方包未经 Zylara 审核。"
+      },
+      "reasoningSlider": {
+        "label": "推理滑块",
+        "description": "在模型选择器和输入区中用滑动强度控件替代思考选择器。"
+      },
+      "acpAgents": {
+        "label": "ACP 智能体",
+        "description": "在提供商和模型选择器中显示外部的 Agent Client Protocol 智能体。外部智能体以你的用户权限运行。"
+      },
+      "agentChannels": {
+        "label": "智能体频道",
+        "description": "在智能体布局中显示共享的智能体频道，包括收件箱和消息历史。"
+      }
+    }
+  },
+  "groups": {
+    "appearance": "外观和语言",
+    "assistant": "助手与智能体",
+    "extensions": "扩展",
+    "system": "系统和数据"
+  },
+  "tabs": {
+    "general": "通用",
+    "themes": "主题",
+    "terminal": "终端",
+    "editor": "编辑器",
+    "providers": "提供商",
+    "zylaraAi": "ZylaraAI",
+    "apps": "应用",
+    "model": "模型和上下文",
+    "voice": "语音",
+    "instructions": "指令",
+    "tools": "工具",
+    "mcp": "MCP",
+    "agents": "智能体",
+    "plugins": "插件",
+    "design": "插件界面",
+    "data": "数据",
+    "updates": "更新",
+    "experimental": "实验性功能",
+    "about": "关于"
+  },
+  "mcp": {
+    "servers": {
+      "title": "MCP 服务器",
+      "description": "可供对话、代码和智能体使用的 Model Context Protocol 服务器（本地 stdio 或远程 HTTP）。每个服务器都会以 mcp__<server>__<tool> 的形式公开其工具。",
+      "configPath": "配置文件",
+      "refresh": "刷新连接",
+      "refreshAria": "刷新 MCP 服务器连接",
+      "add": "添加服务器",
+      "viewTools": "查看工具（{{count}}）",
+      "viewToolsAria": "查看可用的 MCP 服务器工具（{{count}}）",
+      "empty": "尚未配置 MCP 服务器",
+      "emptyHint": "添加本地（stdio）或远程（HTTP）服务器，为对话、代码和智能体提供工具。",
+      "loading": "正在加载 MCP 服务器…",
+      "updating": "正在刷新…",
+      "summary": {
+        "noServers": "未配置服务器",
+        "allDisabled": "所有服务器均已禁用",
+        "ready": "所有启用的服务器均已连接",
+        "partial": "{{connected}} / {{total}} 个启用的服务器已连接",
+        "noneConnected": "没有已连接的启用服务器",
+        "refreshing": "正在刷新连接…",
+        "refreshingHint": "正在检查本地进程和远程端点，这可能需要几秒钟。",
+        "lastUpdated": "更新于 {{time}}",
+        "loadFailed": "无法加载状态",
+        "loadFailedHint": "使用“刷新连接”重试。"
+      },
+      "configuredCount_one": "已配置 {{count}} 个服务器",
+      "configuredCount_other": "已配置 {{count}} 个服务器",
+      "toolsAvailable_one": "{{count}} 个可用工具",
+      "toolsAvailable_other": "{{count}} 个可用工具",
+      "hints": {
+        "disabled": "已禁用：不会启动，也不公开任何工具。",
+        "idle": "尚未测试。刷新连接以进行连接。",
+        "authRequired": "登录以授权此服务器并发现其工具。",
+        "errorTitle": "连接失败",
+        "error": "请检查命令、工作目录和凭据，然后使用“刷新连接”。"
+      },
+      "configError": "无法解析 mcp.json：{{error}}。保存服务器前会先将原文件备份到 mcp.json.bak，然后再覆盖。",
+      "status": {
+        "idle": "未测试",
+        "connected": "已连接",
+        "error": "错误",
+        "disabled": "已禁用",
+        "auth_required": "需要登录"
+      },
+      "toolsCount_one": "{{count}} 个工具",
+      "toolsCount_other": "{{count}} 个工具",
+      "envKeys": "环境变量键：{{keys}}",
+      "headerKeys": "请求头键：{{keys}}",
+      "protocol": "协议 {{version}}",
+      "authState": {
+        "none": "无认证",
+        "headers": "自定义请求头",
+        "signed-in": "已登录",
+        "signed-out": "未登录",
+        "reauth-required": "需要登录"
+      },
+      "enableAria": "启用 MCP 服务器 {{name}}",
+      "editAria": "编辑 MCP 服务器 {{name}}",
+      "removeAria": "移除 MCP 服务器 {{name}}",
+      "confirmRemove": "确认移除",
+      "cancel": "取消",
+      "removeConfirmTitle": "移除 {{name}}？",
+      "removeConfirmBody": "该服务器将从 mcp.json 中移除，其已保存的凭据也会被删除。"
+    },
+    "tools": {
+      "title": "可用工具",
+      "description": "已连接的 MCP 服务器公开的工具，按服务器分组。",
+      "empty": "已连接的服务器未公开任何工具。",
+      "emptyNoServers": "添加 MCP 服务器以发现并使用工具。",
+      "emptyAllDisabled": "启用服务器以发现并使用工具。",
+      "emptyRefreshing": "正在从已连接的服务器发现工具…",
+      "emptyNotConnected": "没有任何已连接的服务器公开工具。请修复错误或登录，然后刷新连接。",
+      "searchPlaceholder": "按名称或描述筛选…",
+      "searchAria": "筛选已发现的工具",
+      "count_one": "{{count}} 个工具",
+      "count_other": "{{count}} 个工具",
+      "filteredCount": "{{shown}} / {{total}} 个工具",
+      "noResults": "没有与“{{query}}”匹配的工具。"
+    },
+    "form": {
+      "addTitle": "添加 MCP 服务器",
+      "editTitle": "编辑 {{name}}",
+      "description": "本地 stdio 服务器或远程 Streamable HTTP 端点。敏感值仅保存在 secrets.json 中，绝不会回传给界面。",
+      "name": "名称",
+      "namePlaceholder": "github",
+      "nameHint": "唯一名称。它会用作工具前缀 mcp__<name>__<tool>，且之后无法更改。",
+      "transport": "传输方式",
+      "transportStdio": "本地（stdio）",
+      "transportHttp": "远程（HTTP）",
+      "transportStdioHint": "运行本地命令（如 npx），通过 stdio 进行 JSON-RPC 通信。",
+      "transportHttpHint": "连接到 Streamable HTTP 端点。如果服务器需要 OAuth，请在保存后登录。",
+      "url": "端点 URL",
+      "urlPlaceholder": "https://mcp.example.com/mcp",
+      "urlHint": "必须使用 HTTPS；纯 HTTP 仅允许用于 localhost/127.0.0.1。",
+      "headers": "HTTP 请求头",
+      "headersHint": "敏感的请求头值（例如 Authorization 或 X-API-Key）保存在 secrets.json 中，此后不会再显示。",
+      "headersExisting": "已保存的请求头",
+      "headersKeep": "保留 {{key}} 的已保存值",
+      "headersKeepHint": "关闭后，保存时会移除此请求头。",
+      "headerNewKey": "请求头名称",
+      "headerNewValue": "值",
+      "headerAdd": "添加请求头",
+      "headerRemove": "移除请求头",
+      "headerKeyAria": "请求头名称 {{index}}",
+      "headerValueAria": "请求头值 {{index}}",
+      "command": "命令",
+      "commandPlaceholder": "npx",
+      "args": "参数",
+      "argsHint": "每行一个参数。",
+      "argsPlaceholder": "-y\n@modelcontextprotocol/server-filesystem\nC:\\projects",
+      "cwd": "工作目录",
+      "cwdHint": "可选。留空则使用应用进程目录。",
+      "enabled": "已启用",
+      "enabledDescription": "禁用的服务器仍会保留，但不会启动，也不公开任何工具。",
+      "env": "环境变量",
+      "envHint": "值仅保存在 mcp.json 中，此后不会再显示。现有键保持隐藏，除非你添加新值。",
+      "envExisting": "已保存的键",
+      "envKeep": "保留 {{key}} 的已存储值",
+      "envKeepHint": "关闭后，保存时会移除此键。",
+      "envNewKey": "键",
+      "envNewValue": "值",
+      "envAdd": "添加变量",
+      "envRemove": "移除变量",
+      "envKeyAria": "环境变量键 {{index}}",
+      "envValueAria": "环境变量值 {{index}}",
+      "cancel": "取消",
+      "save": "保存",
+      "create": "创建",
+      "errors": {
+        "name": "请输入服务器名称。",
+        "command": "请输入命令。",
+        "url": "请输入 http(s) 端点 URL。",
+        "envKey": "请使用有效的环境变量名称：字母、数字和下划线，且不能以数字开头。",
+        "envDuplicate": "环境变量键 {{key}} 已被使用。",
+        "envValue": "请输入 {{key}} 的值，或移除此行。",
+        "headerName": "请使用有效的 HTTP 请求头名称。",
+        "headerDuplicate": "请求头 {{key}} 已列出。",
+        "headerValue": "请输入 {{key}} 的值，或移除此行。"
+      },
+      "saved": "MCP 服务器 {{name}} 已保存。",
+      "removed": "MCP 服务器 {{name}} 已移除。"
+    },
+    "oauth": {
+      "waiting": "正在等待浏览器登录…",
+      "waitingFor": "正在等待在浏览器中登录 {{name}}…",
+      "openLink": "打开登录链接",
+      "openFailed": "无法自动打开浏览器。请使用下方按钮。",
+      "connect": "使用 OAuth 登录",
+      "signOut": "退出登录",
+      "success": "MCP 服务器 {{name}} 已登录。"
+    }
+  },
+  "design": {
+    "title": "插件提供的界面",
+    "description": "选择每个布局的外观。更改仅应用于所选布局。",
+    "layout": {
+      "chat": "对话",
+      "code": "代码",
+      "agents": "智能体"
+    },
+    "modification": {
+      "slot": "槽位 · {{name}}",
+      "component": "组件 · {{name}}",
+      "dock": "停靠区 · {{name}}",
+      "nav": "导航 · {{name}}"
+    },
+    "hostDefault": "宿主默认",
+    "disable": "禁用插件界面",
+    "enable": "启用插件界面",
+    "paused": "插件界面已关闭：在所有布局中，插件提供的侧边栏条目、页面、停靠面板和槽位都会被隐藏，直到你重新开启。",
+    "pausedBadge": "已暂停",
+    "presets": "预设",
+    "variants": "组件变体",
+    "conflicts": "冲突",
+    "modifications": "生效中的修改",
+    "empty": "尚无内容提供。",
+    "default": "默认",
+    "resetLayout": "重置此布局",
+    "resetAll": "重置所有插件界面"
+  },
+  "dialog": {
+    "title": "设置",
+    "description": "Zylara 偏好设置",
+    "autoSave": "自动保存",
+    "openTab": "设置 › {{tab}}"
+  },
+  "toasts": {
+    "openFolderFailed": "无法打开文件夹"
+  },
+  "providers": {
+    "securityNote": "API 密钥（OpenCode/Anthropic/Google）和 ChatGPT 会话仅保存在后端（app-data 中的 <code>secrets.json</code>），绝不会暴露给界面。我们还会检测各提供商的环境变量以及已有的 OpenCode CLI 登录。",
+    "list": {
+      "popular": "热门提供商",
+      "more": "查看更多提供商",
+      "connect": "连接",
+      "manage": "管理",
+      "recommended": "推荐"
+    },
+    "catalog": {
+      "title": "模型目录",
+      "description": "获取每个已配置提供商的实时模型列表，并与内置元数据合并。可用模型会立即更新。",
+      "refresh": "刷新目录",
+      "updated": "模型目录已更新",
+      "failed": "无法更新模型目录",
+      "lastUpdated": "上次更新：{{date}}",
+      "auto": {
+        "label": "应用打开时刷新",
+        "description": "启动时检查新模型，最多每 10 分钟一次。",
+        "aria": "应用打开时刷新模型目录"
+      }
+    },
+    "connect": {
+      "title": "连接 {{name}}",
+      "manageTitle": "管理 {{name}}",
+      "keyIntro": "输入你的 API 密钥以连接 {{name}} 账户，并在 Zylara 中使用其模型。",
+      "continue": "继续"
+    },
+    "chatgptContext": {
+      "label": "ChatGPT 套餐上下文窗口",
+      "description": "设置 ChatGPT 套餐请求的本地上下文预算和自动压缩上限；不会更改模型服务器端的上下文限制。",
+      "default": "使用模型默认值",
+      "248k": "248k Token",
+      "512k": "512k Token"
+    },
+    "more": {
+      "title": "查看更多提供商",
+      "description": "新提供商一经支持即会显示在此处。",
+      "empty": "更多提供商即将推出",
+      "searchPlaceholder": "搜索提供商…",
+      "noResults": "没有与“{{query}}”匹配的提供商。"
+    },
+    "custom": {
+      "yourProviders": "你的提供商",
+      "add": "添加提供商",
+      "title": "添加提供商",
+      "editTitle": "编辑 {{name}}",
+      "description": "让 Zylara 指向任何遵循 OpenAI 对话协议的端点。API 密钥与内置提供商一样保存在后端。",
+      "name": "名称",
+      "namePlaceholder": "Acme Gateway",
+      "id": "标识符",
+      "idHint": "小写字母、数字、短横线和下划线。",
+      "idPlaceholder": "acme-gateway",
+      "baseUrl": "基础 URL",
+      "baseUrlHint": "例如 https://api.example.com/v1",
+      "baseUrlPlaceholder": "https://api.example.com/v1",
+      "consoleUrl": "控制台 URL",
+      "consoleUrlPlaceholder": "https://example.com/console",
+      "models": "模型",
+      "modelId": "模型 ID",
+      "modelName": "显示名称",
+      "addModel": "添加模型",
+      "removeModel": "移除模型",
+      "reasoning": "推理",
+      "attachment": "附件",
+      "advanced": "高级",
+      "authHeader": "认证请求头",
+      "authHeaderPlaceholder": "authorization",
+      "authPrefix": "认证前缀",
+      "authPrefixPlaceholder": "Bearer ",
+      "create": "添加提供商",
+      "save": "保存更改",
+      "cancel": "取消",
+      "saved": "提供商 {{name}} 已保存",
+      "removed": "提供商 {{name}} 已移除",
+      "originCustom": "自定义",
+      "originPlugin": "来自 {{name}}",
+      "empty": "还没有自定义或插件提供商。",
+      "edit": "编辑 {{name}}",
+      "remove": "移除 {{name}}",
+      "removeTitle": "移除 {{name}}？",
+      "removeBody": "该提供商会从列表中移除。已保存的 API 密钥仍保留在此设备上。",
+      "removeConfirm": "移除",
+      "errors": {
+        "name": "请为提供商填写名称。",
+        "id": "标识符必须以字母开头，且只能使用小写字母、数字、短横线或下划线。",
+        "baseUrl": "基础 URL 必须以 https:// 开头（http:// 仅限 localhost）。",
+        "models": "请至少添加一个模型 ID。"
+      }
+    },
+    "acp": {
+      "title": "ACP 智能体",
+      "description": "外部智能体使用 Agent Client Protocol，以本地进程运行，并出现在同一个模型选择器中。",
+      "experimentalTitle": "实验性功能",
+      "experimentalHint": "ACP 支持为实验性功能，可能包含错误。不建议使用；外部智能体将以你的用户权限运行，因此在批准前请检查每个权限请求。",
+      "empty": "尚未安装 ACP 智能体。",
+      "browse": "浏览注册表",
+      "addCustom": "手动添加智能体",
+      "installed": "已安装",
+      "source": {
+        "detected": "在此设备上检测到"
+      },
+      "enable": "启用",
+      "disable": "禁用",
+      "rescan": "重新扫描设备",
+      "models_one": "{{count}} 个模型",
+      "models_other": "{{count}} 个模型",
+      "auth": {
+        "unknown": "未知",
+        "ready": "就绪",
+        "auth_required": "需要登录",
+        "authenticated": "已认证",
+        "signed-in": "已登录",
+        "error": "错误"
+      },
+      "trust": {
+        "label": "信任此智能体",
+        "warning": "受信任的智能体可在此设备上运行工具。请仅授予你所需的能力。",
+        "fs": "文件访问",
+        "terminal": "终端访问",
+        "elicitation": "交互式请求"
+      },
+      "command": "命令",
+      "args": "参数",
+      "envNames": "环境变量",
+      "env": {
+        "hint": "值仅保存在应用的密钥存储中，此后不会再显示。",
+        "value": "{{name}} 的值",
+        "save": "保存",
+        "clear": "清除",
+        "saved": "{{name}} 已保存"
+      },
+      "lastError": "上次错误",
+      "test": "测试智能体",
+      "testOk": "已连接 · {{count}} 个模型",
+      "testFailed": "连接失败：{{message}}",
+      "signIn": "登录",
+      "signOut": "退出登录",
+      "remove": "移除智能体",
+      "removeTitle": "移除 {{name}}？",
+      "removeBody": "该智能体及其本地安装将被移除，其模型也会从选择器中消失。",
+      "removeConfirm": "移除",
+      "cancel": "取消",
+      "toasts": {
+        "installed": "{{name}} 已安装",
+        "added": "{{name}} 已添加",
+        "removed": "{{name}} 已移除",
+        "trusted": "已更新 {{name}} 的信任设置",
+        "failed": "{{message}}"
+      },
+      "registry": {
+        "title": "ACP 注册表",
+        "description": "从官方注册表安装智能体。请先查看将要运行的内容，再表示同意。",
+        "search": "搜索智能体",
+        "searchPlaceholder": "按名称或 ID 搜索…",
+        "empty": "没有与“{{query}}”匹配的智能体。",
+        "refresh": "刷新注册表",
+        "license": "许可证：{{license}}",
+        "repository": "仓库",
+        "homepage": "网站",
+        "supported": "在此平台上可用",
+        "unsupported": "在此平台上不可用",
+        "install": "安装",
+        "installed": "已安装",
+        "consent": "我已查看此智能体将运行的命令、参数和环境变量，并接受它们。",
+        "command": "运行：{{command}} {{args}}",
+        "envNames": "环境：{{names}}",
+        "update": "更新",
+        "updateAvailable": "有可用更新",
+        "installReason": "原因：{{reason}}"
+      },
+      "custom": {
+        "title": "添加 ACP 智能体",
+        "description": "直接连接本地 ACP 可执行文件。不会从注册表下载任何内容。",
+        "name": "名称",
+        "namePlaceholder": "我的智能体",
+        "command": "命令的绝对路径",
+        "commandPlaceholder": "/usr/local/bin/my-agent",
+        "args": "参数（每行一个）",
+        "env": "环境变量（KEY=value，每行一个）",
+        "cwd": "工作目录（可选）",
+        "create": "添加智能体",
+        "cancel": "取消",
+        "warning": "只添加你信任的命令。它们将以你的用户权限运行。",
+        "errors": {
+          "name": "请为智能体填写名称。",
+          "command": "请填写可执行文件的完整路径。",
+          "env": "环境变量条目必须使用 KEY=value 格式。"
+        }
+      }
+    },
+    "resilience": {
+      "title": "可靠性",
+      "description": "所有提供商共用的超时和自动重试设置。只有在任何文本或工具调用到达屏幕之前才会重试。",
+      "headers": {
+        "label": "响应头超时（秒）",
+        "description": "从建立连接到收到提供商响应头之间的最长等待时间。"
+      },
+      "firstEvent": {
+        "label": "首个 Token 超时（秒）",
+        "description": "等待首个带模型输出的流式事件的最长时间。"
+      },
+      "idle": {
+        "label": "流空闲超时（秒）",
+        "description": "流开始后，两个带输出的事件之间的最长间隔。"
+      },
+      "total": {
+        "label": "流总超时（秒）",
+        "description": "单个请求的绝对上限；0 表示不限制。"
+      },
+      "maxRetries": {
+        "label": "每步重试次数",
+        "description": "首次请求之后的额外尝试次数（0 表示禁用自动重试）。"
+      },
+      "baseDelay": {
+        "label": "基础退避（毫秒）",
+        "description": "带抖动的指数退避的起始延迟。"
+      },
+      "maxDelay": {
+        "label": "最大退避（毫秒）",
+        "description": "单次重试延迟的上限。"
+      },
+      "maxElapsed": {
+        "label": "重试预算（毫秒）",
+        "description": "单步重试允许的总等待时间；0 表示不限制。"
+      },
+      "afterCap": {
+        "label": "Retry-After 上限（毫秒）",
+        "description": "可接受的最长服务器请求等待时间；超过时显示错误以及服务器请求的等待时间。"
+      }
+    },
+    "storeErrorTitle": "上一次操作失败",
+    "dismiss": "关闭",
+    "secretsErrorTitle": "无法读取密钥文件",
+    "secretsErrorBody": "未更改任何密钥。原文件已保留；保存新凭据前，请先修复或删除数据文件夹中无效的内容。详情：{{error}}",
+    "openDataDir": "打开数据文件夹",
+    "keySource": {
+      "settings": "已配置",
+      "env": "环境变量",
+      "opencode-cli": "OpenCode CLI",
+      "chatgpt": "ChatGPT 账户",
+      "none": "缺失"
+    },
+    "keyMissing": "密钥缺失",
+    "apiKeyAria": "{{name}} 的 API 密钥",
+    "keyPlaceholder": {
+      "replace": "粘贴新密钥以替换…",
+      "openai": "粘贴你的 OpenAI API 密钥…",
+      "anthropic": "粘贴你的 Anthropic API 密钥（sk-ant-…）…",
+      "gemini": "粘贴你的 Google AI Studio API 密钥（AIza…）…",
+      "opencode": "粘贴你的 OpenCode Console API 密钥…",
+      "generic": "粘贴你的 {{name}} API 密钥…"
+    },
+    "test": "测试连接",
+    "testOkLatency_one": "已连接 · {{latency}} ms · {{count}} 个模型",
+    "testOkLatency_other": "已连接 · {{latency}} ms · {{count}} 个模型",
+    "testOkNoLatency_one": "已连接 · {{count}} 个模型",
+    "testOkNoLatency_other": "已连接 · {{count}} 个模型",
+    "testFailed": "无法连接到提供商。",
+    "planNotice": {
+      "title": "你正在使用 ChatGPT 套餐",
+      "body": "符合条件的请求会消耗你 ChatGPT 套餐的共享额度——与 ChatGPT 及其他应用使用同一额度池。你可以随时在 ChatGPT 中查看用量。",
+      "dismiss": "知道了"
+    },
+    "account": {
+      "pending": "等待中…",
+      "plan": "ChatGPT 套餐",
+      "connected": "账户已连接",
+      "planDisabled": "套餐未启用",
+      "reauth": "会话已过期",
+      "none": "无账户"
+    },
+    "manageUsage": "管理用量",
+    "console": "控制台",
+    "login": {
+      "pendingTitle": "正在等待浏览器…",
+      "pendingSpinner": "正在等待浏览器",
+      "pendingBody": "请在浏览器中完成 ChatGPT 登录。当你返回 Zylara 时，此窗口会自动更新。",
+      "copyLink": "复制链接",
+      "copiedLink": "链接已复制",
+      "openAgain": "再次打开",
+      "browserNotOpenedTitle": "浏览器未自动打开",
+      "browserNotOpenedBody": "复制链接并粘贴到浏览器中。此窗口会继续等待登录确认。",
+      "errorDetails": "错误详情",
+      "browserHint": "如果浏览器没有打开，请使用 <b>复制链接</b>，并将地址粘贴到浏览器中。",
+      "showLink": "显示登录链接"
+    },
+    "planDisabled": {
+      "title": "ChatGPT 套餐用量未启用",
+      "body": "你的账户已连接，但请求尚未使用套餐。启用用量（同意）后即可继续使用这些模型而无需按 Token 计费。",
+      "activate": "启用套餐用量",
+      "hideKey": "隐藏 API 密钥",
+      "useKey": "使用 API 密钥"
+    },
+    "reauth": {
+      "title": "ChatGPT 会话已过期",
+      "hintFallback": "请重新登录以续期凭据。将复用此前的账户注册。",
+      "reconnect": "重新连接"
+    },
+    "signedOut": {
+      "continue": "使用 ChatGPT 继续",
+      "body": "符合条件的请求会使用你的 ChatGPT 套餐——该额度在应用、Codex 和 ChatGPT Work 之间共享。如果没有套餐，同一提供商也接受平台 API 密钥 <code>sk-…</code>。"
+    },
+    "signedIn": {
+      "signOut": "退出登录",
+      "useKeyAlternative": "使用 API 密钥作为备用"
+    },
+    "accountDetails": {
+      "summary": "账户详情",
+      "clientId": "客户端 ID",
+      "hostId": "主机 ID",
+      "scopes": "作用域",
+      "expires": "到期时间",
+      "tokensNote": "访问令牌和刷新令牌仅保存在后端，绝不会发送到界面。"
+    },
+    "toasts": {
+      "successTitle": "ChatGPT 账户已连接",
+      "successPlan": "符合条件的请求将使用你的 ChatGPT 套餐。",
+      "successNoPlan": "此账户尚未启用套餐用量。",
+      "planDisabled": "账户已连接，但套餐用量未启用。请使用“启用套餐用量”。",
+      "signOutTitle": "账户已断开连接",
+      "signOutBody": "令牌已吊销。下次连接将复用同一个客户端注册。",
+      "copiedTitle": "登录链接已复制",
+      "copyFailed": "无法复制链接",
+      "copyFailedBody": "请打开“显示登录链接”并手动复制地址。",
+      "keySaved": "密钥已保存",
+      "keySaveFailed": "无法保存密钥",
+      "keyRemoved": "密钥已移除",
+      "keyStillDetected": "已移除保存的密钥",
+      "keyStillDetectedBody": "通过 {{source}} 检测到的密钥仍然可用。"
+    },
+    "privacyFooter": "Zylara 不会将你的凭据发送到自己的任何服务器：请求会直接发往所选提供商。当你移除在设置中保存的密钥后，若通过环境变量/CLI 检测到密钥，该检测会再次生效。退出 ChatGPT 登录会吊销刷新令牌，仅保留账户注册以供下次连接使用。",
+    "category": {
+      "lab": "模型实验室",
+      "aggregator": "聚合服务",
+      "host": "推理托管商",
+      "other": "其他提供商"
+    },
+    "description": {
+      "opencode-go": "OpenCode 订阅，按月额度——不按 Token 计费。",
+      "opencode-zen": "按量付费的目录，汇集来自多个提供商的精选模型。",
+      "openai": "使用 ChatGPT 套餐登录或 OpenAI API 密钥。",
+      "anthropic": "使用 Anthropic API 密钥直接访问 Claude。",
+      "gemini": "使用 Google AI Studio API 密钥访问 Gemini 模型。",
+      "deepseek": "DeepSeek 官方 API，提供推理和对话模型以及长上下文窗口。",
+      "xai": "通过 xAI API 使用 Grok 模型。",
+      "mistral": "Mistral AI 模型，包括 Devstral 编程系列。",
+      "moonshot": "来自 Moonshot AI 平台的 Kimi 模型。",
+      "zai": "通过 Z.AI 编程套餐端点使用 GLM 模型。",
+      "minimax": "通过 OpenAI 兼容 API 使用 MiniMax 对话和推理模型。",
+      "inception": "来自 Inception Labs 的 Mercury 扩散模型。",
+      "stepfun": "来自 StepFun 平台的 Step 模型。",
+      "openrouter": "一个 API 密钥即可使用聚合自众多提供商的目录。",
+      "vercel-ai-gateway": "Vercel 网关，用一个 API 密钥路由到众多模型提供商。",
+      "groq": "面向开放权重模型的低延迟推理。",
+      "together": "托管的开放权重模型，提供 OpenAI 兼容 API。",
+      "fireworks": "Fireworks 托管的开放权重模型和编程模型。",
+      "cerebras": "面向开放权重模型的晶圆级推理。",
+      "nvidia": "通过 NIM API 使用 NVIDIA 托管的模型。",
+      "deepinfra": "开放权重模型的按 Token 计费托管。",
+      "siliconflow": "开放权重模型托管（DeepSeek、Qwen、GLM），提供 OpenAI 兼容 API。",
+      "sambanova": "在 SambaNova Cloud 上为开放权重模型提供快速推理。",
+      "scaleway": "欧盟托管的生成式 API，提供 OpenAI 兼容端点。",
+      "novita": "开放权重模型托管，提供 OpenAI 兼容 API。",
+      "venice": "注重隐私的开放权重模型推理。"
+    },
+    "notes": {
+      "opencode-go": {
+        "0": "发送 x-opencode-session 请求头以获得更好的路由和提示词缓存。",
+        "1": "标记为“contributor”的模型可能会使用你的数据进行训练。"
+      },
+      "opencode-zen": {
+        "0": "使用 OpenCode Console 额度。",
+        "1": "免费模型需要 OpenCode 客户端。"
+      },
+      "openai": {
+        "0": "用量会消耗你的 ChatGPT 套餐额度（与应用、Codex 和 ChatGPT Work 共享的同一额度池）。",
+        "1": "Plus 账户共享 5 小时窗口；Pro 没有此限制。可能还会应用特定于应用的限额。",
+        "2": "模型列表与账户相关：登录后请使用“刷新模型”。"
+      },
+      "anthropic": {
+        "0": "在你的 Anthropic 账户上按 Token 计费（按量付费）——此提供商不使用订阅/套餐。",
+        "1": "在 https://platform.claude.com/settings/keys 创建或查看 API 密钥。",
+        "2": "账户的模型列表通过 GET /v1/models 获取；使用“刷新模型”合并新条目。",
+        "3": "API 版本固定为 anthropic-version: 2026-10-21（不使用 beta 请求头）。"
+      },
+      "gemini": {
+        "0": "在你的 Google 账户上按 Token 计费（Gemini Developer API）。",
+        "1": "在 https://aistudio.google.com/apikey 创建或查看 API 密钥。",
+        "2": "账户的模型列表通过 GET /v1beta/models 获取，且仅限 Gemini 4 Carbon、Gemini 4 Argon 和 Gemini 3.8 Flash。",
+        "3": "支持低/中/高思考强度并生成摘要；不支持超过 65,536 Token 的长解码。"
+      },
+      "openrouter": {
+        "0": "OpenRouter 会在每个模型价格之上加收自己的费用；目录中显示的是模型价格。"
+      },
+      "zai": {
+        "0": "使用 Z.AI 编程套餐端点；如果没有有效套餐，API 会返回授权错误。"
+      }
+    }
+  },
+  "model": {
+    "title": "默认模型",
+    "description": "用于新对话，并作为输入区的初始选择。",
+    "startedWarning": "当前对话已经开始。以下更改仅适用于之后的对话。",
+    "provider": {
+      "label": "提供商",
+      "description": "OpenCode Go（订阅）、OpenCode Zen（额度）或 OpenAI（ChatGPT 套餐或 API 密钥）。",
+      "aria": "默认提供商"
+    },
+    "model": {
+      "label": "模型",
+      "description": "此处不列出不可用的模型。",
+      "aria": "默认模型"
+    },
+    "estimated": "估算",
+    "estimatedTitle": "由你的账户列出的模型：能力为估算值。",
+    "context": "{{window}} 上下文",
+    "includedInPlan": "包含在 ChatGPT 套餐中",
+    "reasoningNote": "推理默认值适用于所选模型；不支持推理的模型会忽略此设置。",
+    "slider": {
+      "label": "滑动式强度选择器",
+      "description": "以滑块形式显示推理强度，每个强度使用不同颜色。应用于应用中所有的思考选择器。",
+      "aria": "启用滑动式思考强度选择器"
+    },
+    "missingModel": "已保存的模型（{{model}}）不在当前目录中。",
+    "contextWindow": {
+      "title": "上下文",
+      "description": "当对话接近模型上下文窗口时，较早的消息会被摘要，最近的工作保持原样。",
+      "compactionThreshold": {
+        "label": "自动压缩阈值",
+        "description": "当上下文达到模型窗口的 {{percent}}% 时进行压缩。默认：85%。超出 50–90% 的值会被限制到该范围内，并且小窗口至少保留 16k Token 用于回复。",
+        "aria": "自动压缩阈值"
+      }
+    },
+    "tip": "提示",
+    "tipBody": "你也可以从窗口顶部的选择器或输入区切换模型，而无需更改之后对话的默认模型。"
+  },
+  "instructions": {
+    "title": "系统指令",
+    "description": "附加在对话、代码和智能体中每个对话上的自定义提示词，叠加在 Zylara 的默认指令之上。来自受信任工作区的仓库规则会单独加载，且优先级低于你的请求。",
+    "aria": "系统指令",
+    "placeholder": "例如：“用英语简洁作答。合适时使用表格，并在使用搜索时注明来源。”\n\n留空则仅使用 Zylara 的默认指令（语言、工具、生成式 UI 格式和安全）。",
+    "counter": "{{value}} / {{max}} 个字符",
+    "saving": "正在保存…",
+    "saved": "已保存",
+    "autoSave": "自动保存",
+    "footer": "自定义指令不会替代内部安全规则、生成式 UI 格式或产物策略——它们只影响回复的语气和风格。"
+  },
+  "tools": {
+    "groups": {
+      "capabilities": "助手能力",
+      "runtime": "执行与缓存",
+      "workbench": "代码工作台"
+    },
+    "agent": {
+      "title": "智能体工具",
+      "description": "模型在响应期间可以做什么。",
+      "webSearch": {
+        "label": "网络搜索",
+        "description": "让模型搜索互联网并在对话中引用来源。",
+        "aria": "启用网络搜索"
+      },
+      "fileCreation": {
+        "label": "创建文件",
+        "description": "让模型生成产物（文档、表格、代码、HTML）。",
+        "aria": "启用文件创建"
+      },
+      "genui": {
+        "label": "生成式 UI（GenUI）",
+        "description": "让模型渲染交互式 `ui` 卡片以呈现结构化回答。关闭后将不再生成 GenUI；对话历史中已有的卡片仍然可见。",
+        "aria": "启用生成式 UI"
+      },
+      "attachments": {
+        "label": "向模型发送附件",
+        "description": "将附件中提取的文本和图片包含在上下文中。",
+        "aria": "向模型发送附件"
+      },
+      "autoTitle": {
+        "label": "自动生成标题",
+        "description": "在首个回合生成简短的对话标题。",
+        "aria": "自动生成标题"
+      }
+    },
+    "cache": {
+      "title": "提示词缓存",
+      "description": "Zylara 如何在统计缓存的提供商上复用提示词前缀。",
+      "indicator": {
+        "label": "显示指示器",
+        "description": "在代码上下文计量器和对话输入区中实时显示缓存命中情况。关闭只会隐藏指示器：测量仍会继续。",
+        "aria": "显示缓存指示器"
+      },
+      "anthropicTtl": {
+        "label": "缓存 TTL（Anthropic）",
+        "description": "前缀在 Anthropic API 上保持缓存的时间。1 小时写入费用为 2×，并减少回合中途的续期；5 分钟为 1.25×。",
+        "aria": "Anthropic 缓存 TTL",
+        "oneHour": "1 小时（默认）",
+        "fiveMinutes": "5 分钟"
+      },
+      "openaiRetention": {
+        "label": "缓存保留时间（OpenAI）",
+        "description": "OpenAI 将前缀保留在缓存中的时长。自动则由提供商决定。",
+        "aria": "OpenAI 缓存保留",
+        "auto": "自动",
+        "memory": "内存中",
+        "day": "24 小时"
+      }
+    },
+    "codeExecution": {
+      "title": "代码执行",
+      "description": "允许智能体运行脚本以创建文档、表格、演示文稿和图片。",
+      "enable": {
+        "label": "允许代码执行",
+        "description": "需手动启用：只有开启后模型才会获得执行工具。",
+        "aria": "启用代码执行"
+      },
+      "warning": "代码在本机上以你的权限和网络访问权限运行——<b>它不是系统沙盒</b>。应用的 API 密钥不会被传入，且每次运行都有时间限制，但只有在你信任模型将要运行的内容时才启用。",
+      "timeout": {
+        "label": "执行超时",
+        "description_one": "每个脚本在 {{count}} 秒后中断。",
+        "description_other": "每个脚本在 {{count}} 秒后中断。",
+        "aria": "执行超时"
+      }
+    },
+    "sandbox": {
+      "title": "命令沙盒",
+      "description": "代码智能体的命令在此运行。默认在本机运行；Docker 会隔离进程，并将工作区挂载到 /workspace。",
+      "enabled": {
+        "label": "允许 shell 命令",
+        "description": "允许在代码和智能体中使用 run_command、run_checks 和作业。本地命令以用户权限运行，且不进行操作系统级隔离。在智能体中，请启用角色的终端和 shell 命令能力，并选择一个明确的受信任工作区。权限模式和审批仍然适用。",
+        "aria": "启用 shell 工具"
+      },
+      "environment": {
+        "label": "环境",
+        "description": "面板的交互式终端保持在本地；此选项适用于 run_command/run_checks 工具和智能体作业。",
+        "aria": "智能体命令执行环境",
+        "local": "本机",
+        "docker": "Docker"
+      },
+      "image": {
+        "label": "Docker 镜像",
+        "description": "该镜像必须存在于本地 Docker 中（应用不会自动下载镜像）。例如 node:22-bookworm、python:3.12、ubuntu:24.04。",
+        "aria": "智能体命令使用的 Docker 镜像"
+      },
+      "network": {
+        "label": "容器中的网络",
+        "description": "关闭时，命令以 --network none 运行。仅在任务需要下载依赖或访问互联网时才开启。",
+        "aria": "允许 Docker 容器中的网络"
+      },
+      "memory": {
+        "label": "内存（MB）",
+        "description": "Docker 沙盒限制。",
+        "aria": "Docker 沙盒内存（MB）"
+      },
+      "cpus": {
+        "label": "CPU",
+        "description": "沙盒 CPU 限制。",
+        "aria": "Docker 沙盒 CPU"
+      },
+      "pids": {
+        "label": "PID",
+        "description": "沙盒进程数限制。",
+        "aria": "Docker 沙盒 PID 限制"
+      },
+      "readOnlyRoot": {
+        "label": "只读 rootfs",
+        "description": "/workspace 处的工作区保持可写；容器的其余部分为只读。",
+        "aria": "以只读方式挂载容器 rootfs"
+      },
+      "warning": "必须安装并运行 Docker Desktop/Engine。工作区挂载在 <code>/workspace</code>；容器可以读取和更改这些文件，但无法访问计算机的其他部分。不过，仍请审查智能体运行的内容。",
+      "validate": "验证镜像",
+      "invalidImage": "无效的 Docker 镜像",
+      "pullAria": "下载命令使用的镜像",
+      "download": "下载镜像",
+      "available": "镜像可用：{{image}}",
+      "pullFailed": "无法下载镜像"
+    },
+    "codeSessions": {
+      "title": "代码会话",
+      "description": "代码布局中新会话的默认值，以及工作台如何显示更改。",
+      "permission": {
+        "label": "默认权限模式",
+        "description": "每个新的代码会话都以此模式开始。你可以随时在输入区的权限标签中更改它——此处的更改适用于即将创建的会话。",
+        "aria": "新代码会话的默认权限模式",
+        "read_only": "只读",
+        "review": "审阅",
+        "edit": "编辑",
+        "autonomous": "自主"
+      }
+    },
+    "environment": {
+      "title": "代码环境",
+      "description": "在本机检测；不会自动安装任何内容。",
+      "checking": "正在检查代码环境",
+      "checkingShort": "正在检查环境…",
+      "errorTitle": "无法检查环境",
+      "retry": "重新检查",
+      "notFound": "未找到",
+      "versionUnknown": "版本未知",
+      "sourceConfigured": "已配置路径",
+      "sourcePath": "在 PATH 中检测到",
+      "python": {
+        "label": "Python",
+        "description": "用于生成文档和表格的脚本所使用的解释器。"
+      },
+      "node": {
+        "label": "Node.js",
+        "description": "用于运行 JavaScript 脚本的解释器。"
+      },
+      "packages": {
+        "title": "可选包",
+        "description": "扩展 Python 脚本支持的格式。内置辅助工具仅使用标准库。",
+        "available": "可用",
+        "unavailable": "未安装",
+        "none": "未验证任何可选包。",
+        "installHint": "要安装可选包，请运行：",
+        "copyInstall": "复制安装命令",
+        "nothingInstalled": "不会自动安装任何内容。"
+      }
+    },
+    "skills": {
+      "title": "技能",
+      "description": "智能体可查阅以完成专门任务的说明和脚本。",
+      "panel": {
+        "label": "侧边栏中的技能面板",
+        "description": "在侧边栏中显示技能项。关闭后，仍可在此处进行管理。",
+        "aria": "在侧边栏显示技能面板"
+      },
+      "loading": "正在加载技能",
+      "loadingShort": "正在加载技能…",
+      "error": "无法加载技能。请尝试再次检查环境。",
+      "count_one": "{{count}} 个技能",
+      "count_other": "{{count}} 个技能",
+      "ofZylara": "来自 Zylara 的 {{count}} 个",
+      "external_one": "{{count}} 个外部",
+      "external_other": "{{count}} 个外部",
+      "bundled_one": "{{count}} 个内置",
+      "bundled_other": "{{count}} 个内置",
+      "other_one": "{{count}} 个其他",
+      "other_other": "{{count}} 个其他",
+      "manage": "管理技能",
+      "openFolder": "打开技能文件夹",
+      "openFolderFailed": "无法打开技能文件夹",
+      "copied": "命令已复制",
+      "copyFailed": "无法复制命令",
+      "disabled": "已禁用",
+      "empty": "未找到技能。"
+    }
+  },
+  "agents": {
+    "groups": {
+      "global": "全局设置",
+      "access": "访问与安全"
+    },
+    "intro": "模型、指令、工作区、权限和能力均在角色编辑器中按智能体定义。此选项卡仅汇集智能体布局的全局偏好设置。",
+    "queue": {
+      "title": "后台执行",
+      "description": "无人值守运行（任务、例行任务、收件箱和频道）的限制。你的对话会立即开始并并行运行，各自拥有独立的队列。",
+      "global": {
+        "label": "并发后台运行数（全局）",
+        "description": "最多同时运行 {{count}} 个无人值守任务。对话不受此限制影响。",
+        "aria": "最大并发后台运行数"
+      },
+      "perAgent": {
+        "label": "每个智能体的并发后台运行数",
+        "description": "防止单个智能体占用所有后台名额。默认：1。",
+        "aria": "每个智能体的最大并发后台运行数"
+      },
+      "queueLength": {
+        "label": "每个线程的排队消息数",
+        "description": "当队列达到此数量时，新消息将被拒绝并给出警告。",
+        "aria": "每个线程的最大排队消息数"
+      }
+    },
+    "budget": {
+      "title": "预算",
+      "description": "智能体的每日支出上限。达到上限后，后端会拒绝新的回合。",
+      "dailyLimit": {
+        "label": "每个智能体的每日上限（US$）",
+        "description": "留空则关闭。当天累计费用会统计该智能体的所有线程。",
+        "placeholder": "无限制",
+        "aria": "每个智能体的每日费用上限（美元）"
+      }
+    },
+    "suggestions": {
+      "title": "主动建议",
+      "description": "从智能体回合中得出的确定性建议，例如将重复的请求转为例行任务。未经你确认，不会应用任何内容。",
+      "enabled": {
+        "label": "启用建议",
+        "description": "关闭后不会创建建议卡片。已有的待处理卡片会保留，直到你做出决定。",
+        "aria": "启用主动建议"
+      }
+    },
+    "notifications": {
+      "title": "通知",
+      "description": "后台智能体线程的提醒。操作系统通知和应用内浮层提示都会遵循这些选项。",
+      "enabled": {
+        "label": "启用通知",
+        "description": "关闭后不会发出后台通知。",
+        "aria": "启用通知"
+      },
+      "dnd": {
+        "label": "请勿打扰",
+        "description": "仅在活动对话框中保留提醒，不显示浮层提示或操作系统通知。",
+        "aria": "请勿打扰"
+      },
+      "approvals": {
+        "label": "审批",
+        "description": "需要你处理的操作。",
+        "aria": "通知审批"
+      },
+      "questions": {
+        "label": "提问",
+        "description": "来自智能体的结构化问题。",
+        "aria": "通知提问"
+      },
+      "completions": {
+        "label": "完成",
+        "description": "已完成的智能体回合。",
+        "aria": "通知完成"
+      },
+      "tasks": {
+        "label": "任务",
+        "description": "需要人工处理的任务。",
+        "aria": "通知任务"
+      }
+    },
+    "browser": {
+      "title": "受控浏览器",
+      "description": "CDP 浏览器的主机策略。拒绝列表优先于允许列表；云元数据始终被阻止。",
+      "allowed": {
+        "label": "允许的主机",
+        "description": "以逗号分隔的列表（例如 github.com, notion.so）。留空则允许公共主机。",
+        "aria": "浏览器中允许的主机",
+        "placeholder": "github.com, notion.so"
+      },
+      "blocked": {
+        "label": "阻止的主机",
+        "description": "始终拒绝；在允许列表之前评估。",
+        "aria": "浏览器中阻止的主机",
+        "placeholder": "bank.com, internal.admin"
+      },
+      "privateHosts": {
+        "label": "允许私有主机",
+        "description": "localhost、127.0.0.1 和 RFC1918 网络。关闭可避免 SSRF；本地开发服务器需要开启。",
+        "aria": "浏览器中允许私有主机"
+      },
+      "routines": {
+        "label": "例行任务中的浏览器",
+        "description": "允许在任务/例行任务中执行浏览器操作而无需审批卡片。主机允许/拒绝列表仍然适用；桌面端仍保持默认拒绝状态。",
+        "aria": "在无人值守例行任务中允许浏览器"
+      }
+    },
+    "desktopApps": {
+      "title": "桌面应用",
+      "description": "按进程或窗口标题设置允许/拒绝列表，在任何点击/按键之前应用。拒绝列表优先。",
+      "allowed": {
+        "label": "允许的应用",
+        "description": "以逗号分隔（例如 notepad, chrome, code）。留空则允许除拒绝列表之外的所有应用。",
+        "aria": "计算机上允许的应用",
+        "placeholder": "notepad, chrome"
+      },
+      "blocked": {
+        "label": "阻止的应用",
+        "description": "始终拒绝；在允许列表之前评估。",
+        "aria": "计算机上阻止的应用",
+        "placeholder": "1password, banking"
+      }
+    },
+    "computer": {
+      "title": "私有桌面（计算机使用）",
+      "description": "在 Docker 中隔离的桌面，独立于命令沙盒。当智能体使用“私有桌面”环境时，这些选项生效。",
+      "image": {
+        "label": "计算机使用镜像",
+        "description": "发布在 GHCR 上的图形化镜像（Xvfb + Chromium + xdotool + noVNC）。使用按钮下载，或提供守护进程可访问的其他镜像。生产环境建议使用固定摘要。",
+        "aria": "计算机使用 Docker 镜像"
+      },
+      "download": "下载镜像",
+      "downloadAria": "下载计算机使用镜像",
+      "downloaded": "计算机使用镜像已下载",
+      "downloadFailed": "无法下载镜像",
+      "daemonDown": "Docker Engine 未运行，因此无法下载镜像",
+      "startDocker": "启动 Docker",
+      "startingDocker": "正在启动 Docker…",
+      "startDockerError": "无法启动 Docker",
+      "usePublished": "使用已发布的镜像",
+      "container": {
+        "label": "计算机使用容器",
+        "description": "图形容器的固定名称。它在首次截图时创建，并在各操作之间保留。",
+        "aria": "计算机使用容器名称"
+      },
+      "actionsPerTurn": {
+        "label": "每回合操作数",
+        "description": "单个回合中的计算机使用限制。",
+        "aria": "每回合最大计算机使用操作数"
+      },
+      "actionsPerHour": {
+        "label": "每小时操作数",
+        "description": "每个智能体在滚动一小时窗口内的限制。",
+        "aria": "每小时最大计算机使用操作数"
+      },
+      "warning": "必须安装并运行 Docker Desktop/Engine。智能体控制容器中的隔离显示；noVNC 仅监听回环地址，仅供你观看。",
+      "cleanup": "清理容器",
+      "cleanupNone": "没有活动的 Zylara 容器",
+      "cleanupRemoved_one": "已移除 {{count}} 个容器",
+      "cleanupRemoved_other": "已移除 {{count}} 个容器",
+      "cleanupFailed": "无法清理",
+      "diagnostics": "诊断",
+      "diagnosticsTitle": "诊断 · v{{version}}",
+      "diagnosticsBody": "{{turns}} 个活动回合 · {{tasks}} 个未完成任务 · {{sessions}} 个计算机使用会话",
+      "diagnosticsFailed": "无法读取诊断信息"
+    }
+  },
+  "data": {
+    "storage": {
+      "title": "存储",
+      "description": "一切仅保存在本机上。",
+      "folder": {
+        "label": "数据文件夹",
+        "description": "对话（SQLite）、附件、产物和设置。"
+      },
+      "open": "打开文件夹",
+      "location": "位置"
+    },
+    "danger": {
+      "title": "危险区域",
+      "description": "这些操作是永久性的，无法撤销。",
+      "clearTitle": "清除所有数据",
+      "clearDescription": "删除对话、消息、附件、产物以及已保存的 API 密钥。",
+      "clearAction": "清除数据…",
+      "confirmTitle": "确定要清除数据吗？",
+      "confirmBody": "对话、附件、产物、设置和 API 密钥将从本机删除。",
+      "finalTitle": "最终确认",
+      "finalBody": "这是最后一次确认。一旦删除，对话将无法恢复。",
+      "continue": "继续",
+      "deleteAll": "永久删除所有内容"
+    },
+    "toasts": {
+      "clearedTitle": "数据已清除",
+      "clearedDescription": "设置已恢复为默认值。",
+      "clearFailed": "无法清除数据"
+    }
+  },
+  "about": {
+    "title": "关于 Zylara",
+    "description": "本地优先的桌面聊天，支持 OpenCode Go、Zen、OpenAI（ChatGPT）和 Anthropic。",
+    "stack": "Tauri 2 · React 19 · Tailwind CSS 4",
+    "tauri": {
+      "label": "Tauri",
+      "description": "桌面应用运行时"
+    },
+    "platform": {
+      "label": "平台"
+    },
+    "catalog": {
+      "label": "模型目录",
+      "description": "生成于 {{date}}",
+      "value": "v{{version}} · {{count}} 个模型"
+    },
+    "links": {
+      "title": "链接",
+      "description": "在默认浏览器中打开，绝不会在应用内打开。",
+      "opencode": {
+        "label": "OpenCode",
+        "description": "Go 和 Zen 提供商的官方网站。",
+        "action": "打开网站"
+      },
+      "console": {
+        "label": "OpenCode Console",
+        "description": "管理订阅、额度和 API 密钥。",
+        "action": "打开控制台"
+      },
+      "chatgpt": {
+        "label": "ChatGPT (OpenAI)",
+        "description": "使用你的 ChatGPT 账户登录并查看套餐用量。",
+        "action": "打开 ChatGPT"
+      },
+      "usage": {
+        "label": "ChatGPT 套餐用量",
+        "description": "你所在套餐的共享限制和消耗。",
+        "action": "管理用量"
+      },
+      "repository": {
+        "label": "仓库",
+        "description": "源代码、发布版本和项目动态。",
+        "action": "打开 GitHub"
+      }
+    },
+    "footer": "Zylara 可能会出错。请核实重要信息。API 密钥保留在本地后端，绝不会暴露给界面。"
+  },
+  "update": {
+    "title": "更新",
+    "description": "下载并安装发布在 GitHub 上的版本。下载内容使用 SHA-256 校验，安装始终由你确认。",
+    "current": {
+      "label": "当前版本",
+      "description": "Zylara 当前运行的版本。"
+    },
+    "mode": {
+      "managed": "托管安装"
+    },
+    "auto": {
+      "label": "自动更新",
+      "description": "启动时检查一次，应用打开期间每小时检查一次。下载和安装仍由你决定。",
+      "aria": "自动检查更新"
+    },
+    "status": {
+      "label": "状态",
+      "checking": "正在检查更新…",
+      "downloading": "正在下载更新…",
+      "verifying": "正在校验下载完整性…",
+      "installing": "正在打开安装程序…",
+      "installingManaged": "正在关闭以更新…",
+      "downloadError": "下载更新失败",
+      "available": "有可用更新",
+      "upToDate": "你已是最新版本",
+      "checkError": "无法检查更新",
+      "idleChecked": "全部为最新",
+      "idle": "尚未完成检查"
+    },
+    "detail": {
+      "lastResult": "{{error}} 显示上次结果。",
+      "availableWithAsset": "{{checked}} · 适用于 {{platform}}。",
+      "availableNoAsset": "{{checked}} · 没有适用于此平台的安装程序。",
+      "recentCheck": "最近检查",
+      "idle": "Zylara 会在 GitHub 上检查稳定版本。未经你确认不会安装任何内容。"
+    },
+    "noConnection": "离线",
+    "checkNow": "立即检查",
+    "viewOnGithub": "在 GitHub 上查看",
+    "skip": "跳过此版本",
+    "skipped": "已跳过版本 v{{version}}。",
+    "unskip": "重新显示"
+  },
+  "apps": {
+    "key": {
+      "title": "Composio 项目密钥",
+      "description": "使用你自己 Composio 项目的密钥。它存储在本地，绝不会内嵌在应用中。",
+      "label": "项目 API 密钥",
+      "placeholder": "粘贴你的 Composio 项目密钥",
+      "save": "保存密钥",
+      "remove": "移除密钥"
+    },
+    "keychain": {
+      "keychain": "操作系统钥匙串",
+      "file": "本地密钥文件",
+      "none": "未存储密钥"
+    },
+    "status": {
+      "not_configured": "未配置",
+      "configured": "已配置",
+      "error": "错误",
+      "active": "已连接",
+      "reconnect": "需要重新连接",
+      "pending": "待处理",
+      "unknown": "未知"
+    },
+    "notice": {
+      "title": "已连接应用的工作方式",
+      "body": "Composio 会为每个已连接的应用存储 OAuth 凭据。工具参数和结果会离开此设备并经过 Composio 的云端。",
+      "cost": "用量计入你自己的 Composio 项目。免费的 Hobby 套餐每月包含 100,000 次工具调用。"
+    },
+    "errors": {
+      "invalidLink": "后端返回了无效的连接链接。"
+    },
+    "toasts": {
+      "keySaved": "Composio 密钥已保存。",
+      "keyRemoved": "Composio 密钥已移除。",
+      "connectionRemoved": "已从 Composio 移除连接。"
+    },
+    "actions": {
+      "retry": "重试",
+      "confirmRemove": "确认移除",
+      "cancel": "取消",
+      "connect": "连接",
+      "reconnect": "重新连接",
+      "connectAria": "连接或重新连接 {{toolkit}}",
+      "removeAria": "移除 {{toolkit}} 连接"
+    },
+    "connections": {
+      "title": "已连接的应用",
+      "description": "连接仅限于此本地用户 ID，并由对话、代码和智能体共享。",
+      "needKey": "在上方添加项目密钥以管理应用连接。",
+      "empty": "尚未连接任何应用。可从下方目录中开始连接，或让智能体连接应用。"
+    },
+    "advanced": {
+      "label": "显示高级选项",
+      "description": "显示可用的工具包目录。此选项仅影响显示，不会改变连接或智能体的访问权限。",
+      "aria": "显示高级选项"
+    },
+    "catalog": {
+      "title": "可用的工具包",
+      "description": "在智能体使用某个应用的工具之前，先为该应用建立连接。",
+      "search": "搜索工具包",
+      "empty": "没有与此搜索匹配的工具包。"
+    },
+    "catalogView": {
+      "title": "应用",
+      "count": "{{count}} 个应用",
+      "backToChat": "返回对话",
+      "backToSession": "返回会话",
+      "backToTeam": "返回团队",
+      "openSettings": "配置 Composio 密钥",
+      "search": "搜索应用",
+      "needKey": "添加你的 Composio 项目密钥，即可在对话、代码和智能体中连接应用。",
+      "connected": "已连接",
+      "emptyConnected": "尚未连接任何应用。",
+      "moreApps": "更多应用",
+      "emptyAvailable": "没有与此搜索匹配的应用。",
+      "connectedHint": "已连接的账号",
+      "confirmRemove": "确认移除",
+      "cancel": "取消",
+      "reconnect": "重新连接",
+      "remove": "移除",
+      "actionsAria": "{{name}} 的操作",
+      "connectAria": "连接 {{name}}",
+      "connect": "连接",
+      "showLess": "收起",
+      "featured": "精选",
+      "categories": "分类",
+      "otherCategory": "其他",
+      "categoryNames": {
+        "ai": "AI",
+        "automation": "自动化",
+        "calendar": "日历",
+        "communication": "沟通",
+        "crm": "CRM 与销售",
+        "dataAnalytics": "数据与分析",
+        "developerTools": "开发者工具",
+        "ecommerce": "电子商务",
+        "email": "电子邮件",
+        "fileStorage": "文件存储",
+        "finance": "财务",
+        "marketing": "营销",
+        "projectManagement": "项目管理",
+        "productivity": "效率",
+        "socialMedia": "社交媒体",
+        "support": "客户支持"
+      },
+      "searchPlaceholder": "按名称或功能搜索",
+      "searchResults": "搜索结果",
+      "toolCount": "工具：{{count}}",
+      "viewAll": "查看全部"
+    },
+    "guide": {
+      "button": "打开设置指南",
+      "title": "Composio 应用指南",
+      "description": "设置密钥、连接应用，并在对话、代码或智能体中使用它。",
+      "tabs": {
+        "setup": "1. 设置密钥",
+        "connect": "2. 连接应用",
+        "use": "3. 使用应用",
+        "manage": "4. 管理与修复"
+      },
+      "setup": {
+        "title": "设置你的 Composio 密钥",
+        "step1": "创建一个 Composio 项目，并从控制台复制其 API 密钥。",
+        "step2": "将密钥粘贴到上方的“项目 API 密钥”字段中，然后选择“保存密钥”。",
+        "step3": "密钥在可用时存储于操作系统钥匙串，否则存储于本地密钥文件。它绝不会内嵌在应用中。",
+        "step4": "上方的徽标会变为“已配置”。移除密钥会重置已缓存的应用会话。",
+        "openDashboard": "打开 API 密钥设置"
+      },
+      "connect": {
+        "title": "连接应用",
+        "step1": "在上方的“可用的工具包”列表中搜索，或从侧边栏打开“应用”目录。",
+        "step2": "选择“连接”。授权链接会在浏览器中打开；请在那里批准。",
+        "step3": "账号处于活动状态时，应用会显示“已连接”。你也可以在对话、代码或智能体中让智能体连接应用。"
+      },
+      "use": {
+        "title": "与智能体一起使用已连接的应用",
+        "step1": "用自然语言提问，例如：总结我的未读邮件，或列出 GitHub 上未关闭的 issue。",
+        "step2": "智能体会通过 composio__search 发现工具、通过 composio__connections 检查已连接的应用，并通过 composio__multi_execute 执行操作。",
+        "step3": "会改变外部数据的操作需要审批：单次允许、拒绝，或选择在本次会话、此智能体、此工作区或全局范围内始终允许。",
+        "step4": "自主对话会跳过逐次调用的提示。拒绝规则和没有审批渠道的无人值守回合仍会阻止变更操作。",
+        "step5": "智能体角色默认继承已连接的应用。可在智能体编辑器中切换每个应用的访问权限。"
+      },
+      "manage": {
+        "title": "管理连接并排查问题",
+        "step1": "连接过期或失败时使用“重新连接”；使用“移除”可删除 Composio 已连接的账号。",
+        "step2": "移除已连接的账号不会在提供商处撤销授权。如有需要，请在提供商设置中撤销。",
+        "step3": "工具参数和结果会经过 Composio 云端，用量计入你的项目。本地限制：每 5 分钟 50 次调用，每回合 20 次调用。",
+        "step4": "遇到 COMPOSIO_AUTH_REQUIRED 时检查密钥；遇到 COMPOSIO_CONNECTION_EXPIRED 时重新连接；遇到 COMPOSIO_RATE_LIMITED 时等待后重试；遇到 COMPOSIO_INPUT_REQUIRED 时回答请求并重新发送。",
+        "openDocs": "打开 Composio 快速入门",
+        "openConnectDocs": "打开 Composio Connect 文档"
+      }
+    }
+  },
+  "voice": {
+    "language": {
+      "title": "听写语言",
+      "description": "从全球使用最多的 20 种语言中选择一种，或保留自动模式：首次语音时检测语言并在本次会话中保持。多语言模型在自动模式下也可识别其他语言。",
+      "label": "口语语言",
+      "aria": "语音听写语言",
+      "auto": "自动（检测）",
+      "loading": "正在加载语言…"
+    },
+    "models": {
+      "title": "语音模型",
+      "description": "在你的计算机本地运行的多语言模型。下载一次后，听写即可离线使用。下载内容使用 SHA-256 校验。",
+      "loading": "正在加载模型…",
+      "retry": "重试",
+      "selectAria": "将 {{model}} 设为默认听写模型",
+      "installed": "已安装",
+      "notInstalled": "未安装",
+      "selected": "默认模型",
+      "size": "{{size}}",
+      "download": "下载",
+      "downloadAgain": "重新下载",
+      "remove": "移除",
+      "cancelDownload": "取消下载",
+      "downloading": "正在下载… {{percent}}%",
+      "verifying": "正在校验完整性…",
+      "base": {
+        "name": "Base（快速）",
+        "description": "轻量且快速；适合 20 种语言的通用场景。"
+      },
+      "small": {
+        "name": "Small（更准确）",
+        "description": "更准确，尤其适用于非拉丁文字；会占用更多 CPU。"
+      }
+    },
+    "device": {
+      "title": "麦克风与隐私",
+      "description": "音频在你的计算机上采集并转写，仅保存在内存中，停止后即丢弃。不会录制或上传任何内容；网络仅用于下载模型。",
+      "label": "默认麦克风",
+      "available": "可用",
+      "unavailable": "未找到麦克风",
+      "loading": "正在检查麦克风…"
+    },
+    "toasts": {
+      "downloaded": "语音模型已就绪",
+      "removed": "语音模型已移除",
+      "removeFailed": "无法移除语音模型"
+    }
+  },
+  "zylaraAi": {
+    "title": "ZylaraAI",
+    "subtitle": "Zylara 原生提供商：来自主流实验室的前沿模型以及 DeepSeek 和 Kimi，按各模型的 API 价格以美元额度付费。",
+    "dismissError": "关闭",
+    "account": {
+      "title": "账号",
+      "description": "登录后即可管理额度、API 密钥、配额和用量。登录会在系统浏览器中打开。",
+      "connected": "已连接",
+      "notConnected": "未连接",
+      "signedInAs": "已登录",
+      "noName": "ZylaraAI 账号",
+      "loginHint": "在 ZylaraAI 登录页面使用 Google 或邮箱加密码登录。授权访问后，浏览器会自动返回应用。",
+      "login": "登录 ZylaraAI",
+      "loggingIn": "正在等待登录…",
+      "cancel": "取消",
+      "openLoginLink": "打开登录链接",
+      "browserHint": "登录页面会在浏览器中通过 {{host}} 打开。",
+      "refresh": "刷新",
+      "signOut": "退出登录",
+      "hint": "你的会话保存在后端并自动续期。退出登录会清除本地会话；已保存的推理 API 密钥仍然保留。"
+    },
+    "keys": {
+      "title": "推理 API 密钥",
+      "description": "ZylaraAI 提供商使用 API 密钥（zyl_sk_…）来列出模型并执行推理。你可以粘贴现有密钥，或为此设备创建一个。",
+      "configured": "已配置",
+      "missing": "未配置",
+      "pasteLabel": "粘贴你的 API 密钥",
+      "pastePlaceholder": "zyl_sk_…",
+      "save": "保存密钥",
+      "saving": "正在保存…",
+      "manageSite": "在网站上管理密钥",
+      "hint": "密钥仅存储在应用后端（secrets.json）中，之后不再显示。保存时会验证连接并加载可用模型。",
+      "listTitle": "在应用中创建的密钥",
+      "create": "创建 API 密钥",
+      "creating": "正在创建…",
+      "created": "API 密钥已创建并保存在此设备上。",
+      "empty": "应用中尚未创建任何 API 密钥。你可以从上方网站粘贴一个，或在此创建新的密钥。",
+      "saved": "API 密钥已保存并通过验证。",
+      "invalid": "无法验证此 API 密钥。请确认它处于活动状态且账号有访问权限。",
+      "revoke": "撤销",
+      "revokeAria": "撤销 API 密钥 {{name}}",
+      "lastUsed": "上次使用 {{date}}",
+      "neverUsed": "从未使用",
+      "expiresAt": "过期时间 {{date}}"
+    },
+    "credits": {
+      "title": "额度配额",
+      "description": "ZylaraAI 模型的预付费额度配额：1,000 额度 = US$ 0.93 的模型用量。额度永不过期。",
+      "signInRequired": "登录后即可查看配额并获取额度。",
+      "unit": "额度",
+      "balance": "额度配额",
+      "available": "可用",
+      "held": "冻结中",
+      "lowBalance": "你的额度配额偏低。购买额度或订阅可避免请求中断。",
+      "refresh": "刷新配额",
+      "portal": "账单门户",
+      "openingPortal": "正在打开…",
+      "loadingCatalog": "正在加载优惠…",
+      "packsTitle": "一次性额度包",
+      "packsHint": "支付确认后额度会加入你的配额，且永不过期。",
+      "packsEmpty": "当前没有可用的额度包。",
+      "plansTitle": "月度与年度套餐",
+      "plansHint": "按月或按年续费。按年计费一次支付 12 个月并享受折扣，每月配额不变。可随时在账单门户中取消；额度可累积且永不过期。",
+      "plansEmpty": "当前计费周期没有可用的套餐。",
+      "buy": "购买",
+      "buying": "正在打开…",
+      "subscribe": "订阅",
+      "subscribing": "正在打开…",
+      "perMonth": "{{price}} / 月",
+      "checkoutOpened": "已在浏览器中打开 Stripe Checkout。支付确认后你的配额会更新。",
+      "subscriptionCheckoutOpened": "已在浏览器中打开 Stripe 订阅结账页面。每张已支付账单后，额度会加入你的配额。",
+      "subscription": {
+        "activeTitle": "当前套餐",
+        "planLine": "每月 {{credits}} 额度 · {{price}} / 月",
+        "renewsOn": "将于 {{date}} 续订。",
+        "cancelsOn": "将于 {{date}} 周期结束时取消。",
+        "cancelScheduled": "已安排在周期结束时取消。",
+        "manage": "管理订阅",
+        "alreadyActive": "你已有一个进行中的订阅。在订阅其他套餐之前，请在账单门户中管理或取消它。",
+        "status": {
+          "pending": "等待支付确认",
+          "active": "生效中",
+          "trialing": "试用中",
+          "past_due": "付款逾期",
+          "unpaid": "未付款",
+          "paused": "已暂停",
+          "incomplete": "付款未完成",
+          "canceled": "已取消",
+          "other": "更新中"
+        },
+        "teamPlanLine": "每月 {{credits}} 额度 · {{price}} / 月 · 最多 {{seats}} 人",
+        "planLineAnnual": "每月 {{credits}} 额度 · {{price}} / 月，按年计费",
+        "teamPlanLineAnnual": "每月 {{credits}} 额度 · {{price}} / 月，按年计费 · 最多 {{seats}} 人"
+      },
+      "billingUnavailable": "ZylaraAI 服务器尚未配置账单功能。",
+      "ledgerTitle": "额度记录",
+      "ledgerEmpty": "暂无额度变动。",
+      "loadMore": "加载更多",
+      "balanceAfter": "余额 {{amount}} 额度",
+      "kind": {
+        "purchase": "额度包",
+        "subscription_grant": "套餐额度",
+        "usage": "模型用量",
+        "refund": "退款",
+        "dispute": "支付争议",
+        "dispute_won": "争议胜诉",
+        "other": "调整"
+      },
+      "teamOwner": "团队 {{team}} · 已使用 {{used}}/{{max}} 个席位",
+      "teamMember": "正在使用团队 {{team}} 的共享额度池",
+      "teamInactiveMember": "团队 {{team}} 未激活；正在使用你的个人钱包",
+      "teamMemberBillingNote": "你使用的是团队的共享额度池。团队购买和账单由所有者管理；你的每月限额在网页控制台中设置。",
+      "planSeats": "最多 {{seats}} 人",
+      "planIntervalLabel": "套餐计费周期",
+      "intervalMonthly": "按月",
+      "intervalAnnual": "按年",
+      "perMonthAnnual": "{{price}} / 月 · 按年计费 {{annual}}/年"
+    },
+    "models": {
+      "title": "模型",
+      "description": "可用模型来自 ZylaraAI API（从官方上游 API 同步）。禁用你不想在模型选择器中看到的模型；当前对话所用的模型仍保持可用。",
+      "activeCount": "模型选择器中已启用 {{active}}/{{total}} 个模型",
+      "manage": "查看所有模型",
+      "dialogTitle": "所有模型",
+      "dialogDescription": "禁用你不想在模型选择器中看到的模型；当前对话所用的模型仍保持可用。",
+      "search": "搜索模型",
+      "searchPlaceholder": "按名称或 ID 搜索",
+      "noResults": "没有与“{{query}}”匹配的模型。",
+      "enableAll": "全部启用",
+      "refresh": "刷新模型",
+      "refreshing": "正在刷新…",
+      "empty": "尚未加载模型。",
+      "emptyHint": "在上方配置并保存推理 API 密钥，然后刷新模型。价格和能力来自 GET /v1/models。",
+      "active": "已启用",
+      "inactive": "已隐藏",
+      "toggleAria": "在模型选择器中显示 {{name}}"
+    },
+    "quota": {
+      "title": "每月限额与提醒",
+      "description": "可选地设置每月额度用量上限，并设置低配额提醒阈值。服务器会在每次请求前执行这两项限制。",
+      "signInRequired": "登录后即可管理你的每月限额。",
+      "monthlyLabel": "每月用量限额（额度）",
+      "monthlyPlaceholder": "无限制",
+      "monthlyHint": "留空表示不设每月限额。周期在每个 UTC 月初重置。",
+      "thresholdLabel": "低配额提醒阈值（额度）",
+      "thresholdPlaceholder": "默认（{{amount}} 额度）",
+      "thresholdHint": "当配额降至或低于此值时，应用会高亮显示。",
+      "save": "保存限额",
+      "saving": "正在保存…",
+      "saved": "限额已更新。",
+      "invalid": "请输入有效的额度数量，例如 2500 或 2500.5。",
+      "limitTooHigh": "此数量超过服务器允许的最大值。",
+      "spent": "本月已用",
+      "remaining": "剩余",
+      "unlimited": "无限制",
+      "resets": "将于 {{date}} 重置",
+      "memberManaged": "你的每月限额由团队所有者设置。下方用量反映你在共享额度池中的个人请求。"
+    },
+    "usage": {
+      "title": "用量",
+      "description": "按周期、模型、上游提供商和状态筛选，跟踪请求与额度用量。",
+      "signInRequired": "登录后即可查看你的用量。",
+      "filtersLabel": "用量筛选",
+      "period": "周期",
+      "period7d": "最近 7 天",
+      "period30d": "最近 30 天",
+      "period90d": "最近 90 天",
+      "allPeriods": "全部时间",
+      "model": "模型",
+      "allModels": "所有模型",
+      "provider": "上游提供商",
+      "allProviders": "所有提供商",
+      "status": "状态",
+      "allStatuses": "所有状态",
+      "statusCompleted": "已完成",
+      "statusError": "错误",
+      "statusCancelled": "已取消",
+      "spent": "已用额度",
+      "requests": "请求数",
+      "tokens": "Token",
+      "failed": "失败",
+      "chartTitle": "每日额度用量",
+      "chartAria": "所选周期的每日额度用量柱状图",
+      "chartEmpty": "此周期内没有用量。",
+      "date": "日期",
+      "tableModel": "模型",
+      "tableProvider": "提供商",
+      "tableStatus": "状态",
+      "tableTokens": "Token",
+      "tableCost": "额度",
+      "empty": "没有符合这些筛选条件的请求。",
+      "loadMore": "加载更多",
+      "estimated": "估算"
+    },
+    "providerCard": {
+      "description": "Zylara 原生提供商：前沿模型由预付费额度配额支付。请在 ZylaraAI 标签页中登录、配置 API 密钥并购买额度或订阅。",
+      "account": "账号",
+      "connected": "已连接",
+      "notConnected": "未连接",
+      "apiKey": "API 密钥",
+      "configured": "已配置",
+      "missing": "未配置",
+      "balance": "余额",
+      "open": "打开 ZylaraAI",
+      "test": "测试连接",
+      "testing": "正在测试…",
+      "testOk": "连接正常 — 可用 {{models}} 个模型。",
+      "testFail": "连接失败。请检查 API 密钥和服务器。",
+      "hint": "账号、额度、配额、已启用的模型和用量在设置 → ZylaraAI 中管理。"
+    }
+  }
+}

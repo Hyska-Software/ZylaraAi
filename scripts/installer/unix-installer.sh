@@ -18,6 +18,7 @@ LANG_CODE="${ZYLARA_LANG:-${LC_ALL:-${LANG:-en}}}"
 case "$LANG_CODE" in
   pt*) LANG_CODE=pt ;;
   es*) LANG_CODE=es ;;
+  zh*) LANG_CODE=zh ;;
   *) LANG_CODE=en ;;
 esac
 

@@ -55,6 +55,7 @@ import { ZylaraModelsDialog } from './ZylaraModelsDialog';
 function localeOf(language: string | undefined): string {
   if (language?.toLowerCase().startsWith('pt')) return 'pt-BR';
   if (language?.toLowerCase().startsWith('es')) return 'es';
+  if (language?.toLowerCase().startsWith('zh')) return 'zh-CN';
   return 'en-US';
 }
 

@@ -1,0 +1,387 @@
+{
+  "actions": {
+    "group": "建议操作",
+    "copied": "已复制到剪贴板",
+    "errors": {
+      "prepareSuggestion": "无法准备该建议。",
+      "copy": "无法复制到剪贴板。",
+      "empty": "此操作没有可执行的内容。",
+      "run": "无法运行该操作。"
+    }
+  },
+  "block": {
+    "title": "生成式 UI",
+    "parseError": "无法解析生成式 UI 块。",
+    "diagnosticsAria": "生成式 UI 诊断"
+  },
+  "renderer": {
+    "depthExceeded": "此 UI 的嵌套层级超出限制。",
+    "unsupportedComponent": "不支持组件“{{type}}”。",
+    "surfaceUnavailable": "组件“{{type}}”仅在智能体布局中可用。",
+    "emptyTabs": "选项卡中没有面板。",
+    "defaultTab": "选项卡 {{index}}"
+  },
+  "choices": {
+    "group": "选项",
+    "defaultPrefix": "选择："
+  },
+  "reveal": {
+    "defaultTitle": "详情"
+  },
+  "stat": {
+    "defaultLabel": "指标"
+  },
+  "progress": {
+    "defaultLabel": "进度"
+  },
+  "timeline": {
+    "defaultTitle": "步骤 {{index}}"
+  },
+  "image": {
+    "defaultAlt": "图片",
+    "loadError": "无法加载图片。",
+    "unavailable": "图片不可用。"
+  },
+  "table": {
+    "empty": "表格没有数据。"
+  },
+  "chart": {
+    "invalid": "图表无效。",
+    "titleFallback": "图表",
+    "parseError": "无法解析图表数据。",
+    "noData": "没有可显示的数据。",
+    "invalidValues": "图表的值无效。",
+    "total": "总计",
+    "title_one": "包含 {{count}} 项的图表",
+    "title_other": "包含 {{count}} 项的图表"
+  },
+  "viz": {
+    "label": "标签",
+    "value": "数值",
+    "change": "变化",
+    "total": "总计",
+    "conversion": "转化",
+    "target": "目标",
+    "min": "最小值",
+    "max": "最大值",
+    "open": "开盘",
+    "high": "最高",
+    "low": "最低",
+    "close": "收盘",
+    "xAxis": "X 轴",
+    "yAxis": "Y 轴",
+    "tableCaption": "图表数据"
+  },
+  "gauge": {
+    "aria": "仪表",
+    "invalidRange": "仪表范围无效。"
+  },
+  "funnel": {
+    "aria": "转化漏斗"
+  },
+  "waterfall": {
+    "aria": "瀑布图"
+  },
+  "heatmap": {
+    "aria": "热力图"
+  },
+  "scatter": {
+    "aria": "散点图"
+  },
+  "radar": {
+    "aria": "雷达图"
+  },
+  "candlestick": {
+    "aria": "K 线图"
+  },
+  "mindmap": {
+    "aria": "思维导图",
+    "empty": "思维导图没有主题。",
+    "toggleExpand": "展开 {{label}}",
+    "toggleCollapse": "折叠 {{label}}",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠",
+    "views": "思维导图视图",
+    "viewMap": "导图",
+    "viewOutline": "大纲",
+    "select": "显示 {{label}}",
+    "selected": "已选主题",
+    "noDescription": "此主题没有详细信息。"
+  },
+  "mindmapExplorer": {
+    "aria": "交互式思维导图"
+  },
+  "source": {
+    "openAria": "在新选项卡中打开 {{label}}"
+  },
+  "status": {
+    "done": "已完成",
+    "active": "进行中",
+    "pending": "待处理",
+    "disabled": "已禁用",
+    "error": "错误"
+  },
+  "code": {
+    "copy": "复制代码",
+    "copied": "已复制",
+    "copiedTooltip": "已复制！"
+  },
+  "html": {
+    "title": "HTML 预览",
+    "sandboxHint": "内容在隔离环境中运行，无法访问应用"
+  },
+  "mermaid": {
+    "title": "Mermaid 图表",
+    "renderError": "无法渲染图表：{{error}}",
+    "rendering": "正在渲染图表…",
+    "expand": "展开图表",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "actualSize": "实际大小",
+    "fit": "适应视图",
+    "viewportAria": "图表画布。拖动以平移，滚动以缩放。",
+    "toolbarAria": "图表视图控件",
+    "fullscreen": "进入全屏",
+    "exitFullscreen": "退出全屏",
+    "keyboardHint": "使用 + 和 - 缩放，0 适应视图，方向键平移。",
+    "exportSvg": "导出 SVG",
+    "exportPng": "导出 PNG",
+    "exportError": "无法导出图表"
+  },
+  "media": {
+    "play": "播放视频",
+    "rating": "评分 {{value}}（满分 5）",
+    "unavailable": "图片不可用",
+    "watch": "观看",
+    "watchAria": "观看 {{title}}",
+    "openAria": "在默认浏览器中打开 {{label}}",
+    "openLink": "打开链接",
+    "altFallback": "媒体图片",
+    "reviews": "{{count}} 条评价",
+    "viewProduct": "查看产品",
+    "openProfile": "打开个人资料",
+    "viewEvent": "查看活动"
+  },
+  "gallery": {
+    "aria": "图片库"
+  },
+  "newsFeed": {
+    "aria": "新闻动态"
+  },
+  "map": {
+    "open": "在地图中打开"
+  },
+  "eventStatus": {
+    "scheduled": "已安排",
+    "ongoing": "进行中",
+    "past": "已结束",
+    "cancelled": "已取消"
+  },
+  "comparison": {
+    "aria": "对比",
+    "recommended": "推荐",
+    "open": "查看 {{name}}"
+  },
+  "codeDiff": {
+    "open": "打开源代码"
+  },
+  "terminal": {
+    "copy": "复制命令",
+    "copied": "已复制命令",
+    "copyError": "无法复制命令。",
+    "exitCode": "退出码 {{code}}"
+  },
+  "fileChanges": {
+    "aria": "已更改的文件",
+    "open": "查看更改"
+  },
+  "testRun": {
+    "passed": "{{count}} 项通过",
+    "failed": "{{count}} 项失败",
+    "skipped": "{{count}} 项跳过",
+    "open": "查看结果"
+  },
+  "activityFeed": {
+    "aria": "最近活动"
+  },
+  "genuiStatus": {
+    "added": "已添加",
+    "modified": "已修改",
+    "deleted": "已删除",
+    "renamed": "已重命名",
+    "untracked": "未跟踪",
+    "done": "已完成",
+    "active": "进行中",
+    "pending": "待处理",
+    "error": "错误"
+  },
+  "agentStatus": {
+    "idle": "空闲",
+    "running": "运行中",
+    "waiting": "等待中",
+    "error": "错误",
+    "offline": "离线"
+  },
+  "agentCard": {
+    "model": "模型 {{model}}",
+    "queue": "{{count}} 个排队中",
+    "open": "打开智能体"
+  },
+  "quiz": {
+    "title": "快速测验",
+    "progress": "{{current}} / {{total}}",
+    "check": "检查答案",
+    "previous": "上一题",
+    "next": "下一题",
+    "correct": "正确",
+    "incorrect": "不太对——答案：{{answer}}",
+    "invalidAnswer": "此题目未定义有效答案。",
+    "defaultPrefix": "测验结果：",
+    "score": "{{score}} / {{total}} 正确"
+  },
+  "flashcards": {
+    "aria": "抽认卡",
+    "front": "正面",
+    "back": "背面",
+    "progress": "第 {{current}} 张，共 {{total}} 张",
+    "previous": "上一张",
+    "next": "下一张",
+    "flip": "翻转卡片",
+    "showFront": "显示正面",
+    "showBack": "显示背面"
+  },
+  "carousel": {
+    "aria": "卡片轮播",
+    "progress": "第 {{current}} 项，共 {{total}} 项",
+    "open": "打开项目",
+    "dots": "轮播位置",
+    "goTo": "转到第 {{index}} 项",
+    "previous": "上一项",
+    "next": "下一项"
+  },
+  "walkthrough": {
+    "aria": "分步指南",
+    "progress": "第 {{current}} 步，共 {{total}} 步",
+    "steps": "指南步骤",
+    "previous": "上一步",
+    "next": "下一步"
+  },
+  "lesson": {
+    "objective": "目标",
+    "prerequisites": "前置知识",
+    "outcomes": "你将学到什么",
+    "open": "打开课程"
+  },
+  "glossary": {
+    "aria": "术语表",
+    "open": "了解更多关于 {{term}}"
+  },
+  "examplePair": {
+    "aria": "示例",
+    "before": "之前",
+    "after": "之后"
+  },
+  "prosCons": {
+    "aria": "优缺点",
+    "pros": "优点",
+    "cons": "缺点"
+  },
+  "conceptMap": {
+    "aria": "概念图",
+    "invalidEdge": "部分关系引用了未知概念，已隐藏。"
+  },
+  "equation": {
+    "aria": "公式"
+  },
+  "diagram": {
+    "aria": "图表",
+    "kindAria": "{{kind}} 图表"
+  },
+  "annotatedCode": {
+    "aria": "带注释的代码",
+    "copy": "复制代码",
+    "copied": "已复制代码",
+    "copyError": "无法复制代码。"
+  },
+  "agentSurfaces": {
+    "taskStatus": {
+      "queued": "已排队",
+      "accepted": "已接受",
+      "running": "运行中",
+      "waiting_input": "等待输入",
+      "waiting_approval": "等待审批",
+      "review": "审核中",
+      "handoff_pending": "等待交接",
+      "done": "已完成",
+      "cancelled": "已取消",
+      "failed": "失败",
+      "declined": "已拒绝"
+    },
+    "handoffStatus": {
+      "pending": "待处理",
+      "accepted": "已接受",
+      "done": "已完成",
+      "declined": "已拒绝"
+    },
+    "routineStatus": {
+      "never": "从未运行",
+      "queued": "已排队",
+      "ok": "OK",
+      "error": "错误",
+      "running": "运行中"
+    },
+    "runStatus": {
+      "ok": "OK",
+      "error": "错误",
+      "queued": "已排队",
+      "blocked": "已阻止",
+      "running": "运行中",
+      "retry": "重试中"
+    },
+    "appStatus": {
+      "pending": "待处理",
+      "running": "运行中",
+      "done": "已完成",
+      "error": "错误",
+      "needs_connection": "连接应用",
+      "needs_approval": "需要审批"
+    },
+    "teamStatus": {
+      "idle": "空闲",
+      "running": "运行中",
+      "waiting": "等待中",
+      "error": "错误",
+      "offline": "离线"
+    },
+    "schedule": {
+      "interval": "间隔",
+      "daily": "每天",
+      "event": "事件"
+    },
+    "trigger": {
+      "schedule": "定时",
+      "event": "事件",
+      "manual": "手动"
+    },
+    "role": {
+      "agent": "智能体",
+      "user": "用户",
+      "system": "系统"
+    },
+    "labels": {
+      "board": "任务看板",
+      "acceptance": "验收",
+      "priority": "优先级",
+      "nextSteps": "后续步骤",
+      "mentions": "提及",
+      "enabled": "已启用",
+      "disabled": "已暂停",
+      "lastRun": "上次运行",
+      "nextRun": "下次运行",
+      "runs": "最近运行",
+      "open": "打开",
+      "team": "团队",
+      "queue": "队列"
+    }
+  }
+}

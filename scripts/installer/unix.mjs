@@ -39,81 +39,97 @@ const MESSAGES = {
     en: 'This installer does not support this operating system.',
     pt: 'Este instalador não suporta este sistema operacional.',
     es: 'Este instalador no admite este sistema operativo.',
+    zh: '此安装程序不支持此操作系统。',
   },
   arch: {
     en: 'This installer does not support this computer architecture.',
     pt: 'Este instalador não suporta esta arquitetura.',
     es: 'Este instalador no admite esta arquitectura.',
+    zh: '此安装程序不支持此计算机架构。',
   },
   home: {
     en: 'HOME must be set to an absolute path.',
     pt: 'HOME precisa ser um caminho absoluto.',
     es: 'HOME debe ser una ruta absoluta.',
+    zh: 'HOME 必须设置为绝对路径。',
   },
   tools: {
     en: 'Missing required tools:',
     pt: 'Ferramentas necessárias ausentes:',
     es: 'Faltan herramientas necesarias:',
+    zh: '缺少必需的工具：',
   },
   space: {
     en: 'Not enough free disk space to install Zylara.',
     pt: 'Espaço em disco insuficiente para instalar o Zylara.',
     es: 'No hay suficiente espacio en disco para instalar Zylara.',
+    zh: '没有足够的磁盘空间来安装 Zylara。',
   },
   download: {
     en: 'Could not download the update.',
     pt: 'Não foi possível baixar a atualização.',
     es: 'No se pudo descargar la actualización.',
+    zh: '无法下载更新。',
   },
   size: {
     en: 'The downloaded file size does not match the release metadata.',
     pt: 'O tamanho do arquivo baixado não corresponde aos metadados da release.',
     es: 'El tamaño del archivo descargado no coincide con los metadatos de la versión.',
+    zh: '下载的文件大小与发布元数据不匹配。',
   },
   hash: {
     en: 'The downloaded file checksum does not match the release metadata.',
     pt: 'O checksum do arquivo baixado não corresponde aos metadados da release.',
     es: 'La suma de comprobación del archivo descargado no coincide con los metadatos de la versión.',
+    zh: '下载的文件校验和与发布元数据不匹配。',
   },
   target: {
     en: 'The installation target is a symlink or has an unexpected type.',
     pt: 'O destino da instalação é um symlink ou tem um tipo inesperado.',
     es: 'El destino de la instalación es un enlace simbólico o tiene un tipo inesperado.',
+    zh: '安装目标是符号链接或类型不符合预期。',
   },
   install: {
     en: 'Could not install Zylara.',
     pt: 'Não foi possível instalar o Zylara.',
     es: 'No se pudo instalar Zylara.',
+    zh: '无法安装 Zylara。',
   },
   dmg: {
     en: 'The DMG does not contain a valid Zylara app.',
     pt: 'O DMG não contém um app Zylara válido.',
     es: 'El DMG no contiene una aplicación Zylara válida.',
+    zh: '该 DMG 不包含有效的 Zylara 应用程序。',
   },
   backup: {
     en: 'Could not back up the current installation.',
     pt: 'Não foi possível fazer backup da instalação atual.',
     es: 'No se pudo hacer una copia de seguridad de la instalación actual.',
+    zh: '无法备份当前安装。',
   },
   promote: {
     en: 'Could not replace the current installation.',
     pt: 'Não foi possível substituir a instalação atual.',
     es: 'No se pudo reemplazar la instalación actual.',
+    zh: '无法替换当前安装。',
   },
   desktop: {
     en: 'Zylara was installed, but the desktop entry could not be written.',
     pt: 'O Zylara foi instalado, mas não foi possível criar o atalho do menu.',
     es: 'Zylara se instaló, pero no se pudo crear el acceso del menú.',
+    zh: 'Zylara 已安装，但无法写入桌面入口。',
   },
   marker: {
     en: 'Zylara was installed, but the managed-install marker could not be written.',
     pt: 'O Zylara foi instalado, mas não foi possível gravar o marcador de instalação gerenciada.',
     es: 'Zylara se instaló, pero no se pudo escribir el marcador de instalación gestionada.',
+    zh: 'Zylara 已安装，但无法写入受管安装标记。',
   },
   done: {
     en: 'Zylara installed successfully.',
     pt: 'Zylara instalado com sucesso.',
     es: 'Zylara se instaló correctamente.',
+    zh: 'Zylara 安装成功。',
   },
 };
 
@@ -124,7 +140,7 @@ function shellQuote(value) {
 function messageCases() {
   const lines = [];
   for (const [key, languages] of Object.entries(MESSAGES)) {
-    for (const language of ['en', 'pt', 'es']) {
+    for (const language of ['en', 'pt', 'es', 'zh']) {
       lines.push(
         `    ${language}:${key}) printf '%s\\n' ${shellQuote(languages[language])} ;;`,
       );

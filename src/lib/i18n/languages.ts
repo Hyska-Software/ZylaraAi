@@ -30,6 +30,14 @@ export const SUPPORTED_LANGUAGES = [
     promptName: 'Spanish',
     direction: 'ltr',
   },
+  {
+    code: 'zh-CN',
+    nativeName: '简体中文',
+    englishName: 'Simplified Chinese',
+    intlLocale: 'zh-CN',
+    promptName: 'Simplified Chinese',
+    direction: 'ltr',
+  },
 ] as const;
 
 export type AppLocale = (typeof SUPPORTED_LANGUAGES)[number]['code'];

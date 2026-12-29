@@ -1,0 +1,252 @@
+{
+  "window": {
+    "install": "安装 Zylara",
+    "uninstall": "卸载 Zylara"
+  },
+  "loading": {
+    "spinner": "正在加载安装程序",
+    "preparing": "正在准备安装程序…"
+  },
+  "screens": {
+    "welcome": "欢迎",
+    "scope": "范围",
+    "location": "目标位置",
+    "options": "选项",
+    "progress": "安装",
+    "progressUninstall": "卸载",
+    "finish": "完成",
+    "confirmUninstall": "移除",
+    "error": "错误"
+  },
+  "shell": {
+    "close": "关闭安装程序",
+    "steps": "步骤",
+    "mode": {
+      "install": "安装程序",
+      "uninstall": "卸载"
+    },
+    "local": {
+      "title": "本地安装",
+      "description": "您的数据保留在此计算机上，不会发送给我们。"
+    }
+  },
+  "language": {
+    "label": "语言"
+  },
+  "common": {
+    "cancel": "取消",
+    "close": "关闭",
+    "back": "上一步",
+    "continue": "继续",
+    "openLog": "打开日志"
+  },
+  "welcome": {
+    "eyebrowUpdate": "更新",
+    "eyebrowWelcome": "欢迎",
+    "titleUpdate": "更新 Zylara",
+    "titleInstall": "安装 Zylara",
+    "subtitle": "集智能体、文档与代码于一体的桌面聊天应用。",
+    "versionAvailable": "版本 {{version}} 可用",
+    "version": "版本 {{version}}",
+    "currentInstall": "当前安装：{{path}} 中的 {{version}}",
+    "duration": "安装耗时不到一分钟。",
+    "badgeUpdate": "更新",
+    "badgeReady": "就绪",
+    "features": {
+      "models": {
+        "title": "您的模型",
+        "description": "OpenCode、OpenAI 和 Anthropic 汇集一处。"
+      },
+      "local": {
+        "title": "本地优先",
+        "description": "对话和文件保留在您的计算机上。"
+      },
+      "complete": {
+        "title": "功能完备",
+        "description": "内置知识库、代码、终端和技能。"
+      },
+      "updates": {
+        "title": "轻松更新",
+        "description": "随时运行新的安装程序即可。"
+      }
+    },
+    "keepData": "更新会保留您的对话、文件、设置和 API 密钥。",
+    "hint": "继续后，您可以选择安装位置和安装对象。",
+    "update": "更新 Zylara",
+    "continue": "继续"
+  },
+  "scope": {
+    "eyebrow": "第 1 步，共 3 步",
+    "title": "为谁安装？",
+    "description": "选择安装范围。仅限当前用户无需管理员权限；所有用户将使 Zylara 可供此计算机上的任何账户使用。",
+    "radiogroup": "安装范围",
+    "user": {
+      "title": "仅限本人",
+      "description": "安装到 {{path}}，无需管理员权限。"
+    },
+    "machine": {
+      "title": "所有用户",
+      "description": "安装到 {{path}}。Windows 会请求管理员权限。"
+    },
+    "elevateWarning": "如果继续，安装程序将以管理员权限重新打开，以便创建快捷方式并为所有用户注册此应用。",
+    "conflicting": {
+      "title": "另一个范围中已存在安装。",
+      "description": "{{scope}}位于 {{path}}（v{{version}}）。请先移除该安装再继续。"
+    },
+    "hint": "您可以在下一步更改文件夹。"
+  },
+  "location": {
+    "eyebrow": "第 2 步，共 3 步",
+    "title": "安装到哪里？",
+    "description": "文件夹不存在时会自动创建。Zylara 需要本地驱动器来存放数据库和检查点。",
+    "label": "安装文件夹",
+    "browse": "浏览…",
+    "browseTitle": "选择安装文件夹",
+    "scope": "范围",
+    "required": "所需空间",
+    "free": "目标驱动器上有 {{size}} 可用空间。",
+    "adminWarning": "Program Files 中的文件夹需要管理员权限。",
+    "hint": "您的对话数据与应用文件夹分开保存。"
+  },
+  "options": {
+    "eyebrowUpdate": "更新",
+    "eyebrow": "第 3 步，共 3 步",
+    "titleUpdate": "确认更新",
+    "title": "调整细节",
+    "descriptionUpdate": "Zylara {{version}} 将覆盖版本 {{existingVersion}} 进行安装。您的数据将被保留。",
+    "description": "选择 Zylara 在 Windows 中的显示方式。稍后可以在安装文件夹中更改快捷方式。",
+    "conflicting": {
+      "title": "已存在另一个 Zylara 安装。",
+      "description": "{{scope}}位于 {{path}}（v{{version}}）。请先移除该安装再继续。"
+    },
+    "running": {
+      "title": "Zylara 正在运行",
+      "description": "请先关闭该应用再继续，以免文件被占用。",
+      "close": "立即关闭"
+    },
+    "desktopShortcut": {
+      "title": "桌面快捷方式",
+      "description": "创建用于打开 Zylara 的快捷方式。"
+    },
+    "startMenuShortcut": {
+      "title": "开始菜单快捷方式",
+      "description": "将 Zylara 添加到开始菜单和 Windows 搜索。"
+    },
+    "launchAfterInstall": {
+      "title": "完成后打开 Zylara",
+      "description": "安装结束后立即启动应用。"
+    },
+    "destination": "目标位置：",
+    "scope": "范围：",
+    "hintElevate": "安装时，Windows 会请求管理员权限。",
+    "hintDefault": "安装不会移除或更改您现有的对话。",
+    "installUpdate": "立即更新",
+    "install": "安装 Zylara"
+  },
+  "progress": {
+    "eyebrowUninstall": "正在移除",
+    "eyebrow": "正在安装",
+    "titleUninstall": "正在移除 Zylara",
+    "title": "正在安装 Zylara",
+    "description": "请保持此窗口打开。安装程序正在安全地应用更改。",
+    "preparing": "正在准备…",
+    "progressUninstall": "卸载进度",
+    "progress": "安装进度",
+    "details": "安装详情",
+    "noDetails": "暂无详情。",
+    "hint": "在文件复制开始前可以取消。"
+  },
+  "finish": {
+    "titleUninstall": "Zylara 已移除",
+    "titleLaunched": "一切就绪",
+    "titleDone": "安装完成",
+    "descriptionUninstallPurge": "应用和用户数据已从此计算机中移除。",
+    "descriptionUninstall": "应用已移除。您的对话、文件和设置已保留。",
+    "descriptionLaunched": "Zylara 已安装并已打开。干得漂亮！",
+    "descriptionDone": "Zylara 已可使用。您现在可以从桌面或直接打开它。",
+    "openLaunched": "打开 Zylara",
+    "open": "立即打开 Zylara",
+    "openFolder": "打开文件夹"
+  },
+  "uninstall": {
+    "eyebrow": "卸载",
+    "title": "移除 Zylara？",
+    "description": "此应用将从此计算机中移除。您可以选择是否同时删除对话、文件和设置。",
+    "purge": {
+      "label": "同时移除我的数据",
+      "description": "删除保存在此计算机上的对话、附件、产物、设置和 API 密钥。此操作无法撤销。"
+    },
+    "purgeWarning": "API 密钥将被删除。重新安装 Zylara 时，您需要重新配置这些密钥。",
+    "dataTitle": "此计算机上的数据",
+    "dataKept": "保留",
+    "dataRemoved": "已删除",
+    "runningNote": "Zylara 正在运行。卸载程序会在移除文件前将其关闭，因此不会留下被占用的文件。",
+    "infoConfirm": "再次确认以删除该应用及当前用户的全部数据。此操作是永久的。",
+    "infoNext": "在下一步中您将确认数据移除。在此之前，您的文件仍受保护。",
+    "infoDefault": "默认情况下，您的对话、文件和设置会被保留。",
+    "hint": "移除该应用不会影响此计算机上的其他账户。",
+    "confirm": "确认移除",
+    "remove": "移除 Zylara"
+  },
+  "uninstallIntro": {
+    "eyebrow": "卸载程序",
+    "title": "卸载 Zylara",
+    "description": "从此计算机中移除该应用。除非您要求删除，否则您的对话和文件会保留下来。",
+    "version": "Zylara {{version}}",
+    "size": "磁盘占用",
+    "location": "安装对象",
+    "keepsTitle": "默认保留",
+    "keepsItem": "对话、附件、产物、设置和 API 密钥。",
+    "keepsKeys": "以后重新安装 Zylara 时，所有内容都会原样恢复。",
+    "removesTitle": "始终移除",
+    "removesApp": "安装文件夹中的应用程序文件。",
+    "removesRegistry": "开始菜单和桌面快捷方式，以及“应用和功能”条目。",
+    "hint": "在下一个屏幕确认之前，不会删除任何内容。",
+    "continue": "继续"
+  },
+  "errorScreen": {
+    "eyebrow": "出错了",
+    "titleUninstall": "无法移除",
+    "title": "无法安装",
+    "description": "操作被中断。请查看下方详情并重试。",
+    "problem": "安装程序遇到问题",
+    "unknown": "未知错误。",
+    "technical": "技术详情",
+    "logFallback": "查看完整日志。",
+    "hint": "完整日志位于 Windows 临时文件夹中。",
+    "retry": "重试"
+  },
+  "errors": {
+    "generic": "无法完成该操作。",
+    "notInstalled": "未为此用户安装 Zylara。",
+    "loadTitle": "无法打开安装程序"
+  },
+  "steps": {
+    "install": {
+      "prepare": "验证目标位置和权限",
+      "closeApp": "关闭正在运行的 Zylara",
+      "copy": "复制应用程序文件",
+      "shortcuts": "创建快捷方式",
+      "register": "注册卸载程序",
+      "launch": "启动 Zylara"
+    },
+    "uninstall": {
+      "prepare": "验证安装",
+      "closeApp": "关闭正在运行的 Zylara",
+      "removeFiles": "移除应用程序文件",
+      "removeRegistry": "移除注册表和快捷方式",
+      "removeData": "移除用户数据",
+      "cleanup": "完成"
+    }
+  },
+  "scopeLabel": {
+    "user": "仅限本人",
+    "machine": "所有用户"
+  },
+  "pathError": {
+    "empty": "请选择安装文件夹。",
+    "absolute": "请使用本地驱动器上的绝对路径，例如 C:\\Program Files\\Zylara。",
+    "parent": "路径不能包含 \"..\"。",
+    "root": "请选择驱动器内的文件夹，而不是根目录。"
+  }
+}

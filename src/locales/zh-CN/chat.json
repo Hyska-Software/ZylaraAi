@@ -1,0 +1,609 @@
+{
+  "queue": {
+    "aria": "消息队列",
+    "sendNow": "立即发送",
+    "remove": "从队列中移除",
+    "attachments": "{{count}} 个附件",
+    "more": "+{{count}} 条消息"
+  },
+  "system": {
+    "fallback": "主模型 {{from}} 不可用——已改用备用模型 {{to}} 继续。"
+  },
+  "turnError": {
+    "planLimit": {
+      "title": "已达到用量上限",
+      "body": "该上限可能来自订阅方案，也可能来自本应用。",
+      "manageUsage": "管理用量"
+    },
+    "planNotEligible": {
+      "title": "方案用量不可用",
+      "body": "你的账户/工作区无权使用 ChatGPT 方案。请使用 API 密钥或其他账户。"
+    },
+    "authRequired": {
+      "title": "需要凭据",
+      "body": "请重新连接提供商以继续发送消息。"
+    },
+    "credits": {
+      "title": "额度不足",
+      "body": "你的 ZylaraAI 额度不足以支付此请求。请添加额度或订阅月度方案以继续。",
+      "buy": "购买额度"
+    },
+    "quota": {
+      "title": "已达到月度配额",
+      "body": "你已达到 ZylaraAI 的月度额度上限。请在 设置 → ZylaraAI 中提高上限，或等待下一周期。",
+      "adjust": "调整配额"
+    },
+    "openProviders": "打开提供商",
+    "dismiss": "关闭通知"
+  },
+  "credentialGate": {
+    "oauth": "使用 ChatGPT 账户登录或添加 API 密钥后即可发送。",
+    "apiKey": "添加此提供商的 API 密钥后即可发送。"
+  },
+  "message": {
+    "copyFailed": "无法复制",
+    "editAria": "编辑消息",
+    "saveAndResend": "保存并重新发送",
+    "copied": "已复制消息",
+    "copy": "复制消息",
+    "edit": "编辑消息",
+    "generating": "正在生成回复…",
+    "queued": "等待空闲位置…",
+    "failedTitle": "无法完成",
+    "failedHint": "请稍后再试。",
+    "attempts": "重试 {{count}} 次后失败。",
+    "retrying": "连接不稳定 · 将在 {{seconds}} 秒后重试（{{attempt}}/{{maxAttempts}}）",
+    "retryAuth": "正在续期会话并重试…",
+    "openSettings": "打开设置",
+    "responseCopied": "已复制回复",
+    "copyResponse": "复制回复",
+    "regenerate": "重新生成回复",
+    "useful": "有帮助的回复",
+    "notUseful": "没帮助",
+    "cancelled": "已取消",
+    "incomplete": "因有待处理的工作而停止",
+    "resume": "继续",
+    "tokens": "{{tokens}} 个 Token",
+    "tokensAndDuration": "{{tokens}} 个 Token · {{duration}}"
+  },
+  "loading": {
+    "aria": "正在加载对话",
+    "text": "正在加载对话…"
+  },
+  "code": {
+    "copyFailed": "无法复制代码",
+    "copiedAria": "已复制代码",
+    "copyAria": "复制代码",
+    "copied": "已复制",
+    "copy": "复制"
+  },
+  "markdown": {
+    "taskDone": "已完成",
+    "taskPending": "待处理",
+    "footnotes": "注释",
+    "backref": "返回引用处",
+    "backrefWithId": "返回引用 {{id}}"
+  },
+  "alerts": {
+    "note": "说明",
+    "tip": "提示",
+    "important": "重要",
+    "warning": "警告",
+    "caution": "注意"
+  },
+  "image": {
+    "unavailable": "图片不可用",
+    "unavailableWithDescription": "图片不可用：{{description}}"
+  },
+  "sources": {
+    "panelAria": "来源面板",
+    "title": "来源",
+    "unpin": "取消将面板悬浮在对话上方",
+    "pin": "将面板固定在对话旁",
+    "pinHint": "放大窗口以固定面板",
+    "closeTooltip": "关闭",
+    "close": "关闭来源面板",
+    "listAria": "对话来源",
+    "emptyTitle": "此对话暂无来源",
+    "emptyBody": "智能体搜索网页时，来源会显示在这里。",
+    "opensExternally": "在默认浏览器中打开",
+    "resize": "调整来源面板大小",
+    "countOne": "{{count}} 个来源",
+    "countMany": "{{count}} 个来源"
+  },
+  "citations": {
+    "openHidden_one": "在侧边面板中打开 {{count}} 个来源",
+    "openHidden_other": "在侧边面板中打开 {{count}} 个来源",
+    "hidden_one": "{{count}} 个来源",
+    "hidden_other": "{{count}} 个来源"
+  },
+  "welcome": {
+    "title": "有什么可以帮你的？",
+    "description": "使用 OpenCode 和 OpenAI 模型提问、搜索、分析文档或创建文件——包括使用你的 ChatGPT 方案。",
+    "suggestionsLabel": "建议",
+    "suggestions": {
+      "document": {
+        "title": "分析文档",
+        "description": "总结 PDF、DOCX 或电子表格，并标出要点。",
+        "prompt": "分析所附文档并总结要点。"
+      },
+      "web": {
+        "title": "搜索网页",
+        "description": "查找最新信息并引用来源。",
+        "prompt": "搜索以下内容的最新新闻： "
+      },
+      "file": {
+        "title": "创建文件",
+        "description": "生成 Markdown、HTML、CSV 或代码格式的产物。",
+        "prompt": "创建包含以下内容的 Markdown 文件： "
+      },
+      "code": {
+        "title": "解释代码",
+        "description": "理解代码片段或找出缺陷的原因。",
+        "prompt": "解释下面的代码做了什么，并提出改进建议：\n\n```\n\n```"
+      }
+    },
+    "commands": "命令",
+    "sidebar": "侧边栏",
+    "send": "发送"
+  },
+  "modelSwitch": {
+    "label": "模型已切换为 {{model}}",
+    "labelWithProvider": "模型已切换为 {{model}} · {{provider}}"
+  },
+  "goalRound": {
+    "text": "继续目标",
+    "label": "继续目标 —— 回合进行中",
+    "labelWithTime": "继续目标 —— {{when}}"
+  },
+  "compaction": {
+    "active": "正在压缩上下文…",
+    "activeAria": "正在压缩上下文",
+    "activeHint": "正在总结较早的消息以释放空间",
+    "done": "上下文已压缩",
+    "messages_one": "已总结 {{count}} 条消息",
+    "messages_other": "已总结 {{count}} 条消息",
+    "tokensFreed": "已释放约 {{tokens}} 个 Token",
+    "ariaDone": "上下文已压缩 —— {{summary}}",
+    "method": {
+      "local": "本地总结",
+      "provider": "提供商压缩"
+    },
+    "fallback": "提供商失败后回退到本地",
+    "failed": "上下文压缩失败",
+    "failedHint": "智能体将使用完整历史继续",
+    "failedHintIdle": "历史记录未发生变化",
+    "failedAria": "上下文压缩失败：{{message}}"
+  },
+  "trace": {
+    "thought": "思考",
+    "reasoning": "推理",
+    "labelWithDuration": "{{label}} {{duration}}",
+    "toolsRunning": "正在运行工具…",
+    "thinking": "思考中…",
+    "workedFor": "已工作 {{duration}}",
+    "workingFor": "正在工作 {{duration}}",
+    "thoughtFor": "已思考 {{duration}}",
+    "steps_one": "{{count}} 步",
+    "steps_other": "{{count}} 步",
+    "worked": "已工作",
+    "reasoned": "已推理",
+    "working": "工作中…",
+    "progressUpdates": "智能体进度更新",
+    "sourcesAria": "来源：{{domains}}",
+    "openPageAria": "在浏览器中打开 {{title}}",
+    "toolLabel": "{{verb}} {{detail}}",
+    "toolLabelPlain": "{{verb}}",
+    "summary": {
+      "commands_one": "运行了 {{count}} 个命令",
+      "commands_other": "运行了 {{count}} 个命令",
+      "reads_one": "读取了 {{count}} 个文件",
+      "reads_other": "读取了 {{count}} 个文件",
+      "searches_one": "搜索了 {{count}} 次",
+      "searches_other": "搜索了 {{count}} 次",
+      "other_one": "使用了 {{count}} 个其他工具",
+      "other_other": "使用了 {{count}} 个其他工具"
+    },
+    "families": {
+      "shell": "Shell",
+      "checks": "检查",
+      "read": "读取",
+      "list": "列出",
+      "search": "搜索",
+      "edit": "编辑",
+      "tasks": "任务",
+      "plan": "计划",
+      "question": "提问",
+      "subagent": "子智能体",
+      "jobs": "作业",
+      "git": "Git",
+      "goal": "目标",
+      "ui": "UI",
+      "web": "网页搜索",
+      "pages": "页面",
+      "files": "文件",
+      "code": "代码",
+      "skills": "技能",
+      "artifacts": "产物",
+      "composio": "Composio",
+      "mcp": "MCP"
+    },
+    "activity": {
+      "run_command": "正在运行命令",
+      "run_checks": "正在运行检查",
+      "read_file": "正在读取文件",
+      "read_tool_output": "正在读取工具输出",
+      "list_dir": "正在浏览文件",
+      "search_files": "正在搜索文件",
+      "search_text": "正在搜索代码",
+      "write_file": "正在创建文件",
+      "edit_file": "正在编辑文件",
+      "todo_write": "正在更新任务",
+      "submit_plan": "正在发送计划",
+      "ask_user": "正在等待用户回答",
+      "task": "正在委派给子智能体",
+      "job_list": "正在检查作业",
+      "job_output": "正在读取作业输出",
+      "job_kill": "正在停止作业",
+      "git_status": "正在检查 git",
+      "git_diff": "正在读取 git 差异",
+      "git_log": "正在检查 git 历史",
+      "goal": "正在更新目标",
+      "validate_ui": "正在验证 UI",
+      "web_search": "正在搜索网页",
+      "fetch_url": "正在读取页面",
+      "create_file": "正在创建文件",
+      "run_code": "正在运行代码",
+      "list_skills": "正在检查技能",
+      "read_skill": "正在读取技能",
+      "list_artifacts": "正在检查产物",
+      "read_artifact": "正在读取产物",
+      "composio__search": "正在搜索 Composio 工具",
+      "composio__schemas": "正在读取 Composio 工具模式",
+      "composio__multi_execute": "正在运行 Composio 操作",
+      "composio__connections": "正在检查 Composio 连接",
+      "composio__wait": "正在等待 Composio 连接",
+      "mcp": "正在 {{server}} 上调用 MCP 工具 {{tool}}",
+      "mcp_manage": "正在配置 MCP 服务器",
+      "fallback": "正在使用 {{family}}"
+    },
+    "analyzing": "正在分析请求",
+    "subagentKind": {
+      "review": "审查",
+      "general": "通用",
+      "explore": "探索",
+      "worker": "工作"
+    },
+    "group": {
+      "web_search": {
+        "running": "正在搜索网页…",
+        "found_one": "找到 {{count}} 个网页",
+        "found_other": "找到 {{count}} 个网页",
+        "failed": "网页搜索失败",
+        "empty": "未找到结果"
+      },
+      "fetch_url": {
+        "running_one": "正在读取 {{count}} 个页面…",
+        "running_other": "正在读取 {{count}} 个页面…",
+        "read_one": "读取了 {{count}} 个页面",
+        "read_other": "读取了 {{count}} 个页面",
+        "failed_one": "无法读取页面",
+        "failed_other": "无法读取页面"
+      },
+      "create_file": {
+        "running_one": "正在创建 {{count}} 个文件…",
+        "running_other": "正在创建 {{count}} 个文件…",
+        "created_one": "已创建 {{count}} 个文件",
+        "created_other": "已创建 {{count}} 个文件",
+        "failed": "创建文件失败"
+      },
+      "validate_ui": {
+        "running": "正在验证 UI…",
+        "failed": "UI 验证失败",
+        "done_one": "已验证 UI",
+        "done_other": "已验证 UI {{count}} 次"
+      },
+      "run_code": {
+        "running": "正在运行代码…",
+        "failed": "代码执行失败",
+        "done": "已运行代码",
+        "doneWithDetail": "已运行代码 · {{detail}}"
+      },
+      "list_skills": {
+        "running": "正在检查技能…",
+        "failed": "技能查询失败",
+        "done": "已检查可用技能"
+      },
+      "read_skill": {
+        "runningNamed": "正在读取技能 {{name}}…",
+        "runningMany": "正在读取 {{count}} 个技能…",
+        "running": "正在读取技能…",
+        "doneNamed": "已读取技能 {{name}}",
+        "doneMany": "已读取 {{count}} 个技能",
+        "done": "已读取技能",
+        "failed": "无法读取技能"
+      },
+      "list_artifacts": {
+        "running": "正在搜索产物…",
+        "failed": "产物搜索失败",
+        "done": "已检查产物",
+        "empty": "未找到产物",
+        "found_one": "找到 {{count}} 个产物",
+        "found_other": "找到 {{count}} 个产物"
+      },
+      "read_artifact": {
+        "runningNamed": "正在读取产物 {{name}}…",
+        "runningMany": "正在读取 {{count}} 个产物…",
+        "running": "正在读取产物…",
+        "doneNamed": "已读取产物 {{name}}",
+        "doneMany": "已读取 {{count}} 个产物",
+        "done": "已读取产物",
+        "failed": "无法读取产物"
+      },
+      "default": {
+        "running": "正在运行 {{name}}…",
+        "failed": "{{name}} 失败",
+        "done_one": "已运行 {{name}}",
+        "done_other": "已运行 {{name}} {{count}} 次"
+      },
+      "list_dir": {
+        "runningPath": "正在列出 {{path}}…",
+        "running": "正在列出文件夹…",
+        "failedPath": "无法列出 {{path}}",
+        "failed": "无法列出文件夹",
+        "donePath": "已列出 {{path}}",
+        "done": "已列出文件夹"
+      },
+      "search_text": {
+        "runningPattern": "正在搜索“{{pattern}}”…",
+        "running": "正在搜索工作区…",
+        "failed": "工作区搜索失败",
+        "donePattern": "已搜索“{{pattern}}”",
+        "done": "已搜索工作区"
+      },
+      "read_file": {
+        "runningPath": "正在读取 {{path}}…",
+        "running": "正在读取文件…",
+        "failedPath": "无法读取 {{path}}",
+        "failed": "无法读取文件",
+        "done_one": "已读取 {{path}}",
+        "done_other": "已读取 {{count}} 个文件",
+        "done": "已读取文件"
+      },
+      "write_file": {
+        "runningPath": "正在写入 {{path}}…",
+        "running": "正在写入文件…",
+        "failedPath": "写入 {{path}} 失败",
+        "failed": "写入文件失败",
+        "done_one": "已更改 {{path}}",
+        "done_other": "已更改 {{count}} 个文件",
+        "done": "已更改文件"
+      },
+      "run_command": {
+        "runningCommand": "正在运行 {{command}}…",
+        "running": "正在运行命令…",
+        "failedCommand": "命令失败：{{command}}",
+        "failed": "命令失败",
+        "doneCommand": "已运行 {{command}}",
+        "done": "已运行命令"
+      },
+      "run_checks": {
+        "running": "正在运行检查…",
+        "failed": "检查失败",
+        "done": "已运行检查"
+      },
+      "todo_write": {
+        "running": "正在更新任务…",
+        "failed": "更新任务失败",
+        "done": "已更新任务"
+      },
+      "submit_plan": {
+        "running": "正在发送计划以供审阅…",
+        "failedFeedback": "计划未获批准",
+        "failed": "发送计划失败",
+        "approved": "计划已批准",
+        "reviewingFeedback": "计划已修订",
+        "reviewing": "计划已发送审阅",
+        "proposed": "已提出计划"
+      },
+      "goal": {
+        "running": "正在更新目标…",
+        "failed": "更新目标失败",
+        "completed": "目标已完成",
+        "blocked": "目标受阻",
+        "paused": "目标已暂停",
+        "progressed": "已推进目标"
+      },
+      "ask_user": {
+        "running": "正在等待用户回答…",
+        "failed": "提问未完成",
+        "done": "已向用户提问"
+      },
+      "task": {
+        "running": "正在委派给子智能体…",
+        "failed": "子智能体失败",
+        "done": "已将 {{kind}} 委派给子智能体"
+      },
+      "job_list": {
+        "running": "正在检查作业…",
+        "failed": "检查作业失败",
+        "kill": "已停止作业",
+        "output": "已读取作业输出",
+        "list": "已列出作业"
+      },
+      "git_status": {
+        "running": "正在检查 git…",
+        "failed": "git 命令失败",
+        "diff": "已查看 git 差异",
+        "log": "已检查 git 历史",
+        "status": "已检查 git 状态"
+      },
+      "read_tool_output": {
+        "running": "正在读取完整输出…",
+        "failed": "无法读取输出",
+        "done": "已读取工具的完整输出"
+      }
+    },
+    "verb": {
+      "read": "读取",
+      "list": "列出",
+      "search": "搜索",
+      "created": "创建",
+      "deleted": "删除",
+      "renamed": "重命名",
+      "changed": "更改",
+      "command": "运行",
+      "checksFailed": "检查失败",
+      "checksDone": "已运行检查",
+      "todoFailed": "更新任务失败",
+      "todoDone": "已更新任务",
+      "goalFailed": "更新目标失败",
+      "goalCompleted": "目标已完成",
+      "goalBlocked": "目标受阻",
+      "goalPaused": "目标已暂停",
+      "goalProgressed": "已推进目标",
+      "planNotApproved": "计划未获批准",
+      "planFailed": "发送计划失败",
+      "planApproved": "计划已批准",
+      "planRevised": "计划已修订",
+      "planSentForReview": "计划已发送审阅",
+      "planProposed": "已提出计划",
+      "askFailed": "提问未完成",
+      "askRunning": "正在等待用户回答",
+      "askDone": "已向用户提问",
+      "taskFailed": "子智能体失败",
+      "taskDone": "已将 {{kind}} 委派给子智能体",
+      "jobsFailed": "检查作业失败",
+      "jobsDone": "已列出作业",
+      "jobOutputFailed": "读取作业输出失败",
+      "jobOutputDone": "已读取作业输出",
+      "jobKillFailed": "停止作业失败",
+      "jobKillDone": "已停止作业",
+      "gitStatusFailed": "git 状态检查失败",
+      "gitStatusDone": "已检查 git 状态",
+      "gitDiffFailed": "git 差异检查失败",
+      "gitDiffDone": "已查看 git 差异",
+      "gitLogFailed": "git 历史检查失败",
+      "gitLogDone": "已检查 git 历史",
+      "readOutputFailed": "无法读取完整输出",
+      "readOutputDone": "已读取工具的完整输出",
+      "uiFailed": "UI 验证失败",
+      "uiDone": "已验证 UI",
+      "composioSearchDone": "已搜索 Composio 工具",
+      "composioSearchFailed": "Composio 工具搜索失败",
+      "composioSchemasDone": "已读取 Composio 工具模式",
+      "composioSchemasFailed": "无法读取 Composio 工具模式",
+      "composioExecuteDone": "已运行 Composio 操作",
+      "composioExecuteFailed": "Composio 操作失败",
+      "composioConnectInitiated": "已开始连接",
+      "composioConnectDone": "已连接",
+      "composioConnectFailed": "连接失败",
+      "composioWaitDone": "已结束等待连接",
+      "composioWaitFailed": "等待连接超时",
+      "agentUpdated": "已编辑智能体",
+      "agentUpdateFailed": "无法编辑智能体",
+      "mcpDone": "MCP",
+      "mcpFailed": "MCP 失败",
+      "mcpConfigured": "已配置 MCP 服务器",
+      "mcpConfigureFailed": "无法配置 MCP 服务器",
+      "mcpTested": "已测试 MCP 服务器",
+      "mcpTestFailed": "MCP 服务器测试失败",
+      "mcpRemoved": "已移除 MCP 服务器",
+      "mcpRemoveFailed": "无法移除 MCP 服务器",
+      "mcpListed": "已列出 MCP 服务器",
+      "mcpManageFailed": "MCP 管理失败",
+      "defaultFailed": "{{name}} 失败",
+      "defaultDone": "已运行 {{name}}"
+    }
+  },
+  "tool": {
+    "copyOutputFailed": "无法复制输出",
+    "outputFailed": "输出（失败）",
+    "output": "输出",
+    "copyOutput": "复制输出",
+    "imageUnavailable": "图片不可用",
+    "openScreenshot": "打开截图 {{index}}",
+    "screenshotAlt": "工具返回的截图（{{index}}）",
+    "statusLive": "实时",
+    "statusDone": "完成",
+    "statusError": "失败",
+    "statusCancelled": "已取消",
+    "steps_one": "{{count}} 步",
+    "steps_other": "{{count}} 步",
+    "tokens": "{{tokens}} 个 Token",
+    "effort": "强度：{{effort}}",
+    "openChat": "打开对话",
+    "subagentDefault": "子智能体",
+    "subagentAlreadyOpen": "此子智能体已在标签页中打开。"
+  },
+  "toasts": {
+    "approvalNeeded": "需要审批",
+    "agentQuestion": "智能体提出了问题",
+    "agentThreadFallback": "智能体线程",
+    "agentFallback": "智能体",
+    "acpNotice": "智能体通知：{{title}}",
+    "acpPlan": "智能体计划已更新",
+    "acpCompaction": "智能体已压缩其会话",
+    "agentFinished": "{{agent}} 已完成回复",
+    "responseFailed": "回复失败",
+    "responseError": "回复因错误而结束",
+    "threadBusy": "线程忙碌",
+    "threadBusyHint": "消息已返回队列；请在当前回合结束后继续。",
+    "goalRoundFailed": "无法启动目标回合",
+    "messageFailed": "无法完成消息",
+    "resumeFailed": "无法继续此回合",
+    "turnCancelled": "回合已取消",
+    "turnLost": "回合已结束但没有结果",
+    "queuePaused": "队列已暂停：请恢复智能体以继续",
+    "interruptFailed": "无法中断当前回复",
+    "selectAgentToStart": "请选择智能体以开始对话",
+    "createConversationFailed": "无法创建对话",
+    "deleteFailed": "无法删除",
+    "renameFailed": "无法重命名",
+    "mainConversationPinned": "主对话将保持置顶。",
+    "pinFailed": "无法置顶",
+    "reorderFailed": "无法重新排序对话",
+    "selectAgentForModel": "请选择智能体以更改模型",
+    "agentModelUpdated": "智能体模型已更新",
+    "sessionModelChanged": "会话模型已更改",
+    "nextResponsesModel": "后续回复将使用 {{model}}。",
+    "changeModelFailed": "无法更改模型",
+    "changeReasoningFailed": "无法更改推理模式",
+    "attachImportFailed": "导入附件失败",
+    "pasteAttachmentFailed": "无法粘贴附件",
+    "waitForResponse": "请等待当前回复结束",
+    "queueFull": "队列已满",
+    "queueFullHint": "此线程的队列中已有 {{count}} 条消息。请等待或清空队列。",
+    "messageQueued": "消息已加入队列",
+    "messageQueuedHint": "将在当前回复结束后发送。",
+    "connectCredential": "连接凭据以发送",
+    "connectCredentialGoal": "连接凭据以继续目标",
+    "connectCredentialOauth": "使用 ChatGPT 登录（设置 → 提供商）或添加 API 密钥。",
+    "connectCredentialApiKey": "请在设置 → 提供商中添加此提供商的 API 密钥。",
+    "goalRoundNotRegenerable": "目标回合无法重新生成",
+    "goalRoundNotRegenerableHint": "请在目标中使用“新一轮”以继续工作。",
+    "regenerateFailed": "无法重新生成",
+    "editFailed": "无法编辑"
+  },
+  "modelLock": {
+    "locked": {
+      "title": "此对话中模型已锁定",
+      "description": "对话开始后无法更改模型。可使用 ✦ 按钮调整思考模式。"
+    },
+    "streaming": {
+      "title": "请等待当前回复结束",
+      "description": "当前回复结束后即可更改模型。"
+    }
+  },
+  "errors": {
+    "agentMissing": "该智能体已不存在",
+    "agentRequiredBeforeSend": "请在发送消息前选择智能体。"
+  },
+  "chatView": {
+    "jumpToLatest": "跳转到对话末尾"
+  },
+  "artifacts": {
+    "viewAll": "查看全部（{{count}}）",
+    "viewAllAria": "查看全部 {{count}} 个已生成的产物"
+  }
+}

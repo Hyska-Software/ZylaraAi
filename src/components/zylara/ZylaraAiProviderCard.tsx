@@ -23,7 +23,9 @@ export function ZylaraAiProviderCard({ onOpenZylaraAi }: ZylaraAiProviderCardPro
     ? 'pt-BR'
     : i18n.language?.toLowerCase().startsWith('es')
       ? 'es'
-      : 'en-US';
+      : i18n.language?.toLowerCase().startsWith('zh')
+        ? 'zh-CN'
+        : 'en-US';
   const status = useZylaraAiStore((state) => state.status);
   const statusLoading = useZylaraAiStore((state) => state.statusLoading);
   const overview = useZylaraAiStore((state) => state.overview);

@@ -96,7 +96,7 @@ async function backendCatalog(code) {
 
 const backendEn = flatten(await backendCatalog('en'));
 const backendBase = new Map([...backendEn].map(([key, text]) => [normalizeKey(key), text]));
-for (const code of ['pt-BR', 'es']) {
+for (const code of tsCodes.filter((entry) => entry !== 'en')) {
   const catalog = flatten(await backendCatalog(code));
   const keys = new Map([...catalog].map(([key, text]) => [normalizeKey(key), text]));
   for (const [key, text] of backendBase) {

@@ -1,0 +1,288 @@
+{
+  "actions": {
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "close": "关闭",
+    "retry": "重试",
+    "copy": "复制",
+    "open": "打开",
+    "stop": "停止",
+    "confirm": "确认",
+    "back": "返回",
+    "next": "下一步",
+    "add": "添加",
+    "remove": "移除",
+    "edit": "编辑",
+    "done": "完成"
+  },
+  "layouts": {
+    "chat": {
+      "label": "对话",
+      "title": "对话布局",
+      "description": "与助手对话，包含产物和来源。"
+    },
+    "code": {
+      "label": "代码",
+      "title": "代码布局",
+      "description": "包含工作区、文件、终端和更改的工作台。"
+    },
+    "agent": {
+      "label": "智能体",
+      "title": "智能体布局",
+      "description": "人格团队、频道和例行任务。"
+    },
+    "menuLabel": "布局",
+    "groupAria": "应用模式"
+  },
+  "conversation": {
+    "defaultTitle": "新对话"
+  },
+  "language": {
+    "text": "文本"
+  },
+  "status": {
+    "loading": "加载中"
+  },
+  "time": {
+    "justNow": "刚刚",
+    "minutesShort": "{{count}} 分钟",
+    "hoursShort": "{{count}} 小时",
+    "daysShort": "{{count}} 天",
+    "groups": {
+      "pinned": "已置顶",
+      "today": "今天",
+      "yesterday": "昨天",
+      "last7": "最近 7 天",
+      "last30": "最近 30 天",
+      "older": "更早"
+    },
+    "thinking": {
+      "lessThanSecond": "不到 1 秒",
+      "seconds": "{{count}} 秒",
+      "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒",
+      "minutes": "{{count}} 分",
+      "hours": "{{count}} 小时",
+      "hoursMinutes": "{{hours}} 小时 {{minutes}} 分"
+    }
+  },
+  "sortable": {
+    "instructions": "使用 Alt+向上方向键 或 Alt+向下方向键 重新排序。",
+    "instructionsHorizontal": "使用 Alt+向左方向键 或 Alt+向右方向键 重新排序。",
+    "moved": "{{label}}：{{item}} 已移至第 {{position}} 个位置，共 {{total}} 个"
+  },
+  "panelResizer": {
+    "hint": "拖动以调整大小 · 双击重置",
+    "sidebarLabel": "调整侧边栏大小"
+  },
+  "shell": {
+    "rail": {
+      "aria": "活动栏",
+      "brand": "应用"
+    },
+    "labels": {
+      "conversations": "对话",
+      "sessions": "会话",
+      "agents": "智能体"
+    },
+    "alphaNotice": {
+      "badge": "早期 Alpha",
+      "title": "Zylara 处于早期 Alpha 阶段",
+      "description": "本项目处于早期 Alpha 阶段，因此可能出现错误和不稳定情况。你可以在 GitHub 上报告问题或贡献改进。",
+      "dontShowAgain": "不再显示",
+      "openGithub": "打开 GitHub"
+    },
+    "sidebar": {
+      "aria": "对话",
+      "newChat": "新对话",
+      "close": "关闭侧边栏",
+      "library": "资料库",
+      "openLibrary": "打开资料库",
+      "apps": "应用",
+      "openApps": "打开应用",
+      "skills": "技能",
+      "manageSkills": "管理技能",
+      "plugins": "插件",
+      "openPlugins": "打开插件",
+      "settings": "设置",
+      "search": "搜索对话",
+      "loading": "正在加载对话",
+      "emptyTitle": "还没有对话。",
+      "emptyHint": "开始新对话。",
+      "renameAria": "重命名对话",
+      "optionsAria": "对话选项",
+      "rowTimeNow": "现在",
+      "rowNoActivity": "暂无消息",
+      "rowStatusNew": "新",
+      "rowStatusRunning": "运行中",
+      "rowStatusFinished": "已完成",
+      "rowStatusFailed": "失败",
+      "rowStatusCancelled": "已取消",
+      "rowStatusIncomplete": "未完成",
+      "expandSubagents": "显示子智能体",
+      "collapseSubagents": "隐藏子智能体",
+      "subagentsTitle": "子智能体 · {{count}}",
+      "runningSubagentsTitle": "运行中的子智能体 · {{count}}",
+      "subagentsLoading": "正在加载子智能体……",
+      "subagentsEmpty": "此对话中没有子智能体。",
+      "subagentsError": "无法加载子智能体。"
+    },
+    "menu": {
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "rename": "重命名",
+      "export": "导出",
+      "useInCode": "在代码中使用",
+      "removeFromCode": "从代码中移除"
+    },
+    "deleteDialog": {
+      "title": "删除对话",
+      "description": "“{{title}}”将被永久删除。此操作无法撤销。"
+    },
+    "toasts": {
+      "dismiss": "关闭通知",
+      "codeLinkAddError": "无法将会话添加到代码",
+      "codeLinkRemoveError": "无法从代码中移除会话",
+      "codeLinkAdded": "会话已添加到代码",
+      "codeLinkRemoved": "会话已从代码中移除",
+      "codeLinkAddedDescription": "它现在会同时出现在这两个布局中。",
+      "codeLinkRemovedDescription": "它在对话中仍可用。",
+      "exported": "对话已导出",
+      "exportError": "无法导出"
+    },
+    "titlebar": {
+      "toggleSidebar": "切换侧边栏",
+      "minimize": "最小化",
+      "restore": "还原",
+      "maximize": "最大化"
+    },
+    "update": {
+      "popoverAria": "Zylara 更新",
+      "available": "可用版本 v{{version}}",
+      "availableTitle": "有可用更新 v{{version}}",
+      "checking": "正在检查……",
+      "checkingTitle": "正在检查更新",
+      "downloading": "正在下载 {{percent}}%",
+      "downloadingTitle": "正在下载更新 — {{percent}}%",
+      "verifying": "正在校验……",
+      "verifyingTitle": "正在校验下载完整性",
+      "ready": "安装 v{{version}}",
+      "readyTitle": "更新 v{{version}} 已可安装",
+      "installing": "正在打开安装程序……",
+      "installingManaged": "正在关闭以更新……",
+      "installingTitle": "正在打开安装程序",
+      "installingManagedTitle": "正在关闭 Zylara 以应用更新",
+      "error": "更新失败",
+      "checkedNow": "刚刚检查",
+      "checkedAgo": "{{relative}}前检查",
+      "checkedAt": "检查于 {{date}}",
+      "released": "发布于 {{date}}",
+      "downloadAction": "下载并安装",
+      "downloadUpdate": "下载更新",
+      "installNow": "立即安装",
+      "installAndRestart": "安装并重启",
+      "openDmg": "打开 DMG",
+      "openFolder": "打开文件夹",
+      "openInstaller": "打开安装程序",
+      "hintSetup": "安装期间 Zylara 将会关闭。你的对话和设置会被保留。",
+      "hintManaged": "Zylara 将会关闭、应用 v{{version}} 并重新打开。你的对话和设置会被保留。",
+      "hintDmg": "将 Zylara 拖到「应用程序」文件夹，然后打开新版本。",
+      "hintAppImage": "用新文件替换当前的 AppImage，然后再次打开它。",
+      "hintSystem": "系统安装程序将会打开以完成更新。",
+      "hintDefault": "按照安装程序的说明完成更新。",
+      "downloadingAria": "正在下载更新",
+      "verifyingIntegrity": "正在校验完整性……",
+      "progress": "{{received}} / {{total}}",
+      "downloadLabel": "更新下载",
+      "speed": "{{speed}}/秒",
+      "keepOpen": "校验完成前请勿关闭 Zylara。",
+      "verified": "下载已验证",
+      "noAsset": "此版本没有适用于你平台的安装程序。请在 GitHub 上打开该发行版手动下载。",
+      "viewGithub": "在 GitHub 上查看",
+      "checkingPanelTitle": "正在检查更新……",
+      "upToDate": "已是最新版本",
+      "checkingPanelDescription": "正在 GitHub 上查找最新版本。",
+      "upToDateDescription": "你正在使用 Zylara 的最新版本。",
+      "newVersion": "有可用的新版本",
+      "newBadge": "新",
+      "stale": "当前无法检查。显示的是上次的结果。",
+      "verifyAgain": "再次检查",
+      "whatsNew": "新功能",
+      "loadingNotes": "正在加载发行说明",
+      "notesFallback": "在 GitHub 上查看此版本的更改。",
+      "notNow": "暂不",
+      "skip": "跳过此版本",
+      "dialog": {
+        "title": "有可用更新 — v{{version}}",
+        "description": "已安装 Zylara v{{current}}。安装前请查看 v{{version}} 中的改进。",
+        "remindLater": "稍后提醒我"
+      },
+      "toasts": {
+        "availableTitle": "Zylara v{{version}} 已可用",
+        "availableDescription": "打开标题栏中的通知以进行下载和安装。",
+        "availableAction": "查看",
+        "remindedTitle": "已安排提醒",
+        "remindedDescription": "我们稍后会提醒你 v{{version}} 的更新。",
+        "remindFailed": "无法推迟通知",
+        "latestTitle": "你正在使用最新版本",
+        "checkFailed": "无法检查更新",
+        "cancelled": "下载已取消",
+        "downloadedTitle": "更新已下载",
+        "downloadedDescription": "下载已通过校验，可以安装。",
+        "downloadFailed": "下载更新失败",
+        "installerOpenTitle": "安装程序已打开",
+        "installerOpenManual": "请按照系统安装程序的说明操作。",
+        "installerOpenFailed": "无法打开安装程序",
+        "managedInstalledTitle": "更新已安装",
+        "managedInstalledDescription": "Zylara 现在运行 v{{version}}。",
+        "managedFailedTitle": "无法应用更新",
+        "managedFailedDescription": "已恢复之前的版本。{{message}}",
+        "managedFailedNoMessage": "已恢复之前的版本。",
+        "revealFailed": "无法打开文件夹",
+        "skippedTitle": "已跳过更新",
+        "skippedDescription": "你不会再收到 v{{version}} 的通知。有新版本时会再次显示。",
+        "skipFailed": "无法跳过此版本",
+        "unskipFailed": "无法重新启用通知",
+        "preferenceFailed": "无法保存首选项"
+      }
+    },
+    "app": {
+      "routineDone": "例行任务已完成：{{title}}",
+      "routineDoneDescription": "结果位于该智能体的主对话中。",
+      "routineFailed": "例行任务失败：{{title}}",
+      "errorTitle": "出错了",
+      "taskDone": "任务已完成",
+      "taskFailed": "任务失败",
+      "taskHandoff": "任务等待验收",
+      "taskNeedsYou": "任务需要你处理"
+    },
+    "workspace": {
+      "conversationRegion": "对话",
+      "subagentRegion": "子智能体 {{description}}",
+      "commitsRegion": "提交历史",
+      "diffRegion": "{{path}} 的差异",
+      "fileRegion": "文件 {{path}}",
+      "fileSideRegion": "次要文件 {{path}}",
+      "closeSideFile": "关闭次要文件",
+      "planRegion": "此会话已批准的计划",
+      "terminalRegion": "终端",
+      "backToSession": "返回会话",
+      "backToChat": "返回对话"
+    },
+    "splash": {
+      "loading": "正在准备你的空间……"
+    }
+  },
+  "errors": {
+    "boundaryTitle": "这里出错了",
+    "boundaryDescription": "界面遇到了意外错误。你可以重新加载窗口——你的对话已保存在本地。",
+    "reload": "重新加载"
+  },
+  "computer": {
+    "bannerTitle": "Zylara 正在控制电脑",
+    "unknownAgent": "智能体",
+    "openThread": "打开线程",
+    "stopped": "电脑使用已停止",
+    "stopFailed": "无法停止"
+  }
+}

@@ -112,12 +112,20 @@ describe('InstallerApp', () => {
     expect(screen.getByRole('option', { name: 'English' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Português (Brasil)' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Español' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: '简体中文' })).toBeTruthy();
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'es');
+    const languageSelect = screen.getByRole('combobox', { name: 'Language' });
+    await user.selectOptions(languageSelect, 'es');
 
     expect(await screen.findByText('Instala Zylara')).toBeTruthy();
     expect(document.documentElement.lang).toBe('es');
     expect(installerApi.setLanguage).toHaveBeenCalledWith('es');
+
+    await user.selectOptions(languageSelect, 'zh-CN');
+
+    expect(await screen.findByRole('heading', { name: '安装 Zylara' })).toBeTruthy();
+    expect(document.documentElement.lang).toBe('zh-CN');
+    expect(installerApi.setLanguage).toHaveBeenCalledWith('zh-CN');
   });
 
   afterEach(async () => {

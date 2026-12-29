@@ -184,7 +184,7 @@ test('payloadForTarget selects the managed payload', () => {
   assert.equal(payloadForTarget(['a.deb'], linux), null);
 });
 
-test('localizes fatal errors in Portuguese and Spanish', (t) => {
+test('localizes fatal errors in Portuguese, Spanish and Simplified Chinese', (t) => {
   if (!hasSh()) {
     t.skip('sh is not available');
     return;
@@ -205,6 +205,8 @@ test('localizes fatal errors in Portuguese and Spanish', (t) => {
     for (const [lang, expected] of [
       ['pt', /Este instalador|HOME precisa/],
       ['es', /Este instalador|HOME debe/],
+      ['zh', /此安装程序|HOME 必须/],
+      ['zh_CN', /此安装程序|HOME 必须/],
       ['en', /This installer|HOME must/],
     ]) {
       const result = spawnSync('sh', [file], {

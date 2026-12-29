@@ -1,0 +1,277 @@
+{
+  "agentFallback": "智能体",
+  "plan": {
+    "title": "计划"
+  },
+  "history": {
+    "status": "已发送第 {{index}} 条消息，共 {{total}} 条 — Esc 可恢复草稿"
+  },
+  "placeholder": {
+    "goal": "描述目标和要做的工作…",
+    "agent": "与 {{name}} 对话…",
+    "chat": "问点什么…",
+    "code": "描述任务… @ 提及文件，/ 使用命令",
+    "codePlain": "为智能体描述任务…"
+  },
+  "aria": {
+    "agent": "发送给 {{name}} 的消息",
+    "code": "给智能体的任务",
+    "chat": "发送给 Zylara 的消息"
+  },
+  "audio": {
+    "models": {
+      "base": "Base",
+      "small": "Small"
+    },
+    "groupLabel": "语音听写",
+    "timerLabel": "听写时间 {{time}}",
+    "actions": {
+      "start": "语音听写",
+      "stop": "停止听写",
+      "stopAndTranscribe": "停止并转写",
+      "starting": "正在准备麦克风…",
+      "stopping": "正在完成转写…",
+      "download": "下载模型",
+      "cancelDownload": "取消下载",
+      "openSettings": "语音设置"
+    },
+    "setup": {
+      "title": "本地语音模型",
+      "description": "听写前需下载一次 {{model}} 模型。转写在你的电脑上运行。",
+      "size": "{{size}} · 本地处理",
+      "downloading": "下载中… {{percent}}%",
+      "verifying": "正在校验完整性…",
+      "otherDownload": "另一个语音模型正在下载。",
+      "readyToast": "语音模型已就绪"
+    },
+    "status": {
+      "starting": "正在准备麦克风…",
+      "listening": "正在聆听…",
+      "stopping": "正在完成转写…",
+      "cancelHint": "按 Esc 取消"
+    },
+    "toasts": {
+      "errorTitle": "无法听写",
+      "statusErrorTitle": "无法检查语音模型"
+    }
+  },
+  "actions": {
+    "attach": "添加附件",
+    "send": "发送消息",
+    "sendNow": "立即发送",
+    "sendNowTitle": "中断当前回复并发送",
+    "queue": "将消息加入队列",
+    "stop": "停止回复",
+    "openProviders": "打开提供商"
+  },
+  "goalChip": {
+    "tooltipActive": "目标已启用 — 点击停用",
+    "disable": "停用目标"
+  },
+  "tools": {
+    "webSearch": "网络搜索",
+    "fileCreation": "创建文件"
+  },
+  "mention": {
+    "searchUnavailable": "此版本不支持文件搜索。",
+    "title": "工作区文件",
+    "listAria": "工作区文件",
+    "searching": "正在搜索文件…",
+    "emptyQuery": "未找到与“{{query}}”匹配的文件。",
+    "emptyWorkspace": "此工作区中没有文件。",
+    "updating": "正在更新…"
+  },
+  "mentionChips": {
+    "remove": "移除对 {{path}} 的提及"
+  },
+  "attachments": {
+    "previewOf": "预览 {{name}}",
+    "preview": "预览",
+    "remove": "移除 {{name}}",
+    "notFound": "未找到附件。",
+    "previewAria": "{{name}} 的预览",
+    "loadingPreview": "正在加载预览…",
+    "pages": "{{count}} 页",
+    "filters": {
+      "documents": "文档",
+      "images": "图片",
+      "all": "所有文件"
+    },
+    "pickerTitle": "添加附件",
+    "kinds": {
+      "image": "图片",
+      "text": "文本",
+      "code": "代码",
+      "unknown": "文件"
+    }
+  },
+  "slash": {
+    "header": "工作区命令",
+    "headerChat": "插件命令",
+    "empty": "未找到命令。",
+    "listAria": "代码模式命令",
+    "groups": {
+      "session": "会话",
+      "plan": "计划",
+      "goal": "目标",
+      "creator": "插件创建器",
+      "git": "Git",
+      "context": "上下文",
+      "project": "项目",
+      "plugins": "插件"
+    },
+    "commands": {
+      "plan": {
+        "title": "先计划再编辑",
+        "description": "启用计划模式，并为智能体插入一条计划请求。",
+        "fill": "请在修改任何文件之前，先为这项任务规划解决方案：\n"
+      },
+      "planOff": {
+        "title": "退出计划模式",
+        "description": "为当前活动会话停用计划模式。"
+      },
+      "goal": {
+        "title": "创建会话目标",
+        "description": "启用目标标签；下一条消息描述任务，智能体将据此创建目标。"
+      },
+      "creator": {
+        "title": "插件创建器模式",
+        "description": "在此对话中使用 plugin_studio 创建、校验、打包并安装插件（无需工作区即可使用）。"
+      },
+      "creatorOff": {
+        "title": "退出插件创建器模式",
+        "description": "为当前对话或代码会话停用插件创建器模式。"
+      },
+      "permissions": {
+        "title": "权限模式",
+        "description": "显示在何处切换只读、审阅、编辑和自主模式。"
+      },
+      "new": {
+        "title": "新建会话",
+        "description": "在当前工作区中创建新的代码会话。"
+      },
+      "clear": {
+        "title": "清空输入区",
+        "description": "清空文本和文件提及。"
+      },
+      "compact": {
+        "title": "压缩上下文",
+        "description": "请求后端总结此会话的历史记录。"
+      },
+      "commit": {
+        "title": "打开更改",
+        "description": "打开“更改”面板以审阅并提交。"
+      },
+      "test": {
+        "title": "运行检查",
+        "description": "插入一条运行测试/lint 并修复失败的请求。",
+        "fill": "使用 `run_checks` 运行项目检查（先运行测试），并修复所有失败项。请显示退出码以及所做的更改：\n"
+      },
+      "review": {
+        "title": "审阅更改",
+        "description": "插入一条审阅当前差异的请求。",
+        "fill": "审阅当前更改（git diff/status）：指出缺陷、风险和缺失的测试。如合适，使用 `task`（subagent_type: \"review\"）委派一次审阅并汇总结果：\n"
+      },
+      "init": {
+        "title": "生成 AGENTS.md",
+        "description": "插入一条为智能体编写项目文档的请求。",
+        "fill": "分析此项目并生成/更新 AGENTS.md，为智能体提供说明：构建/测试/lint 命令、约定、注意事项和目录结构图。写入之前，先向我展示拟定的内容：\n"
+      }
+    }
+  },
+  "toasts": {
+    "attachFailed": "无法附加",
+    "compactNoSession": "没有可压缩的活动会话",
+    "compactNoSessionHint": "打开一个代码会话以压缩上下文。",
+    "compacted": "上下文已压缩",
+    "compactUnavailable": "压缩功能尚不可用",
+    "permissionsInComposer": "权限模式位于消息输入框中",
+    "permissionsInComposerHint": "使用附件按钮旁的 只读 / 审阅 / 编辑 / 自主 标签。",
+    "noActiveSession": "没有活动会话",
+    "noActiveSessionPlanOnHint": "打开一个代码会话以启用计划模式。",
+    "noActiveSessionPlanOffHint": "打开一个代码会话以停用计划模式。",
+    "noActiveSessionCreatorOnHint": "打开一个对话或代码会话以启用插件创建器模式。",
+    "noActiveSessionCreatorOffHint": "打开一个对话或代码会话以停用插件创建器模式。",
+    "planAlreadyActive": "计划模式已启用",
+    "creatorAlreadyActive": "插件创建器模式已启用",
+    "planEnabled": "计划模式已启用",
+    "planDisabled": "计划模式已停用",
+    "creatorEnabled": "插件创建器模式已启用",
+    "creatorDisabled": "插件创建器模式已停用"
+  },
+  "permissions": {
+    "readOnly": {
+      "label": "只读",
+      "description": "智能体只能读取文件并查询工作区。"
+    },
+    "review": {
+      "label": "审阅",
+      "description": "智能体可以提出编辑建议，但每次写入都需要审批。"
+    },
+    "edit": {
+      "label": "编辑",
+      "description": "智能体可以编辑文件；命令需要审批。"
+    },
+    "autonomous": {
+      "label": "自主",
+      "description": "智能体运行命令、进行编辑、访问密钥和控制计算机时不会请求确认。"
+    }
+  },
+  "session": {
+    "permissionAria": "权限模式：{{mode}}",
+    "permissionMenu": "权限模式",
+    "permissionDraftHint": "保存在角色设定中：新线程会继承此模式。",
+    "permissionSaveError": "无法更改智能体权限模式。",
+    "planAria": "计划模式：{{state}}",
+    "planStateOn": "已启用",
+    "planStateOff": "已停用",
+    "planTitleOn": "计划模式已启用：智能体先计划再编辑",
+    "planTitleOff": "启用计划模式（先计划再编辑）",
+    "planTitle": "计划、任务和后台作业",
+    "planState": {
+      "planning": "准备中",
+      "reviewing": "等待审批",
+      "approved": "已批准"
+    },
+    "planWithState": "计划 · {{state}}",
+    "noPlan": "此会话中没有计划。",
+    "noTasks": "没有记录的任务。",
+    "noJobs": "没有后台作业。",
+    "jobsTitle": "{{running}} 个运行中 · 共 {{total}} 个"
+  },
+  "planMode": {
+    "tooltip": "计划模式已启用 — 点击停用",
+    "pendingTooltip": "计划模式已暂存 — 发送下一条消息时生效",
+    "disable": "停用计划模式",
+    "label": "计划"
+  },
+  "pluginMode": {
+    "tooltip": "由 {{name}} 插件提供的模式",
+    "toggle": "切换 {{name}} 模式"
+  },
+  "creatorMode": {
+    "tooltip": "插件创建器模式已启用 — 点击停用",
+    "disable": "停用插件创建器模式",
+    "label": "插件创建器"
+  },
+  "goal": {
+    "tooltipActive": "目标已启用 — 点击停用",
+    "tooltipIdle": "创建目标：使用 /goal，并在下一条消息中描述任务。",
+    "disable": "停用目标",
+    "create": "使用 /goal 创建目标",
+    "pillAria": "目标：{{status}} — {{round}}",
+    "pillTitle": "{{status}} — {{round}}",
+    "paused": "目标已暂停",
+    "blocked": "目标受阻",
+    "completed": "目标已完成",
+    "running": "轮次进行中 — 智能体正在处理该目标。",
+    "confirmBody": "完成目标？智能体将在此会话中停止自动继续。",
+    "confirmAria": "确认完成目标",
+    "confirmAction": "完成目标",
+    "pauseAfterRound": "本轮结束后暂停",
+    "pauseAfterRoundHint": "当前回合结束后再暂停。",
+    "newRound": "立即开始新一轮",
+    "newRoundUnavailable": "当存在计划、待处理的审批/问题或预算已用尽时不可用。",
+    "costNote": "每一轮都是一次完整回合，会消耗提供商 Token。"
+  }
+}

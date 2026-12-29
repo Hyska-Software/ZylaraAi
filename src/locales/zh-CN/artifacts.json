@@ -1,0 +1,289 @@
+{
+  "kinds": {
+    "markdown": {
+      "label": "Markdown",
+      "description": "Markdown 文档"
+    },
+    "code": {
+      "label": "代码",
+      "description": "源代码文件"
+    },
+    "text": {
+      "label": "文本",
+      "description": "纯文本"
+    },
+    "html": {
+      "label": "HTML",
+      "description": "HTML 页面"
+    },
+    "csv": {
+      "label": "CSV",
+      "description": "CSV 电子表格"
+    },
+    "json": {
+      "label": "JSON",
+      "description": "JSON 数据"
+    },
+    "svg": {
+      "label": "SVG",
+      "description": "矢量图形"
+    },
+    "image": {
+      "label": "图片",
+      "description": "图片"
+    },
+    "pdf": {
+      "label": "PDF",
+      "description": "PDF 文档"
+    },
+    "docx": {
+      "label": "文档",
+      "description": "Word 文档"
+    },
+    "xlsx": {
+      "label": "电子表格",
+      "description": "Excel 电子表格"
+    },
+    "pptx": {
+      "label": "演示文稿",
+      "description": "PowerPoint 演示文稿"
+    },
+    "audio": {
+      "label": "音频",
+      "description": "音频文件"
+    },
+    "video": {
+      "label": "视频",
+      "description": "视频文件"
+    },
+    "archive": {
+      "label": "压缩包",
+      "description": "ZIP 压缩包"
+    },
+    "binary": {
+      "label": "文件",
+      "description": "二进制文件"
+    }
+  },
+  "card": {
+    "open": "打开",
+    "openNamed": "打开 {{name}}",
+    "previewAlt": "{{name}} 的预览",
+    "openExternalNamed": "在默认应用中打开 {{name}}",
+    "saveAs": "另存为…",
+    "saveNamed": "将 {{name}} 另存为…",
+    "saveSuccess": "文件已保存",
+    "saveError": "无法保存文件",
+    "openError": "无法打开文件",
+    "subtitle": "{{kind}} · {{size}}",
+    "share": "共享给智能体",
+    "shareNamed": "将 {{name}} 共享给智能体",
+    "shareSuccess": "文件已共享给智能体"
+  },
+  "share": {
+    "title": "与智能体共享",
+    "description": "将此文件复制到所选智能体的工作区。此复制是显式的，并会记录在审计记录中。",
+    "target": "目标智能体对话",
+    "path": "目标路径",
+    "pathPlaceholder": "reports/relatorio.pdf",
+    "pathHint": "相对于智能体的工作区。绝对路径和上级目录穿越将被拒绝。",
+    "empty": "没有可用的智能体对话",
+    "unknownAgent": "未知智能体",
+    "cancel": "取消",
+    "confirm": "复制文件"
+  },
+  "list": {
+    "ariaLabel": "对话产物",
+    "emptyTitle": "此对话中没有产物",
+    "emptyDescription": "当模型创建文件时，它会连同预览和操作显示在这里。"
+  },
+  "preview": {
+    "errorTitle": "无法加载预览"
+  },
+  "panel": {
+    "title": "产物",
+    "ariaLabel": "产物面板",
+    "close": "关闭",
+    "closeLabel": "关闭产物面板",
+    "viewList": "查看列表",
+    "viewListLabel": "查看产物列表",
+    "previous": "上一个产物",
+    "next": "下一个产物",
+    "saveAs": "另存为…",
+    "openExternal": "在默认应用中打开",
+    "delete": "删除",
+    "deleteLabel": "删除产物",
+    "deleteConfirm": "删除“{{name}}”？此操作无法撤销。",
+    "deleteSuccess": "产物已删除",
+    "deleteError": "无法删除产物",
+    "loading": "正在加载产物…",
+    "loadingLabel": "正在加载产物",
+    "loadErrorTitle": "无法加载产物",
+    "noContent": "未找到产物内容。",
+    "retry": "重试",
+    "count_one": "{{current}} / {{total}} 个产物",
+    "count_other": "{{current}} / {{total}} 个产物",
+    "createdAt": "创建于 {{date}}",
+    "listHint": "选择“打开”以查看预览",
+    "listCount_one": "{{count}} 个产物",
+    "listCount_other": "{{count}} 个产物",
+    "countUnknown_one": "— 个产物",
+    "countUnknown_other": "— 个产物",
+    "dockedTooltip": "将面板浮于对话上方",
+    "overlayTooltip": "将面板停靠在对话旁",
+    "dockDisabledTooltip": "加宽窗口以停靠面板",
+    "resize": "调整产物面板大小"
+  },
+  "code": {
+    "toolbar": "代码控件",
+    "wrap": "自动换行",
+    "noWrap": "水平滚动",
+    "empty": "无可显示内容。",
+    "lineCount_one": "{{count}} 行",
+    "lineCount_other": "{{count}} 行"
+  },
+  "csv": {
+    "empty": "空 CSV。",
+    "truncated": "显示前 {{shown}} 行，共 {{total}} 行。"
+  },
+  "markdown": {
+    "viewAria": "Markdown 视图模式",
+    "document": "文档",
+    "code": "代码",
+    "previewAria": "Markdown 预览",
+    "empty": "空 Markdown。"
+  },
+  "json": {
+    "viewAria": "JSON 视图模式",
+    "tree": "树形",
+    "code": "代码",
+    "empty": "空 JSON。",
+    "noJson": "没有可显示的 JSON 内容。",
+    "invalid": "无效 JSON——显示原始内容。",
+    "treeAria": "{{name}} 的 JSON 树",
+    "treeLabel": "JSON 树",
+    "truncated": "预览已截断——JSON 过大",
+    "lineCount_one": "{{count}} 行",
+    "lineCount_other": "{{count}} 行",
+    "items_one": "{{count}} 项",
+    "items_other": "{{count}} 项",
+    "keys_one": "{{count}} 个键",
+    "keys_other": "{{count}} 个键",
+    "characters_one": "（{{count}} 个字符）",
+    "characters_other": "（{{count}} 个字符）",
+    "expand": "展开 {{label}}",
+    "collapse": "折叠 {{label}}"
+  },
+  "archive": {
+    "loading": "正在读取压缩包…",
+    "empty": "空压缩包。",
+    "listError": "无法列出压缩包条目。",
+    "summaryTitle": "内容摘要",
+    "entriesAria": "压缩包条目",
+    "summary_one": "{{count}} 个文件 · {{size}}",
+    "summary_other": "{{count}} 个文件 · {{size}}",
+    "directorySummary_one": " · {{count}} 个文件夹",
+    "directorySummary_other": " · {{count}} 个文件夹",
+    "showing": "显示 {{total}} 个条目中的 {{shown}} 个",
+    "files_one": "{{count}} 个文件",
+    "files_other": "{{count}} 个文件",
+    "folders_one": "{{count}} 个文件夹",
+    "folders_other": "{{count}} 个文件夹"
+  },
+  "binary": {
+    "saveAs": "另存为…",
+    "open": "打开",
+    "retry": "重试",
+    "previewUnavailable": "预览不可用",
+    "subtitle": "{{kind}} · {{size}}",
+    "subtitleUnavailable": "{{kind}} · {{size}} · 预览不可用",
+    "subtitleWithFormat": "{{kind}} · {{format}} · {{size}}",
+    "subtitleWithFormatUnavailable": "{{kind}} · {{format}} · {{size}} · 预览不可用",
+    "readError": "无法读取前几个字节：{{message}}",
+    "readingBytes": "正在读取前几个字节",
+    "readingBytesEllipsis": "正在读取前几个字节…",
+    "firstBytesAria": "文件的前几个字节",
+    "firstBytes": "前 {{count}} 字节",
+    "totalSize": "总计 {{size}}",
+    "hexdumpLabel": "文件 {{name}} 的前 {{count}} 字节"
+  },
+  "hexdump": {
+    "defaultLabel": "前几个字节的十六进制转储",
+    "empty": "没有可显示的字节。"
+  },
+  "audio": {
+    "largeDetail": "文件过大，无法内联播放；请使用打开/保存。",
+    "fileSizeTitle": "文件大小",
+    "durationTitle": "音频时长",
+    "durationUnknown": "时长 —",
+    "playerAria": "{{name}} 的音频播放器",
+    "playError": "无法播放音频；请使用打开/保存。",
+    "localPlayback": "使用本地播放器本地播放。",
+    "formatFallback": "音频"
+  },
+  "video": {
+    "fileSizeTitle": "文件大小",
+    "durationTitle": "视频时长",
+    "durationUnknown": "时长 —",
+    "playerAria": "{{name}} 的视频播放器",
+    "playError": "无法播放视频；请使用打开/保存。",
+    "formatFallback": "视频"
+  },
+  "image": {
+    "toolbarAria": "图片控件",
+    "stageAria": "图片视图",
+    "zoomOut": "缩小",
+    "zoomIn": "放大",
+    "dimensionsTitle": "图片尺寸（像素）",
+    "fit": "适应窗口",
+    "actual": "实际大小",
+    "loading": "正在加载图片…",
+    "noData": "图片没有可显示的数据。",
+    "decodeError": "无法解码图片。",
+    "svgNotRecognized": "标记无法识别为 SVG；以文本显示。",
+    "svgToolbarAria": "SVG 控件",
+    "svgStageAria": "SVG 视图"
+  },
+  "pdf": {
+    "noData": "此 PDF 缺少预览所需的数据。",
+    "renderErrorTitle": "无法渲染 PDF",
+    "retry": "重试",
+    "toolbarAria": "PDF 控件",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "pageStatus": "第 {{page}} 页，共 {{total}} 页",
+    "loadingShort": "正在加载…",
+    "zoomOut": "缩小",
+    "zoomIn": "放大",
+    "rendering": "正在渲染页面",
+    "previewAria": "PDF 预览",
+    "loading": "正在加载 PDF",
+    "loadingEllipsis": "正在加载 PDF…",
+    "canvasAria": "PDF {{name}} 第 {{page}} 页，共 {{total}} 页",
+    "pageRenderError": "无法渲染此页面。",
+    "cancelled": "PDF 渲染已取消。",
+    "decodeEmpty": "PDF 没有可显示的数据。"
+  },
+  "docx": {
+    "loading": "正在加载文档…"
+  },
+  "xlsx": {
+    "loading": "正在加载电子表格…",
+    "empty": "空电子表格。",
+    "noRows": "没有数据行。",
+    "truncated": "预览已截断：仅显示此电子表格的部分行。",
+    "noSheets": "电子表格没有可显示的工作表。",
+    "tabsAria": "文件中的工作表",
+    "sheetDefault": "工作表 {{index}}"
+  },
+  "pptx": {
+    "loading": "正在加载演示文稿…",
+    "empty": "演示文稿没有可显示的幻灯片。",
+    "slide": "幻灯片 {{position}}",
+    "withNotes": "含备注",
+    "slideNoText": "无文本幻灯片",
+    "notes": "演讲者备注：",
+    "simplified": "简化预览：显示幻灯片文本，不含原始布局和主题。",
+    "slidesAria": "演示文稿幻灯片"
+  }
+}

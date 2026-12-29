@@ -189,7 +189,7 @@ window gains focus (`useGitHubFocusRefresh`, minimum of 30 s) and mergeability
 - `GitHubShared`: error/empty/loading states, badges, pickers, connection
   dialog and shared hooks.
 
-All copy comes from `code:github.*` in `src/locales/{en,pt-BR,es}`.
+All copy comes from `code:github.*` in `src/locales/{en,pt-BR,es,zh-CN}`.
 
 The surfaces follow the Clesson visual system (`docs/DESIGN.md` §3.2): flat
 canvas (no ambient glow), `.ui-card` for headers, toolbars, list cards, merge,

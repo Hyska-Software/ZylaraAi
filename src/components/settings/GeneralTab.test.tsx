@@ -347,13 +347,14 @@ describe('GeneralTab — layouts visíveis', () => {
 
 
 describe('GeneralTab — interface language', () => {
-  it('offers the three languages and persists the chosen locale', async () => {
+  it('offers the four languages and persists the chosen locale', async () => {
     render(<GeneralTab />);
 
     const select = screen.getByRole('combobox', {
       name: 'Idioma da interface',
     }) as HTMLSelectElement;
-    expect([...select.options].map((option) => option.value)).toEqual(['en', 'pt-BR', 'es']);
+    expect([...select.options].map((option) => option.value)).toEqual(['en', 'pt-BR', 'es', 'zh-CN']);
+    expect(screen.getByRole('option', { name: '简体中文' })).toBeTruthy();
 
     fireEvent.change(select, { target: { value: 'es' } });
 
@@ -364,6 +365,15 @@ describe('GeneralTab — interface language', () => {
     });
     expect(i18n.language).toBe('es');
     expect(document.documentElement.lang).toBe('es');
+
+    fireEvent.change(select, { target: { value: 'zh-CN' } });
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ locale: 'zh-CN' }),
+      );
+    });
+    expect(i18n.language).toBe('zh-CN');
+    expect(document.documentElement.lang).toBe('zh-CN');
   });
 });
 

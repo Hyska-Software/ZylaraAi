@@ -2936,7 +2936,7 @@ mod tests {
 
     #[test]
     fn supported_locales_are_preserved() {
-        for code in ["en", "pt-BR", "es"] {
+        for code in ["en", "pt-BR", "es", "zh-CN"] {
             let raw = format!(r#"{{"locale":"{code}"}}"#);
             let settings = parse_settings_json(&raw).expect("parse locale suportado");
             assert_eq!(settings.locale, code);

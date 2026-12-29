@@ -3,6 +3,20 @@
  * other locale must expose the same keys (enforced by `pnpm i18n:check` and
  * the catalog parity test).
  */
+import zhAgents from '@/locales/zh-CN/agents.json';
+import zhArtifacts from '@/locales/zh-CN/artifacts.json';
+import zhChat from '@/locales/zh-CN/chat.json';
+import zhCode from '@/locales/zh-CN/code.json';
+import zhCommon from '@/locales/zh-CN/common.json';
+import zhComposer from '@/locales/zh-CN/composer.json';
+import zhGenui from '@/locales/zh-CN/genui.json';
+import zhInstaller from '@/locales/zh-CN/installer.json';
+import zhLibrary from '@/locales/zh-CN/library.json';
+import zhModels from '@/locales/zh-CN/models.json';
+import zhPalette from '@/locales/zh-CN/palette.json';
+import zhPlugins from '@/locales/zh-CN/plugins.json';
+import zhSettings from '@/locales/zh-CN/settings.json';
+
 import enAgents from '@/locales/en/agents.json';
 import enArtifacts from '@/locales/en/artifacts.json';
 import enChat from '@/locales/en/chat.json';
@@ -90,5 +104,20 @@ export const resources = {
     plugins: esPlugins,
     genui: esGenui,
     installer: esInstaller,
+  },
+  'zh-CN': {
+    common: zhCommon,
+    chat: zhChat,
+    composer: zhComposer,
+    models: zhModels,
+    settings: zhSettings,
+    code: zhCode,
+    agents: zhAgents,
+    artifacts: zhArtifacts,
+    library: zhLibrary,
+    palette: zhPalette,
+    plugins: zhPlugins,
+    genui: zhGenui,
+    installer: zhInstaller,
   },
 } as const;

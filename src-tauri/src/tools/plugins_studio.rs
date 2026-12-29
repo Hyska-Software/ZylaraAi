@@ -564,7 +564,12 @@ fn trusted_manifest(id: &str, slug: &str, name: &str, publisher: &str, key_id: &
 }
 
 fn write_locales(plugin_dir: &Path, name: &str) -> anyhow::Result<()> {
-    for (locale, label) in [("en", "Open"), ("pt-BR", "Abrir"), ("es", "Abrir")] {
+    for (locale, label) in [
+        ("en", "Open"),
+        ("pt-BR", "Abrir"),
+        ("es", "Abrir"),
+        ("zh-CN", "打开"),
+    ] {
         std::fs::write(
             plugin_dir.join("locales").join(format!("{locale}.json")),
             serde_json::to_vec_pretty(&json!({

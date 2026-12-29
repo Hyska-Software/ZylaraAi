@@ -1,0 +1,207 @@
+{
+  "header": {
+    "back": "返回对话",
+    "title": "资料库",
+    "description": "你的所有对话中生成的文件，以及你上传的文件。智能体可以在对话过程中查阅它们。",
+    "searchPlaceholder": "搜索资料库",
+    "searchAria": "搜索资料库",
+    "clearSearch": "清除搜索",
+    "sortAria": "排序：{{label}}",
+    "sortMenu": "排序方式",
+    "viewAria": "视图模式",
+    "grid": "网格",
+    "list": "列表",
+    "upload": "上传文件",
+    "uploading": "正在上传文件…"
+  },
+  "filters": {
+    "aria": "筛选资料库",
+    "all": "全部",
+    "favorites": "收藏",
+    "images": "图片",
+    "documents": "文档",
+    "code": "代码",
+    "media": "媒体",
+    "others": "其他",
+    "countLabel_one": "{{label}}（{{count}} 个文件）",
+    "countLabel_other": "{{label}}（{{count}} 个文件）"
+  },
+  "sorts": {
+    "recent": "最新",
+    "oldest": "最早",
+    "name": "名称（A–Z）",
+    "size": "大小"
+  },
+  "card": {
+    "openAria": "打开 {{name}} — {{kind}} · {{origin}}",
+    "favorite": "将 {{name}} 添加到收藏",
+    "unfavorite": "将 {{name}} 从收藏中移除",
+    "actionsAria": "{{name}} 的操作",
+    "rename": "重命名",
+    "favoriteAction": "添加到收藏",
+    "unfavoriteAction": "从收藏中移除",
+    "saveAs": "另存为…",
+    "open": "打开",
+    "delete": "删除",
+    "thumbnailAlt": "{{name}} 的缩略图",
+    "originFallback": "资料库"
+  },
+  "view": {
+    "aria": "文件资料库",
+    "loading": "正在加载资料库…",
+    "loadErrorTitle": "无法加载资料库",
+    "retry": "重试",
+    "emptyTitle": "你的资料库为空",
+    "emptyDescription": "智能体在对话过程中创建的文件会显示在这里。你也可以上传自己的文件，在对话中查阅。",
+    "filteredEmptyTitle": "未找到产物",
+    "filteredEmptyDescription": "没有文件与搜索或所选筛选条件匹配。",
+    "clearFilters": "清除筛选",
+    "count_one": "{{count}} 个文件",
+    "count_other": "{{count}} 个文件",
+    "visibleCount_one": "{{visible}} / {{count}} 个文件",
+    "visibleCount_other": "{{visible}} / {{count}} 个文件",
+    "listAria": "资料库文件",
+    "dropTitle": "拖放到此处以上传到资料库",
+    "noFiles": "未上传文件",
+    "importError": "无法上传文件",
+    "pickerError": "无法打开文件选择器",
+    "pickerTitle": "上传文件到资料库",
+    "favoriteError": "无法将文件添加到收藏",
+    "unfavoriteError": "无法将文件从收藏中移除",
+    "renamed": "文件已重命名",
+    "deleted": "文件已删除",
+    "saveSuccess": "文件已保存",
+    "saveError": "无法保存文件",
+    "openError": "无法打开文件",
+    "import_one": "已上传 {{count}} 个文件",
+    "import_other": "已上传 {{count}} 个文件"
+  },
+  "dialog": {
+    "previous": "上一个文件",
+    "next": "下一个文件",
+    "position": "第 {{current}} 个，共 {{total}} 个",
+    "positionUnknown": "— / 共 {{total}} 个",
+    "renameAria": "重命名文件",
+    "nameRequired": "请输入文件名。",
+    "favorite": "添加到收藏",
+    "unfavorite": "从收藏中移除",
+    "rename": "重命名",
+    "saveAs": "另存为…",
+    "open": "打开",
+    "deleteFile": "删除文件",
+    "deleteConfirmAria": "确认删除 {{name}}",
+    "deleteConfirm": "删除“{{name}}”？此操作无法撤销。",
+    "delete": "删除",
+    "deleteError": "无法删除文件",
+    "previewAria": "{{name}} 的预览",
+    "loading": "正在加载预览…",
+    "loadingLabel": "正在加载预览",
+    "loadErrorTitle": "无法加载预览",
+    "retry": "重试",
+    "footer": "{{origin}} · 创建于 {{date}}",
+    "noContent": "未找到产物内容。"
+  },
+  "skills": {
+    "sources": {
+      "user": {
+        "group": "Zylara",
+        "label": "来自 Zylara"
+      },
+      "agents": {
+        "group": "智能体",
+        "label": "智能体"
+      },
+      "codex": {
+        "group": "Codex",
+        "label": "Codex"
+      },
+      "claude": {
+        "group": "Claude",
+        "label": "Claude"
+      },
+      "opencode": {
+        "group": "OpenCode",
+        "label": "OpenCode"
+      },
+      "bundled": {
+        "group": "内置",
+        "label": "内置"
+      },
+      "other": "其他来源"
+    },
+    "builtin": {
+      "imagens": {
+        "name": "图片",
+        "description": "为图表、图标和插图创建 SVG 图片和 PNG/JPG 文件。"
+      },
+      "pdf": {
+        "name": "PDF",
+        "description": "创建和编辑 PDF 文档。"
+      },
+      "office-docx": {
+        "name": "Word 文档",
+        "description": "创建 Word 文档（.docx）。"
+      },
+      "office-pptx": {
+        "name": "PowerPoint 演示文稿",
+        "description": "创建 PowerPoint 演示文稿（.pptx）。"
+      },
+      "office-xlsx": {
+        "name": "Excel 工作簿",
+        "description": "创建 Excel 工作簿（.xlsx）。"
+      }
+    },
+    "view": {
+      "aria": "技能管理",
+      "back": "返回对话",
+      "openFolder": "打开技能文件夹",
+      "title": "技能",
+      "description": "智能体可以在对话过程中查阅的说明和脚本。启用、停用或移除用户技能。",
+      "searchPlaceholder": "搜索技能",
+      "refresh": "刷新技能",
+      "refreshAria": "刷新技能",
+      "clearSearch": "清除搜索",
+      "externalNote": "来自其他智能体的技能为只读：将其停用后智能体便会忽略它们；Zylara 不会修改这些文件。",
+      "filteredEmptyTitle": "没有匹配的技能",
+      "filteredEmptyBody": "没有技能与搜索或所选筛选条件匹配。",
+      "tabs": {
+        "all": "全部",
+        "zylara": "Zylara",
+        "external": "其他智能体",
+        "bundled": "内置"
+      },
+      "loading": "正在加载技能…",
+      "loadingLabel": "正在加载技能",
+      "loadErrorTitle": "无法加载技能",
+      "retry": "重试",
+      "emptyTitle": "未找到技能",
+      "emptyDescription": "在 Zylara 技能文件夹中添加一个包含 <code>{{file}}</code> 文件的文件夹（“打开技能文件夹”按钮），然后重试。来自其他智能体的技能会被自动检测。",
+      "disabledNote": "已停用的技能不会被智能体使用。",
+      "createNote": "要创建技能，请将 <code>{{path}}</code> 添加到技能文件夹中。内置技能和外部技能无法删除——如果不想使用，请将其停用。",
+      "readOnly": "只读",
+      "externalDescription": "来自其他智能体的仓库：将其停用后智能体便会忽略它；Zylara 不会修改这些文件。",
+      "disabledBadge": "已停用",
+      "deleteQuestion": "删除？",
+      "deleteConfirmAria": "确认删除 {{name}}",
+      "enableAria": "启用技能 {{name}}",
+      "previewAria": "预览技能 {{name}}",
+      "deleteAria": "删除技能 {{name}}",
+      "updateError": "无法更新技能",
+      "deleted": "技能已删除",
+      "deleteError": "无法删除技能",
+      "openFolderError": "无法打开技能文件夹"
+    },
+    "preview": {
+      "viewAria": "技能视图模式",
+      "document": "文档",
+      "code": "代码",
+      "history": "版本历史（{{count}}）",
+      "contentAria": "技能内容：{{name}}",
+      "loading": "正在加载技能内容…",
+      "loadErrorTitle": "无法加载技能内容",
+      "retry": "重试",
+      "empty": "此技能没有说明。",
+      "disabledBadge": "已停用"
+    }
+  }
+}
