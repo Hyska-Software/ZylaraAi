@@ -16,6 +16,7 @@ import {
 
 import { BrandMark } from '@/components/chat/BrandMark';
 import { Slot } from '@/components/plugins/ui/Slot';
+import { ZylaraAccountMenu } from '@/components/zylara/ZylaraAccountMenu';
 import {
   IconButton,
   SortableList,
@@ -383,6 +384,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
         className="mt-auto flex w-full flex-col items-center gap-1 pt-2"
       >
         <UpdateChip variant="icon" />
+        <ZylaraAccountMenu onClose={onClose} />
         {footerItems.map((item) =>
           item.id === 'action:layout-switch' ? (
             <Tooltip

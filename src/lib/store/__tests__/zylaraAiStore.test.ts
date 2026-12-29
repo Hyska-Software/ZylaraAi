@@ -223,6 +223,35 @@ describe('useZylaraAiStore', () => {
     expect(state.ledger[0]?.kind).toBe('purchase');
   });
 
+  it('bootstraps the shell with status + overview once and then stays idle', async () => {
+    await useZylaraAiStore.getState().bootstrap();
+    expect(mocks.authStatus).toHaveBeenCalledTimes(1);
+    expect(mocks.overview).toHaveBeenCalledTimes(1);
+    expect(mocks.billingCatalog).not.toHaveBeenCalled();
+    expect(mocks.creditsLedger).not.toHaveBeenCalled();
+    expect(useZylaraAiStore.getState().status?.state).toBe('signed-in');
+    expect(useZylaraAiStore.getState().overview?.credits.availableMicroCredits).toBe(
+      8_000_000_000,
+    );
+
+    await useZylaraAiStore.getState().bootstrap();
+    expect(mocks.authStatus).toHaveBeenCalledTimes(1);
+    expect(mocks.overview).toHaveBeenCalledTimes(1);
+  });
+
+  it('bootstrap only refreshes the status when signed out', async () => {
+    mocks.authStatus.mockResolvedValue({
+      ...signedInStatus,
+      state: 'signed-out',
+      account: null,
+      hasRefreshToken: false,
+    });
+    await useZylaraAiStore.getState().bootstrap();
+    expect(mocks.authStatus).toHaveBeenCalledTimes(1);
+    expect(mocks.overview).not.toHaveBeenCalled();
+    expect(useZylaraAiStore.getState().overview).toBeNull();
+  });
+
   it('does not call account endpoints when signed out', async () => {
     mocks.authStatus.mockResolvedValue({ ...signedInStatus, state: 'signed-out', hasRefreshToken: false });
     await useZylaraAiStore.getState().init();

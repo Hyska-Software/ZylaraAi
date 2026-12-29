@@ -4,7 +4,6 @@
  * filter presets. No React or Tauri imports so everything is unit-testable.
  */
 
-
 export const ZYLARA_PROVIDER_ID = 'zylara-ai';
 /** Micro-credits in one whole credit (1 credit = US$ 0.00093 of model usage). */
 export const MICRO_PER_CREDIT = 1_000_000;
@@ -34,6 +33,51 @@ export function formatCredits(
     signDisplay: options.signed ? 'exceptZero' : 'auto',
   });
   return formatter.format(credits);
+}
+
+/** Production host of the Zylara site (the bare domain redirects to `www`). */
+const ZYLARA_SITE_FALLBACK_BASE = 'https://www.zylara.dev';
+
+/**
+ * Locale prefix segment the Zylara site publishes for its console routes.
+ * The site serves English unprefixed; `pt-BR` and `zh-CN` are prefixed.
+ */
+export function zylaraSiteLocale(language: string | undefined | null): string | null {
+  const normalized = language?.trim();
+  if (!normalized) return null;
+  if (/^pt/i.test(normalized)) return 'pt-BR';
+  if (/^zh/i.test(normalized)) return 'zh-CN';
+  return null;
+}
+
+/**
+ * Billing console URL on the Zylara site for the current interface language.
+ * Prefers the backend-provided web origin (debug overrides included) and falls
+ * back to the production site; the bare `zylara.dev` host is normalized to
+ * `www.zylara.dev` so the browser lands on the console without a redirect.
+ */
+export interface ZylaraSiteStatus {
+  webBaseUrl?: string | null;
+  billingUrl?: string | null;
+}
+
+export function zylaraSiteBillingUrl(
+  status: ZylaraSiteStatus | null | undefined,
+  language: string | undefined | null,
+): string {
+  const candidate = status?.webBaseUrl?.trim() || status?.billingUrl?.trim();
+  let url: URL;
+  try {
+    url = new URL(candidate || ZYLARA_SITE_FALLBACK_BASE);
+  } catch {
+    url = new URL(ZYLARA_SITE_FALLBACK_BASE);
+  }
+  if (url.hostname.toLowerCase() === 'zylara.dev') url.hostname = 'www.zylara.dev';
+  const locale = zylaraSiteLocale(language);
+  url.pathname = `${locale ? `/${locale}` : ''}/billing`;
+  url.search = '';
+  url.hash = '';
+  return url.toString();
 }
 
 /** Formats a price in cents as USD (pack and monthly plan prices). */

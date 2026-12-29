@@ -52,6 +52,12 @@ export interface ZylaraAiState {
   error: string | null;
 
   init: () => Promise<void>;
+  /**
+   * Lightweight shell bootstrap: loads the auth status once and, when signed
+   * in, the account overview. No-op once both are available, so always-mounted
+   * chrome (the compact rail) can call it on mount.
+   */
+  bootstrap: () => Promise<void>;
   refreshStatus: () => Promise<ZylaraAuthStatus | null>;
   refreshOverview: () => Promise<void>;
   startLogin: () => Promise<ZylaraLoginChallenge | null>;
@@ -136,6 +142,13 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
       get().loadApiKeys(),
       get().loadLedger(true),
     ]);
+  },
+
+  bootstrap: async () => {
+    if (get().statusLoading) return;
+    const status = get().status ?? (await get().refreshStatus());
+    if (!signedIn(status)) return;
+    if (!get().overview && !get().overviewLoading) await get().refreshOverview();
   },
 
   refreshOverview: async () => {

@@ -78,7 +78,14 @@
   "shell": {
     "rail": {
       "aria": "Панель активности",
-      "brand": "Приложение"
+      "brand": "Приложение",
+      "account": {
+        "aria": "Аккаунт ZylaraAI",
+        "loading": "Загрузка кредитов…",
+        "unavailable": "Кредиты недоступны",
+        "openSettings": "Открыть настройки ZylaraAI",
+        "openConsole": "Открыть консоль оплаты"
+      }
     },
     "labels": {
       "conversations": "Беседы",

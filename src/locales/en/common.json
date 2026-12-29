@@ -78,7 +78,14 @@
   "shell": {
     "rail": {
       "aria": "Activity bar",
-      "brand": "App"
+      "brand": "App",
+      "account": {
+        "aria": "ZylaraAI account",
+        "loading": "Loading credits…",
+        "unavailable": "Credits unavailable",
+        "openSettings": "Open ZylaraAI settings",
+        "openConsole": "Open billing console"
+      }
     },
     "labels": {
       "conversations": "Conversations",

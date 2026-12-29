@@ -10,6 +10,8 @@ import {
   upstreamProviderLabel,
   usagePresetRange,
   ZYLARA_PROVIDER_ID,
+  zylaraSiteBillingUrl,
+  zylaraSiteLocale,
 } from '@/lib/zylaraAi';
 
 describe('formatCredits', () => {
@@ -122,5 +124,53 @@ describe('usage helpers', () => {
         outputTokens: 40,
       }),
     ).toBe(190);
+  });
+});
+
+describe('zylaraSiteLocale', () => {
+  it('maps only the locales the site console publishes with a prefix', () => {
+    expect(zylaraSiteLocale('pt-BR')).toBe('pt-BR');
+    expect(zylaraSiteLocale('pt')).toBe('pt-BR');
+    expect(zylaraSiteLocale('zh-CN')).toBe('zh-CN');
+    expect(zylaraSiteLocale('en')).toBeNull();
+    expect(zylaraSiteLocale('es')).toBeNull();
+    expect(zylaraSiteLocale('fr')).toBeNull();
+    expect(zylaraSiteLocale('ru')).toBeNull();
+    expect(zylaraSiteLocale(undefined)).toBeNull();
+  });
+});
+
+describe('zylaraSiteBillingUrl', () => {
+  const production = {
+    webBaseUrl: 'https://zylara.dev',
+    billingUrl: 'https://zylara.dev/billing',
+  };
+
+  it('builds the localized console URL on the www host', () => {
+    expect(zylaraSiteBillingUrl(production, 'pt-BR')).toBe(
+      'https://www.zylara.dev/pt-BR/billing',
+    );
+    expect(zylaraSiteBillingUrl(production, 'zh-CN')).toBe(
+      'https://www.zylara.dev/zh-CN/billing',
+    );
+    expect(zylaraSiteBillingUrl(production, 'en')).toBe('https://www.zylara.dev/billing');
+    expect(zylaraSiteBillingUrl(production, 'es')).toBe('https://www.zylara.dev/billing');
+  });
+
+  it('keeps a debug web origin and ignores query/hash', () => {
+    expect(
+      zylaraSiteBillingUrl(
+        { webBaseUrl: 'http://localhost:3000/?x=1#top', billingUrl: null },
+        'pt-BR',
+      ),
+    ).toBe('http://localhost:3000/pt-BR/billing');
+  });
+
+  it('falls back to the billing URL or the production host', () => {
+    expect(
+      zylaraSiteBillingUrl({ webBaseUrl: '', billingUrl: 'https://zylara.dev/billing' }, 'pt-BR'),
+    ).toBe('https://www.zylara.dev/pt-BR/billing');
+    expect(zylaraSiteBillingUrl(null, 'pt-BR')).toBe('https://www.zylara.dev/pt-BR/billing');
+    expect(zylaraSiteBillingUrl(undefined, 'en')).toBe('https://www.zylara.dev/billing');
   });
 });

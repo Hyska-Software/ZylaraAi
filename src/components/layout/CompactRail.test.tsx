@@ -11,8 +11,9 @@ import {
   useChatStore,
   useUiStore,
   useUpdateStore,
+  useZylaraAiStore,
 } from '@/lib/store';
-import type { Conversation } from '@/lib/types';
+import type { Conversation, ZylaraAuthStatus, ZylaraOverview } from '@/lib/types';
 
 function conversation(overrides: Partial<Conversation> = {}): Conversation {
   return {
@@ -29,6 +30,54 @@ function conversation(overrides: Partial<Conversation> = {}): Conversation {
     ...overrides,
   };
 }
+
+const zylaraSignedOut: ZylaraAuthStatus = {
+  state: 'signed-out',
+  account: null,
+  accessExpiresAt: null,
+  hasRefreshToken: false,
+  apiKeyConfigured: false,
+  webBaseUrl: 'https://zylara.dev',
+  apiBaseUrl: 'https://api.zylara.dev',
+  billingUrl: 'https://zylara.dev/billing',
+  apiKeysUrl: 'https://zylara.dev/api-keys',
+};
+
+const zylaraSignedIn: ZylaraAuthStatus = {
+  ...zylaraSignedOut,
+  state: 'signed-in',
+  account: { email: 'user@example.com', name: 'User' },
+  hasRefreshToken: true,
+};
+
+const zylaraOverview: ZylaraOverview = {
+  account: {
+    id: 'user-1',
+    email: 'user@example.com',
+    name: 'User',
+    emailVerified: true,
+    createdAt: '2026-12-01T00:00:00Z',
+  },
+  credits: {
+    balanceMicroCredits: 8_000_000_000,
+    heldMicroCredits: 0,
+    availableMicroCredits: 8_000_000_000,
+    lowBalance: false,
+    lowBalanceThresholdMicroCredits: 1_000_000_000,
+    creditValueMicroUsd: 930,
+  },
+  quota: {
+    monthlyLimitMicroCredits: null,
+    monthlySpentMicroCredits: 200,
+    monthlyHeldMicroCredits: 0,
+    monthlyRemainingMicroCredits: null,
+    periodStart: '2026-12-01T00:00:00Z',
+    periodEnd: '2027-01-01T00:00:00Z',
+  },
+  subscription: null,
+  apiKeyConfigured: false,
+  billingConfigured: true,
+};
 
 function rect(top: number, height = 36, left = 0, right = 44): DOMRect {
   return {
@@ -49,6 +98,13 @@ beforeEach(async () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1400 });
   useChatStore.setState({ activeId: null, conversations: [] });
   useUpdateStore.setState(initialUpdateState());
+  useZylaraAiStore.setState({
+    status: zylaraSignedOut,
+    statusLoading: false,
+    overview: null,
+    overviewLoading: false,
+    error: null,
+  });
   useUiStore.setState({
     settingsOpen: false,
     codeView: 'session',
@@ -484,5 +540,37 @@ describe('CompactRail — update indicator', () => {
     const footer = document.querySelector<HTMLElement>('[data-rail-footer="code"]');
     expect(footer?.children).toHaveLength(2);
     expect(document.querySelector('[data-rail-fixed="action:update"]')).toBeNull();
+  });
+});
+
+describe('CompactRail — ZylaraAI account menu', () => {
+  it('hides the account button while signed out', () => {
+    for (const layout of ['code', 'agent'] as const) {
+      const view = render(<CompactRail layout={layout} />);
+      expect(screen.queryByRole('button', { name: 'ZylaraAI account' })).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('shows the account button directly above Settings when signed in', () => {
+    useZylaraAiStore.setState({ status: zylaraSignedIn, overview: zylaraOverview });
+
+    for (const layout of ['code', 'agent'] as const) {
+      const view = render(<CompactRail layout={layout} />);
+      const footer = document.querySelector<HTMLElement>(`[data-rail-footer="${layout}"]`);
+      expect(footer).not.toBeNull();
+      const account = screen.getByRole('button', { name: 'ZylaraAI account' });
+      const settings = screen.getByRole('button', { name: 'Settings' });
+      expect(account.closest('[data-rail-fixed="action:zylara-account"]')).not.toBeNull();
+      expect((footer as HTMLElement).contains(account)).toBe(true);
+      expect((footer as HTMLElement).contains(settings)).toBe(true);
+
+      const children = Array.from((footer as HTMLElement).children);
+      const accountIndex = children.findIndex((child) => child.contains(account));
+      const settingsIndex = children.findIndex((child) => child.contains(settings));
+      expect(accountIndex).toBeGreaterThanOrEqual(0);
+      expect(accountIndex).toBe(settingsIndex - 1);
+      view.unmount();
+    }
   });
 });

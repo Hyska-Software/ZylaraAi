@@ -78,7 +78,14 @@
   "shell": {
     "rail": {
       "aria": "活动栏",
-      "brand": "应用"
+      "brand": "应用",
+      "account": {
+        "aria": "ZylaraAI 账户",
+        "loading": "正在加载额度…",
+        "unavailable": "额度不可用",
+        "openSettings": "打开 ZylaraAI 设置",
+        "openConsole": "打开账单控制台"
+      }
     },
     "labels": {
       "conversations": "对话",
