@@ -523,6 +523,10 @@
     "plugins": "Plugins",
     "apps": "Apps",
     "skills": "Skills",
+    "runningAgents": {
+      "aria": "Agentes en ejecución",
+      "open": "Abrir {{name}} (en ejecución)"
+    },
     "workspacesHeading": "Espacios de trabajo",
     "searchWorkspaces": "Buscar espacios de trabajo",
     "filter": "Filtrar espacios de trabajo",

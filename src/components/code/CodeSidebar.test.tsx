@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type {
+  Agent,
   AppInfo,
   ChatMessage,
   Conversation,
@@ -35,6 +36,8 @@ const mocks = vi.hoisted(() => ({
   setConversationPinned: vi.fn(),
   reorderWorkspaces: vi.fn(),
   reorderConversations: vi.fn(),
+  listAgentTasks: vi.fn(),
+  listActiveTurns: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -48,7 +51,7 @@ vi.mock('./terminalOpen', () => ({
 }));
 
 // Imported after the API mock.
-import { useAppStore, useChatStore, useUiStore } from '@/lib/store';
+import { useAgentStore, useAppStore, useChatStore, useUiStore } from '@/lib/store';
 import type { StreamingState } from '@/lib/store';
 import { __resetWorkspacesForTests } from './useWorkspaces';
 import { CodeSidebar } from './CodeSidebar';
@@ -204,6 +207,8 @@ beforeEach(() => {
   mocks.listWorkspaces.mockResolvedValue([]);
   mocks.listConversations.mockResolvedValue([]);
   mocks.listArtifacts.mockResolvedValue([]);
+  mocks.listAgentTasks.mockResolvedValue([]);
+  mocks.listActiveTurns.mockResolvedValue([]);
   mocks.createConversation.mockResolvedValue(conversation());
   mocks.listSubagentConversations.mockResolvedValue([]);
   mocks.getConversation.mockImplementation(async (id: string) => ({
@@ -229,6 +234,7 @@ beforeEach(() => {
     approvals: [],
   });
   useAppStore.setState({ settings: settings(), appInfo: appInfo() });
+  useAgentStore.setState({ agentsById: {}, orderedIds: [] });
   useChatStore.setState({
     conversations: [],
     conversationsLoading: false,
@@ -241,6 +247,9 @@ beforeEach(() => {
   });
   useUiStore.setState({
     layoutMode: 'code',
+    enabledLayouts: { chat: true, code: true, agent: true },
+    activeAgentId: null,
+    activeChannelId: null,
     codeView: 'session',
     codePanelOpen: true,
     codePanelTab: 'changes',
@@ -1351,5 +1360,164 @@ describe('CodeSidebar — compact activity bar', () => {
     const aside = screen.getByRole('complementary', { name: 'Sessões' });
     expect(aside.querySelector('.ui-sidebar-footer')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
+  });
+});
+
+describe('CodeSidebar — agentes em execução', () => {
+  function agent(overrides: Partial<Agent> = {}): Agent {
+    return {
+      id: 'agent-1',
+      name: 'Atlas',
+      role: '',
+      description: '',
+      avatar: { kind: 'emoji', value: '🤖', shape: 'rounded' },
+      department: 'Geral',
+      pinned: false,
+      sortOrder: 0,
+      providerId: 'opencode-go',
+      modelId: 'deepseek-v4.1-flash',
+      reasoning: null,
+      instructions: '',
+      promptVersion: 1,
+      starters: [],
+      capabilities: {
+        webSearch: true,
+        fileAccess: true,
+        codeExecution: true,
+        skills: null,
+        tools: null,
+        mcpServers: null,
+      },
+      memoryEnabled: false,
+      memoryRevision: 0,
+      workspaceId: null,
+      permissionMode: 'edit',
+      dockerImage: null,
+      computerEnvironment: 'auto',
+      archivedAt: null,
+      createdAt: 1,
+      updatedAt: 1,
+      threadCount: 0,
+      lastActiveAt: null,
+      ...overrides,
+    };
+  }
+
+  function agentConversation(overrides: Partial<Conversation> = {}): Conversation {
+    return conversation({
+      id: 'conv-agent',
+      title: 'Plano trimestral',
+      mode: 'agent',
+      agentId: 'agent-1',
+      ...overrides,
+    });
+  }
+
+  function seedRunningAgent(overrides: Partial<Agent> = {}): Agent {
+    const seeded = agent(overrides);
+    useAgentStore.setState({ agentsById: { [seeded.id]: seeded }, orderedIds: [seeded.id] });
+    return seeded;
+  }
+
+  function agentStream(conversationId = 'conv-agent'): StreamingState {
+    return streamingState({ conversationId });
+  }
+
+  it('mostra apenas o ícone animado do agente acima dos workspaces', async () => {
+    seedRunningAgent();
+    useChatStore.setState({
+      conversations: [agentConversation()],
+      streamsByConversation: { 'conv-agent': agentStream() },
+    });
+    renderSidebar();
+
+    const button = await screen.findByRole('button', { name: 'Abrir Atlas (em execução)' });
+    // A faixa é só ícone: o nome fica no rótulo/título, não como texto visível.
+    expect(screen.queryByText('Atlas')).toBeNull();
+    expect(button.getAttribute('title')).toBe('Atlas');
+    const avatar = button.querySelector('[data-activity="running"]');
+    expect(avatar?.className).toContain('agent-avatar-running');
+
+    const group = screen.getByRole('group', { name: 'Agentes em execução' });
+    const heading = document.getElementById('code-workspaces-heading');
+    expect(heading).not.toBeNull();
+    expect(
+      group.compareDocumentPosition(heading as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const workspaces = screen.getByRole('region', { name: 'Workspaces' });
+    expect(workspaces.parentElement?.className).toContain('mt-1.5');
+  });
+
+  it('não mostra a faixa quando nenhum agente está rodando', async () => {
+    seedRunningAgent();
+    useChatStore.setState({ conversations: [agentConversation()] });
+    renderSidebar();
+
+    await waitFor(() => expect(mocks.listActiveTurns).toHaveBeenCalled());
+    expect(screen.queryByRole('group', { name: 'Agentes em execução' })).toBeNull();
+  });
+
+  it('mostra o agente com turno em segundo plano vindo de listActiveTurns', async () => {
+    seedRunningAgent();
+    useChatStore.setState({ conversations: [agentConversation()] });
+    mocks.listActiveTurns.mockResolvedValue([
+      { turnId: 'turn-bg', conversationId: 'conv-agent', startedAt: 1 },
+    ]);
+    renderSidebar();
+
+    expect(
+      await screen.findByRole('button', { name: 'Abrir Atlas (em execução)' }),
+    ).toBeTruthy();
+  });
+
+  it('clicar no ícone abre o agente no layout Agentes', async () => {
+    seedRunningAgent();
+    useChatStore.setState({
+      conversations: [agentConversation()],
+      streamsByConversation: { 'conv-agent': agentStream() },
+    });
+    const openConversation = vi
+      .spyOn(useChatStore.getState(), 'openConversation')
+      .mockResolvedValue(undefined);
+    renderSidebar();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir Atlas (em execução)' }));
+
+    expect(useUiStore.getState().layoutMode).toBe('agent');
+    expect(useUiStore.getState().activeAgentId).toBe('agent-1');
+    expect(useUiStore.getState().activeChannelId).toBeNull();
+    expect(openConversation).toHaveBeenCalledWith('conv-agent');
+    openConversation.mockRestore();
+  });
+
+  it('oculta a faixa quando o layout Agentes está desativado', () => {
+    seedRunningAgent();
+    useChatStore.setState({
+      conversations: [agentConversation()],
+      streamsByConversation: { 'conv-agent': agentStream() },
+    });
+    useUiStore.setState({ enabledLayouts: { chat: true, code: true, agent: false } });
+    renderSidebar();
+
+    expect(screen.queryByRole('group', { name: 'Agentes em execução' })).toBeNull();
+  });
+
+  it('fecha o drawer compacto ao abrir o agente pelo ícone', async () => {
+    window.matchMedia = matchMediaReturning(true);
+    seedRunningAgent();
+    useChatStore.setState({
+      conversations: [agentConversation()],
+      streamsByConversation: { 'conv-agent': agentStream() },
+    });
+    const openConversation = vi
+      .spyOn(useChatStore.getState(), 'openConversation')
+      .mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    renderSidebar(onClose);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir Atlas (em execução)' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    openConversation.mockRestore();
   });
 });

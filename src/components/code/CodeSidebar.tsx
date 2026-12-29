@@ -64,6 +64,7 @@ import {
 } from '@/components/plugins/ui/PluginSidebarTabHost';
 import { pluginIcon } from '@/lib/plugins/icons';
 import { selectConversationStream, useChatStore, useUiStore } from '@/lib/store';
+import { useActiveAgentRuns } from '@/lib/agentActivity';
 import { filterConversationsForLayout } from '@/lib/conversations';
 import type { Conversation, Workspace } from '@/lib/types';
 import { cn, compareConversationPosition, copyText } from '@/lib/utils';
@@ -97,6 +98,7 @@ import {
 } from '@/components/layout/sidebarStyles';
 import { terminalManager } from './terminalManager';
 import { openWorkspaceTerminal } from './terminalOpen';
+import { CodeRunningAgents } from './CodeRunningAgents';
 import { NO_WORKSPACE_KEY, useWorkspaces } from './useWorkspaces';
 
 export interface CodeSidebarProps {
@@ -907,8 +909,11 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
     () => (compactRailEnabled ? codeNav.filter((entry) => entry.source !== 'host') : codeNav),
     [codeNav, compactRailEnabled],
   );
-  /** Nothing sits above the workspaces section without nav/plugin entries. */
-  const hasRowAboveWorkspaces = visibleCodeNav.length > 0;
+  /** The running-agent icons follow the run into the Agents layout, so they need it enabled. */
+  const agentLayoutEnabled = useUiStore((state) => state.enabledLayouts.agent);
+  const activeAgentRuns = useActiveAgentRuns(agentLayoutEnabled);
+  /** Nothing sits above the workspaces section without nav/plugin entries or running agents. */
+  const hasRowAboveWorkspaces = visibleCodeNav.length > 0 || activeAgentRuns.length > 0;
   /** The rail already owns the settings/layout controls, so the footer collapses to plugins. */
   const footerContributions = useSlotContributions('code.sidebar.footer', { layout: 'code' });
   const showSidebarFooter = !compactRailEnabled || footerContributions.length > 0;
@@ -1270,6 +1275,14 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
         <Slot name="sidebar.nav.after" owner={{ layout: 'code' }} />
         <PluginSidebarTabStrip layout="code" appearance="inset" />
         <PluginSidebarTabHost layout="code" appearance="inset" />
+        {activeAgentRuns.length > 0 ? (
+          <CodeRunningAgents
+            runs={activeAgentRuns}
+            onNavigate={() => {
+              if (isCompact) onClose?.();
+            }}
+          />
+        ) : null}
 
         <div
           className={cn(

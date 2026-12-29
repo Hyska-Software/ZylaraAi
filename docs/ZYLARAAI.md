@@ -40,6 +40,7 @@ Crate Rust independente (Axum 0.8 + SQLx/Postgres 17). Ver README para Docker, G
 - **Sem tradução entre protocolos**: um modelo só responde no(s) protocolo(s) declarados em `protocols` (OpenAI → `openai-responses`, Anthropic → `anthropic`, Google → `google`, DeepSeek/Moonshot → `openai-chat`).
 - **Custo real > hold**: o débito é real e pode deixar o saldo levemente negativo (bloqueia novas requisições).
 - **Console do site**: vive no LuminaSite (`/billing`, `/api-keys`, `/usage`) e consome a API com a sessão web do navegador (`cookie HttpOnly` + CORS com credenciais + `x-zylara-csrf` nas mutações); `/oauth/authorize` no site é só uma ponte de compatibilidade para a API.
+- **Console administrativo privado**: `/{locale}/admin` no LuminaSite consome `/v1/admin/*` em `ChatTauri/zylara-api/src/admin/`. O acesso exige K1 (`zyl_adm_…`, hash Argon2id) + K2 (TOTP cifrado com AES-256-GCM), emitidos uma vez pelo CLI `admin bootstrap|rotate` em `src/bin/admin.rs`; a sessão é cookie host-only `__Host-zyl_admin` com idle de 15 min/absoluto de 8 h, CSRF por sessão, lockout e reautenticação para créditos/suspensão/exclusão. O console gerencia usuários, créditos, cotas, modelos/provedores (overrides que o sync não sobrescreve) e auditoria; detalhes em `zylara-api/docs/API.md` §5 e `SECURITY.md`.
 - **VPS/produção**: fora do escopo desta entrega; a imagem Docker de produção está pronta e o README traz as variáveis necessárias.
 
 ## 3. Desenvolvimento
