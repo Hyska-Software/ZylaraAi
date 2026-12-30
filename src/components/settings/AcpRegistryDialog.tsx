@@ -100,7 +100,7 @@ export function AcpRegistryDialog({ open, onOpenChange }: AcpRegistryDialogProps
       }}
     >
       <DialogContent size="lg" className="p-0">
-        <DialogHeader className="gap-1 pr-12">
+        <DialogHeader className="gap-1.5 pr-12">
           <DialogTitle>{t('providers.acp.registry.title')}</DialogTitle>
           <DialogDescription>{t('providers.acp.registry.description')}</DialogDescription>
         </DialogHeader>
@@ -130,35 +130,45 @@ export function AcpRegistryDialog({ open, onOpenChange }: AcpRegistryDialogProps
 
 
         {error ? (
-          <p role="alert" className="mx-6 mt-2 text-xs text-danger">
+          <p
+            role="alert"
+            className="mx-6 mt-2 rounded-2xl bg-danger-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
+          >
             {error}
           </p>
         ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3">
           {filtered.length === 0 ? (
-            <p className="py-6 text-center text-xs text-foreground-muted">
+            <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl bg-surface/60 px-4 py-8 text-center text-[12px] text-foreground-muted ring-1 ring-inset ring-border/60">
               {t('providers.acp.registry.empty', { query })}
-            </p>
+            </div>
           ) : (
             <ul className="space-y-2">
               {filtered.map((agent) => (
                 <li
                   key={agent.id}
-                  className="rounded-xl bg-surface-hover px-3 py-3"
+                  className="ui-card rounded-2xl bg-surface px-3.5 py-3"
                   aria-label={agent.name}
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <ProviderGlyph
-                      providerId={`acp__${agent.id}`}
-                      name={agent.name}
-                      iconSvg={
-                        agent.iconSvg
-                        ?? installedAgents.find((installed) => installed.registryId === agent.id)?.iconSvg
-                      }
-                      size={20}
-                    />
-                    <p className="text-[13px] font-medium text-foreground">{agent.name}</p>
+                    <span
+                      aria-hidden
+                      className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-hover/80 text-foreground"
+                    >
+                      <ProviderGlyph
+                        providerId={`acp__${agent.id}`}
+                        name={agent.name}
+                        iconSvg={
+                          agent.iconSvg
+                          ?? installedAgents.find((installed) => installed.registryId === agent.id)?.iconSvg
+                        }
+                        size={18}
+                      />
+                    </span>
+                    <p className="text-[13px] font-semibold tracking-tight text-foreground">
+                      {agent.name}
+                    </p>
                     <Badge tone="neutral">{agent.version}</Badge>
                     {agent.installed ? (
                       <Badge tone="success">{t('providers.acp.registry.installed')}</Badge>
@@ -282,7 +292,7 @@ export function AcpRegistryDialog({ open, onOpenChange }: AcpRegistryDialogProps
           )}
         </div>
 
-        <DialogFooter className="border-0 px-6 py-3">
+        <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('providers.acp.cancel')}
           </Button>

@@ -6,20 +6,28 @@ import { cn } from '@/lib/utils';
 export function SettingsSection({
   title,
   description,
+  action,
   children,
   className,
 }: {
   title: string;
   description?: string;
+  /** Optional trailing action(s) aligned with the section heading. */
+  action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <section className={cn('flex flex-col gap-2', className)}>
-      <div>
-        <h3 className="text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
-        {description ? (
-          <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">{description}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[13px] font-semibold tracking-tight text-foreground">{title}</h3>
+          {description ? (
+            <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">{description}</p>
+          ) : null}
+        </div>
+        {action ? (
+          <div className="ml-auto flex max-w-full flex-wrap items-center gap-1.5">{action}</div>
         ) : null}
       </div>
       <div className="ui-card rounded-2xl bg-surface px-4 py-2">

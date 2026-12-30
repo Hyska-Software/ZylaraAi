@@ -113,11 +113,11 @@ export function ZylaraAiProviderCard({ onOpenZylaraAi }: ZylaraAiProviderCardPro
           {t('zylaraAi.providerCard.open')}
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => void testConnection()}
           loading={testing}
-          leftIcon={<RefreshCw className="size-3.5" />}
+          leftIcon={<RefreshCw className="size-3.5" strokeWidth={1.75} />}
         >
           {testing ? t('zylaraAi.providerCard.testing') : t('zylaraAi.providerCard.test')}
         </Button>

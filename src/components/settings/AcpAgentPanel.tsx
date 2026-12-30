@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, AlertTriangle, CheckCircle2, LogIn, LogOut, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, LogIn, LogOut, Plug, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAppStore } from '@/lib/store';
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui';
 import { AcpRegistryDialog } from './AcpRegistryDialog';
 import { ProviderGlyph } from './ProviderGlyph';
+import { SettingsSection } from './shared';
 
 export interface AcpAgentPanelProps {
   /** Allows embedding the panel in another settings surface. */
@@ -226,20 +227,15 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
   };
 
   return (
-    <section className="flex flex-col gap-2" aria-label={t('providers.acp.title')} {...(className ? { className } : {})}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="text-[13px] font-semibold tracking-tight text-foreground">
-            {t('providers.acp.title')}
-          </h3>
-          <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
-            {t('providers.acp.description')}
-          </p>
-        </div>
-        <div className="flex gap-1">
+    <SettingsSection
+      title={t('providers.acp.title')}
+      description={t('providers.acp.description')}
+      className={className}
+      action={
+        <>
           <Button
             size="sm"
-            variant="ghost"
+            variant="secondary"
             leftIcon={<Search aria-hidden className="size-3.5" />}
             onClick={() => setRegistryOpen(true)}
           >
@@ -266,45 +262,65 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
           >
             {t('providers.acp.rescan')}
           </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 py-3">
+        <div
+          role="status"
+          className="flex gap-2.5 rounded-2xl bg-warning-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-warning ring-1 ring-inset ring-warning/20"
+        >
+          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+          <p>
+            <span className="font-semibold">{t('providers.acp.experimentalTitle')}</span>{' '}
+            {t('providers.acp.experimentalHint')}
+          </p>
         </div>
-      </div>
 
-      <div
-        role="status"
-        className="flex gap-2.5 rounded-xl bg-warning-soft p-3 text-[11px] leading-relaxed text-warning"
-      >
-        <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <p>
-          <span className="font-semibold">{t('providers.acp.experimentalTitle')}</span>{' '}
-          {t('providers.acp.experimentalHint')}
-        </p>
-      </div>
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-2xl bg-danger-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
+          >
+            {error}
+          </p>
+        ) : null}
 
-      {error ? (
-        <p role="alert" className="text-xs text-danger">
-          {error}
-        </p>
-      ) : null}
-
-      {agents.length === 0 ? (
-        <p className="text-xs leading-relaxed text-foreground-muted">{t('providers.acp.empty')}</p>
-      ) : (
-        <div className="rounded-xl bg-surface">
+        {agents.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-2xl bg-surface/60 px-4 py-8 text-center ring-1 ring-inset ring-border/60">
+            <span
+              aria-hidden
+              className="flex size-10 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted"
+            >
+              <Plug className="size-5" strokeWidth={1.75} />
+            </span>
+            <p className="text-xs leading-relaxed text-foreground-muted">
+              {t('providers.acp.empty')}
+            </p>
+          </div>
+        ) : (
           <ul className="divide-y divide-border">
             {agents.map((agent) => {
               const caps = capabilities[agent.id] ?? capabilitiesFrom(agent);
               const signedIn = agent.authState === 'ready' || agent.authState === 'authenticated';
               const result = tests[agent.id];
               return (
-                <li key={agent.id} className="px-4 py-3">
+                <li key={agent.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <ProviderGlyph
-                      providerId={agent.id}
-                      name={agent.name}
-                      iconSvg={agent.iconSvg}
-                      size={20}
-                    />
-                    <p className="text-[13px] font-medium text-foreground">{agent.name}</p>
+                    <span
+                      aria-hidden
+                      className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-hover/80 text-foreground"
+                    >
+                      <ProviderGlyph
+                        providerId={agent.id}
+                        name={agent.name}
+                        iconSvg={agent.iconSvg}
+                        size={18}
+                      />
+                    </span>
+                    <p className="text-[13px] font-semibold tracking-tight text-foreground">
+                      {agent.name}
+                    </p>
                     <Badge tone="neutral">{agent.version}</Badge>
                     {agent.source === 'detected' ? (
                       <Badge tone="neutral">{t('providers.acp.source.detected')}</Badge>
@@ -349,7 +365,7 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
                               type="password"
                               autoComplete="off"
                               aria-label={t('providers.acp.env.value', { name })}
-                              className="h-7 w-44"
+                              className="h-8 w-44 text-[12px]"
                               value={envDrafts[key] ?? ''}
                               onChange={(event) =>
                                 setEnvDrafts((current) => ({
@@ -518,19 +534,19 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
               );
             })}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
 
       <AcpRegistryDialog open={registryOpen} onOpenChange={setRegistryOpen} />
 
       <Dialog open={customOpen} onOpenChange={setCustomOpen}>
         <DialogContent size="md" className="p-0">
-          <DialogHeader className="gap-1 pr-12">
+          <DialogHeader className="gap-1.5 pr-12">
             <DialogTitle>{t('providers.acp.custom.title')}</DialogTitle>
             <DialogDescription>{t('providers.acp.custom.description')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 px-6 py-2">
-            <p className="rounded-lg bg-warning-soft px-3 py-2 text-[11px] leading-relaxed">
+            <p className="rounded-2xl bg-warning-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-warning ring-1 ring-inset ring-warning/20">
               {t('providers.acp.custom.warning')}
             </p>
             <div className="space-y-1.5">
@@ -585,7 +601,7 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
               </p>
             ) : null}
           </div>
-          <DialogFooter className="border-0 px-6 py-3">
+          <DialogFooter>
             <Button variant="ghost" onClick={() => setCustomOpen(false)}>
               {t('providers.acp.custom.cancel')}
             </Button>
@@ -614,6 +630,6 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

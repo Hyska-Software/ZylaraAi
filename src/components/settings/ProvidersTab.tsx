@@ -5,6 +5,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   AlertTriangle,
+  Boxes,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -17,6 +18,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -205,14 +207,19 @@ function PlanNoticeDialog({ open, onDismiss }: { open: boolean; onDismiss: () =>
       }}
     >
       <DialogContent showClose={false} size="sm" className="p-0">
-        <DialogHeader className="gap-1.5 px-5 pb-0 pt-5">
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles aria-hidden className="size-4 text-accent" />
+        <DialogHeader className="gap-1.5">
+          <DialogTitle className="flex items-center gap-2.5">
+            <span
+              aria-hidden
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent shadow-sm"
+            >
+              <Sparkles className="size-4" strokeWidth={1.75} />
+            </span>
             {t('providers.planNotice.title')}
           </DialogTitle>
           <DialogDescription>{t('providers.planNotice.body')}</DialogDescription>
         </DialogHeader>
-        <DialogFooter className="justify-end border-0 px-5 py-4">
+        <DialogFooter>
           <Button variant="primary" onClick={onDismiss} autoFocus>
             {t('providers.planNotice.dismiss')}
           </Button>
@@ -303,26 +310,34 @@ function ProviderRow({
     : t('providers.connect.title', { name: provider.name });
 
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
-      <ProviderGlyph
-        providerId={provider.id}
-        name={provider.name}
-        icon={provider.icon}
-        iconSvg={provider.iconSvg}
-        size={20}
-        className="mt-0.5"
-      />
+    <li className="flex items-start gap-3 py-3">
+      <span
+        aria-hidden
+        className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-hover/80 text-foreground"
+      >
+        <ProviderGlyph
+          providerId={provider.id}
+          name={provider.name}
+          icon={provider.icon}
+          iconSvg={provider.iconSvg}
+          size={18}
+        />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate text-[13px] font-medium leading-snug text-foreground">
+          <p className="truncate text-[13px] font-semibold leading-snug tracking-tight text-foreground">
             {provider.name}
           </p>
-          {recommended ? <Badge size="sm">{t('providers.list.recommended')}</Badge> : null}
+          {recommended ? (
+            <Badge size="sm" tone="accent">
+              {t('providers.list.recommended')}
+            </Badge>
+          ) : null}
           {originLabel ? <Badge size="sm">{originLabel}</Badge> : null}
         </div>
         <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">{description}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-2 self-center">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 self-center">
         {state.status}
         {extra}
         <Button
@@ -365,10 +380,21 @@ function ProviderConfigDialog({
       }}
     >
       <DialogContent size="md" className="p-0" aria-describedby={undefined}>
-        <DialogHeader className="gap-1 pr-12">
-          <DialogTitle className="flex items-center gap-2">
+        <DialogHeader className="gap-1.5 pr-12">
+          <DialogTitle className="flex items-center gap-2.5">
             {provider ? (
-              <ProviderGlyph providerId={provider.id} name={provider.name} size={18} />
+              <span
+                aria-hidden
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-foreground shadow-sm"
+              >
+                <ProviderGlyph
+                  providerId={provider.id}
+                  name={provider.name}
+                  icon={provider.icon}
+                  iconSvg={provider.iconSvg}
+                  size={18}
+                />
+              </span>
             ) : null}
             {title}
           </DialogTitle>
@@ -406,20 +432,34 @@ function MoreProvidersDialog({
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-1">
           {empty ? (
-            <div className="flex flex-col items-center justify-center gap-1 rounded-xl bg-surface px-4 py-10 text-center">
-              <p className="text-[13px] font-medium text-foreground">
+            <div className="ui-info-card flex flex-col items-center gap-2.5 rounded-2xl bg-surface/80 px-6 py-8 text-center">
+              <span
+                aria-hidden
+                className="flex size-10 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted"
+              >
+                <Boxes className="size-5" strokeWidth={1.75} />
+              </span>
+              <p className="text-[13px] font-semibold tracking-tight text-foreground">
                 {t('providers.more.empty')}
               </p>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <Input
-                type="search"
-                value={query}
-                onChange={(event) => onQueryChange(event.target.value)}
-                placeholder={t('providers.more.searchPlaceholder')}
-                aria-label={t('providers.more.searchPlaceholder')}
-              />
+              <div className="relative">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground-subtle"
+                  strokeWidth={1.75}
+                />
+                <Input
+                  type="search"
+                  className="pl-9"
+                  value={query}
+                  onChange={(event) => onQueryChange(event.target.value)}
+                  placeholder={t('providers.more.searchPlaceholder')}
+                  aria-label={t('providers.more.searchPlaceholder')}
+                />
+              </div>
               {children}
             </div>
           )}
@@ -919,12 +959,15 @@ export function ProvidersTab() {
           {hasKey ? keySourceLabel(key?.source ?? 'none') : t('providers.keyMissing')}
         </Badge>
         {key?.masked ? (
-          <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-foreground-subtle">
+          <code className="rounded-lg bg-surface-hover px-1.5 py-0.5 font-mono text-[11px] text-foreground-muted">
             {key.masked}
           </code>
         ) : null}
         <span className="text-[11px] text-foreground-subtle">
-          env: <code className="font-mono">{provider.authEnv}</code>
+          env:{' '}
+          <code className="rounded-md bg-surface-hover px-1 py-0.5 font-mono text-foreground-muted">
+            {provider.authEnv}
+          </code>
         </span>
       </div>
     );
@@ -986,7 +1029,7 @@ export function ProvidersTab() {
     return (
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         onClick={() => void testConnection(providerId)}
         loading={testingId === providerId}
         leftIcon={<KeyRound className="size-3.5" />}
@@ -1000,11 +1043,13 @@ export function ProvidersTab() {
     const notes = notesOf(provider);
     if (!notes.length) return null;
     return (
-      <ul className="flex flex-col gap-1 border-t border-border pt-3 text-[11px] leading-relaxed text-foreground-subtle">
-        {notes.map((note) => (
-          <li key={note}>• {note}</li>
-        ))}
-      </ul>
+      <div className="rounded-2xl bg-surface/60 px-3.5 py-3 ring-1 ring-inset ring-border/60">
+        <ul className="flex list-disc flex-col gap-1 pl-4 text-[11px] leading-relaxed text-foreground-muted">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      </div>
     );
   };
 
@@ -1033,7 +1078,7 @@ export function ProvidersTab() {
         </div>
 
         {key?.hasKey ? (
-          <div className="rounded-xl bg-surface px-3 py-2.5">
+          <div className="rounded-2xl bg-surface/60 px-3.5 py-3 ring-1 ring-inset ring-border/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
               {renderKeySummary(provider, key)}
             </div>
@@ -1063,30 +1108,32 @@ export function ProvidersTab() {
 
     return (
       <div className="flex flex-col gap-4">
-        <SettingRow
-          vertical
-          label={t('providers.chatgptContext.label')}
-          description={t('providers.chatgptContext.description')}
-        >
-          <Select
-            value={String(settings.openaiPlanContextWindow ?? 'default')}
-            onValueChange={(value) => {
-              void saveSettings({
-                openaiPlanContextWindow:
-                  value === '248000' ? 248_000 : value === '512000' ? 512_000 : null,
-              });
-            }}
+        <div className="rounded-2xl bg-surface/60 px-3.5 py-2 ring-1 ring-inset ring-border/60">
+          <SettingRow
+            vertical
+            label={t('providers.chatgptContext.label')}
+            description={t('providers.chatgptContext.description')}
           >
-            <SelectTrigger aria-label={t('providers.chatgptContext.label')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="default">{t('providers.chatgptContext.default')}</SelectItem>
-              <SelectItem value="248000">{t('providers.chatgptContext.248k')}</SelectItem>
-              <SelectItem value="512000">{t('providers.chatgptContext.512k')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </SettingRow>
+            <Select
+              value={String(settings.openaiPlanContextWindow ?? 'default')}
+              onValueChange={(value) => {
+                void saveSettings({
+                  openaiPlanContextWindow:
+                    value === '248000' ? 248_000 : value === '512000' ? 512_000 : null,
+                });
+              }}
+            >
+              <SelectTrigger aria-label={t('providers.chatgptContext.label')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">{t('providers.chatgptContext.default')}</SelectItem>
+                <SelectItem value="248000">{t('providers.chatgptContext.248k')}</SelectItem>
+                <SelectItem value="512000">{t('providers.chatgptContext.512k')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </SettingRow>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <AccountBadge auth={authStatus} pending={pending} />
@@ -1107,8 +1154,8 @@ export function ProvidersTab() {
         </div>
 
         {pending ? (
-          <div className="rounded-xl bg-surface px-3 py-3">
-            <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+          <div className="rounded-2xl bg-surface/60 px-3.5 py-3 ring-1 ring-inset ring-border/60">
+            <p className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-foreground">
               <Spinner size="sm" label={t('providers.login.pendingSpinner')} />
               {t('providers.login.pendingTitle')}
             </p>
@@ -1150,8 +1197,8 @@ export function ProvidersTab() {
               </Button>
             </div>
             {challenge?.browserOpened === false ? (
-              <div className="mt-2.5 flex gap-2.5 rounded-lg bg-warning-soft px-3 py-2.5 text-[11.5px] leading-relaxed text-warning">
-                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <div className="mt-2.5 flex gap-2.5 rounded-2xl bg-warning-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-warning ring-1 ring-inset ring-warning/20">
+                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{t('providers.login.browserNotOpenedTitle')}</p>
                   <p className="mt-0.5 text-foreground-muted">
@@ -1176,7 +1223,7 @@ export function ProvidersTab() {
             {challenge ? (
               <details className="mt-1.5 text-[11px] text-foreground-subtle">
                 <summary className="cursor-pointer select-none">{t('providers.login.showLink')}</summary>
-                <code className="mt-1 block max-h-24 select-all overflow-auto break-all rounded-md bg-surface-hover px-2 py-1.5 font-mono text-[10.5px] leading-relaxed">
+                <code className="mt-1 block max-h-24 select-all overflow-auto break-all rounded-xl bg-surface-hover px-2.5 py-2 font-mono text-[10.5px] leading-relaxed">
                   {challenge.authUrl}
                 </code>
               </details>
@@ -1185,8 +1232,8 @@ export function ProvidersTab() {
         ) : null}
 
         {!pending && state === 'plan-disabled' ? (
-          <div className="flex gap-2.5 rounded-xl bg-warning-soft px-3 py-2.5 text-[11.5px] leading-relaxed text-warning">
-            <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="flex gap-2.5 rounded-2xl bg-warning-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-warning ring-1 ring-inset ring-warning/20">
+            <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{t('providers.planDisabled.title')}</p>
               <p className="mt-0.5 text-foreground-muted">{t('providers.planDisabled.body')}</p>
@@ -1228,8 +1275,8 @@ export function ProvidersTab() {
         ) : null}
 
         {!pending && state === 'reauth-required' ? (
-          <div className="flex gap-2.5 rounded-xl bg-danger-soft px-3 py-2.5 text-[11.5px] leading-relaxed text-danger">
-            <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="flex gap-2.5 rounded-2xl bg-danger-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20">
+            <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{t('providers.reauth.title')}</p>
               <p className="mt-0.5 text-foreground-muted">
@@ -1268,14 +1315,19 @@ export function ProvidersTab() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
+                size="sm"
                 variant="primary"
                 loading={starting}
                 onClick={() => void beginLogin(provider)}
-                leftIcon={<LogIn className="size-4" />}
+                leftIcon={<LogIn className="size-3.5" />}
               >
                 {t('providers.signedOut.continue')}
               </Button>
-              <Button variant="secondary" onClick={() => setKeyFormOpen((current) => ({ ...current, [provider.id]: !showKeyForm }))}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setKeyFormOpen((current) => ({ ...current, [provider.id]: !showKeyForm }))}
+              >
                 {showKeyForm
                   ? t('providers.planDisabled.hideKey')
                   : t('providers.planDisabled.useKey')}
@@ -1315,7 +1367,7 @@ export function ProvidersTab() {
         ) : null}
 
         {!pending && signedIn ? (
-          <details className="rounded-xl bg-surface px-3 py-2 text-[11px] text-foreground-muted">
+          <details className="rounded-2xl bg-surface/60 px-3.5 py-2.5 text-[11px] text-foreground-muted ring-1 ring-inset ring-border/60">
             <summary className="cursor-pointer select-none font-medium text-foreground">
               {t('providers.accountDetails.summary')}
             </summary>
@@ -1349,7 +1401,7 @@ export function ProvidersTab() {
         ) : null}
 
         {pending ? null : showKeyForm ? (
-          <div className="flex flex-col gap-3 rounded-xl bg-surface px-3 py-3">
+          <div className="flex flex-col gap-3 rounded-2xl bg-surface/60 px-3.5 py-3 ring-1 ring-inset ring-border/60">
             {renderKeySummary(provider, key)}
             {renderKeyForm(provider, key, common('actions.save'))}
           </div>
@@ -1364,22 +1416,22 @@ export function ProvidersTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex gap-2.5 rounded-xl bg-surface px-4 py-3">
-        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-        <p className="text-[11px] leading-relaxed text-foreground-muted">
+      <div className="ui-info-card flex items-start gap-2.5 rounded-2xl bg-surface/80 px-4 py-3">
+        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" strokeWidth={1.75} />
+        <p className="text-[11.5px] leading-relaxed text-foreground-muted">
           <Trans
             ns="settings"
             i18nKey="providers.securityNote"
-            components={{ code: <code className="font-mono" /> }}
+            components={{ code: <code className="font-mono text-foreground" /> }}
           />
         </p>
       </div>
 
       {storeError ? (
-        <div className="flex gap-2.5 rounded-xl bg-danger-soft px-4 py-3">
-          <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
-          <div className="min-w-0 flex-1 text-[11px] leading-relaxed">
-            <p className="font-medium text-foreground">{t('providers.storeErrorTitle')}</p>
+        <div className="ui-info-card flex flex-wrap items-start gap-3 rounded-2xl bg-danger-soft/45 px-4 py-3">
+          <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" strokeWidth={1.75} />
+          <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed">
+            <p className="font-semibold text-foreground">{t('providers.storeErrorTitle')}</p>
             <p className="mt-0.5 text-foreground-muted">{storeError}</p>
           </div>
           <Button size="sm" variant="ghost" onClick={() => setStoreError(null)}>
@@ -1389,16 +1441,16 @@ export function ProvidersTab() {
       ) : null}
 
       {secretsError ? (
-        <div className="flex gap-2.5 rounded-xl bg-danger-soft px-4 py-3">
-          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
-          <div className="min-w-0 flex-1 text-[11px] leading-relaxed">
-            <p className="font-medium text-foreground">{t('providers.secretsErrorTitle')}</p>
+        <div className="ui-info-card flex flex-wrap items-start gap-3 rounded-2xl bg-danger-soft/45 px-4 py-3">
+          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" strokeWidth={1.75} />
+          <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed">
+            <p className="font-semibold text-foreground">{t('providers.secretsErrorTitle')}</p>
             <p className="mt-0.5 text-foreground-muted">
               {t('providers.secretsErrorBody', { error: secretsError })}
             </p>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               className="mt-2"
               onClick={() => void openDataDir()}
               leftIcon={<FolderOpen className="size-3.5" />}
@@ -1409,77 +1461,61 @@ export function ProvidersTab() {
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-[13px] font-semibold tracking-tight text-foreground">
-              {t('providers.catalog.title')}
-            </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
-              {t('providers.catalog.description')}
-            </p>
-          </div>
+      <SettingsSection
+        title={t('providers.catalog.title')}
+        description={t('providers.catalog.description')}
+        action={
           <Button
             size="sm"
-            variant="outline"
-            className="shrink-0"
+            variant="secondary"
             loading={refreshing}
             leftIcon={<RefreshCw aria-hidden className="size-3.5" />}
             onClick={() => void runCatalogRefresh()}
           >
             {t('providers.catalog.refresh')}
           </Button>
-        </div>
-        <div className="rounded-xl bg-surface px-4 py-2">
-          <SettingRow
-            label={t('providers.catalog.auto.label')}
-            description={t('providers.catalog.auto.description')}
-          >
-            <Switch
-              checked={settings.catalogAutoRefresh ?? true}
-              onCheckedChange={(checked) => void saveSettings({ catalogAutoRefresh: checked })}
-              aria-label={t('providers.catalog.auto.aria')}
-            />
-          </SettingRow>
-        </div>
+        }
+      >
+        <SettingRow
+          label={t('providers.catalog.auto.label')}
+          description={t('providers.catalog.auto.description')}
+        >
+          <Switch
+            checked={settings.catalogAutoRefresh ?? true}
+            onCheckedChange={(checked) => void saveSettings({ catalogAutoRefresh: checked })}
+            aria-label={t('providers.catalog.auto.aria')}
+          />
+        </SettingRow>
         {catalogRefreshedAt ? (
-          <p className="px-0.5 text-[11px] text-foreground-subtle">
+          <p className="pb-2 text-[11px] text-foreground-subtle">
             {t('providers.catalog.lastUpdated', {
               date: formatDate(catalogRefreshedAt, { dateStyle: 'medium', timeStyle: 'short' }),
             })}
           </p>
         ) : null}
-      </section>
+      </SettingsSection>
 
-      <section className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold tracking-tight text-foreground">
-          {t('providers.list.popular')}
-        </h3>
-        <div className="rounded-xl bg-surface">
-          <ul className="divide-y divide-border">
-            {popularProviders.map((provider) => (
-              <ProviderRow
-                key={provider.id}
-                provider={provider}
-                description={descriptionOf(provider)}
-                state={rowStateOf(provider)}
-                recommended={provider.id === RECOMMENDED_PROVIDER_ID}
-                onOpen={() => setOpenProviderId(provider.id)}
-              />
-            ))}
-          </ul>
-        </div>
-      </section>
+      <SettingsSection title={t('providers.list.popular')}>
+        <ul className="divide-y divide-border">
+          {popularProviders.map((provider) => (
+            <ProviderRow
+              key={provider.id}
+              provider={provider}
+              description={descriptionOf(provider)}
+              state={rowStateOf(provider)}
+              recommended={provider.id === RECOMMENDED_PROVIDER_ID}
+              onOpen={() => setOpenProviderId(provider.id)}
+            />
+          ))}
+        </ul>
+      </SettingsSection>
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[13px] font-semibold tracking-tight text-foreground">
-            {t('providers.custom.yourProviders')}
-          </h3>
+      <SettingsSection
+        title={t('providers.custom.yourProviders')}
+        action={
           <Button
             size="sm"
-            variant="ghost"
-            className="-mr-2.5"
+            variant="secondary"
             leftIcon={<Plus aria-hidden className="size-3.5" />}
             onClick={() => {
               setEditingCustom(null);
@@ -1488,58 +1524,60 @@ export function ProvidersTab() {
           >
             {t('providers.custom.add')}
           </Button>
-        </div>
+        }
+      >
         {managedProviders.length ? (
-          <div className="rounded-xl bg-surface">
-            <ul className="divide-y divide-border">
-              {managedProviders.map((provider) => (
-                <ProviderRow
-                  key={provider.id}
-                  provider={provider}
-                  description={provider.description || t('providers.custom.description')}
-                  state={rowStateOf(provider)}
-                  recommended={false}
-                  originLabel={
-                    provider.origin === 'plugin'
-                      ? t('providers.custom.originPlugin', {
-                          name: provider.originLabel ?? provider.name,
-                        })
-                      : t('providers.custom.originCustom')
-                  }
-                  extra={
-                    provider.origin === 'custom' ? (
-                      <>
-                        <IconButton
-                          size="sm"
-                          label={t('providers.custom.edit', { name: provider.name })}
-                          onClick={() => {
-                            setEditingCustom(provider);
-                            setProviderDialogOpen(true);
-                          }}
-                        >
-                          <Pencil aria-hidden className="size-3.5" />
-                        </IconButton>
-                        <IconButton
-                          size="sm"
-                          label={t('providers.custom.remove', { name: provider.name })}
-                          onClick={() => setPendingDelete(provider)}
-                        >
-                          <Trash2 aria-hidden className="size-3.5" />
-                        </IconButton>
-                      </>
-                    ) : null
-                  }
-                  onOpen={() => setOpenProviderId(provider.id)}
-                />
-              ))}
-            </ul>
-          </div>
+          <ul className="divide-y divide-border">
+            {managedProviders.map((provider) => (
+              <ProviderRow
+                key={provider.id}
+                provider={provider}
+                description={provider.description || t('providers.custom.description')}
+                state={rowStateOf(provider)}
+                recommended={false}
+                originLabel={
+                  provider.origin === 'plugin'
+                    ? t('providers.custom.originPlugin', {
+                        name: provider.originLabel ?? provider.name,
+                      })
+                    : t('providers.custom.originCustom')
+                }
+                extra={
+                  provider.origin === 'custom' ? (
+                    <>
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        label={t('providers.custom.edit', { name: provider.name })}
+                        onClick={() => {
+                          setEditingCustom(provider);
+                          setProviderDialogOpen(true);
+                        }}
+                      >
+                        <Pencil aria-hidden className="size-3.5" />
+                      </IconButton>
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        label={t('providers.custom.remove', { name: provider.name })}
+                        className="hover:text-danger"
+                        onClick={() => setPendingDelete(provider)}
+                      >
+                        <Trash2 aria-hidden className="size-3.5" />
+                      </IconButton>
+                    </>
+                  ) : null
+                }
+                onOpen={() => setOpenProviderId(provider.id)}
+              />
+            ))}
+          </ul>
         ) : (
-          <p className="text-xs leading-relaxed text-foreground-muted">
+          <p className="py-3 text-xs leading-relaxed text-foreground-muted">
             {t('providers.custom.empty')}
           </p>
         )}
-      </section>
+      </SettingsSection>
 
       {acpEnabled ? <AcpAgentPanel /> : null}
 
@@ -1598,6 +1636,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={30}
               max={600}
               value={resilience.headersTimeout}
@@ -1626,6 +1665,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={30}
               max={900}
               value={resilience.firstEventTimeout}
@@ -1654,6 +1694,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={15}
               max={600}
               value={resilience.idleTimeout}
@@ -1682,6 +1723,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={0}
               max={7200}
               value={resilience.totalTimeout}
@@ -1710,6 +1752,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={0}
               max={8}
               value={resilience.maxRetries}
@@ -1738,6 +1781,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={100}
               max={5_000}
               step={100}
@@ -1767,6 +1811,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={500}
               max={60_000}
               step={500}
@@ -1796,6 +1841,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={0}
               max={600_000}
               step={1_000}
@@ -1825,6 +1871,7 @@ export function ProvidersTab() {
           >
             <Input
               type="number"
+              className="max-w-44"
               min={1_000}
               max={600_000}
               step={1_000}
@@ -1892,16 +1939,24 @@ export function ProvidersTab() {
         onQueryChange={setMoreQuery}
       >
         {otherGroups.length === 0 ? (
-          <p className="rounded-xl bg-surface px-4 py-8 text-center text-[13px] text-foreground-muted">
-            {t('providers.more.noResults', { query: moreQuery.trim() })}
-          </p>
+          <div className="ui-info-card flex flex-col items-center gap-2 rounded-2xl bg-surface/80 px-6 py-8 text-center">
+            <span
+              aria-hidden
+              className="flex size-10 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted"
+            >
+              <Search className="size-5" strokeWidth={1.75} />
+            </span>
+            <p className="text-[13px] font-semibold tracking-tight text-foreground">
+              {t('providers.more.noResults', { query: moreQuery.trim() })}
+            </p>
+          </div>
         ) : (
           otherGroups.map((group) => (
             <section key={group.category} aria-label={t(`providers.category.${group.category}`)}>
               <h4 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
                 {t(`providers.category.${group.category}`)}
               </h4>
-              <ul className="divide-y divide-border rounded-xl bg-surface">
+              <ul className="ui-card divide-y divide-border overflow-hidden rounded-2xl bg-surface px-4 py-2">
                 {group.providers.map((provider) => (
                   <ProviderRow
                     key={provider.id}

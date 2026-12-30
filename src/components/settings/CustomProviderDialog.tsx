@@ -211,7 +211,7 @@ export function CustomProviderDialog({ open, onOpenChange, provider }: CustomPro
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg" className="p-0">
-        <DialogHeader className="gap-1 pr-12">
+        <DialogHeader className="gap-1.5 pr-12">
           <DialogTitle>
             {provider ? t('providers.custom.editTitle', { name: provider.name }) : t('providers.custom.title')}
           </DialogTitle>
@@ -313,9 +313,9 @@ export function CustomProviderDialog({ open, onOpenChange, provider }: CustomPro
                 {t('providers.custom.addModel')}
               </Button>
             </div>
-            <div className="divide-y divide-border overflow-hidden rounded-xl bg-surface">
+            <div className="divide-y divide-border overflow-hidden rounded-2xl bg-surface/60 ring-1 ring-inset ring-border/60">
               {models.map((row, index) => (
-                <div key={index} className="space-y-2.5 px-3 py-3">
+                <div key={index} className="space-y-2.5 px-3.5 py-3">
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                     <Input
                       id={`custom-provider-model-${index}-id`}
@@ -337,6 +337,7 @@ export function CustomProviderDialog({ open, onOpenChange, provider }: CustomPro
                     <div className="flex items-center justify-end">
                       <IconButton
                         size="sm"
+                        variant="ghost"
                         label={t('providers.custom.removeModel')}
                         className="hover:text-danger"
                         disabled={models.length === 1 && !row.id.trim() && !row.name.trim()}
@@ -363,16 +364,16 @@ export function CustomProviderDialog({ open, onOpenChange, provider }: CustomPro
             </div>
           </div>
 
-          <div className="rounded-xl bg-surface">
+          <div className="rounded-2xl bg-surface/60 ring-1 ring-inset ring-border/60">
             <button
               type="button"
               aria-expanded={advancedOpen}
               aria-controls="custom-provider-advanced"
               onClick={() => setAdvancedOpen((value) => !value)}
               className={cn(
-                'ui-btn-capsule-hover flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left',
+                'ui-btn-capsule-hover flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                advancedOpen ? 'rounded-t-xl' : 'rounded-xl',
+                advancedOpen ? 'rounded-t-2xl' : 'rounded-2xl',
               )}
               data-no-scale="true"
             >
@@ -391,7 +392,7 @@ export function CustomProviderDialog({ open, onOpenChange, provider }: CustomPro
             {advancedOpen ? (
               <div
                 id="custom-provider-advanced"
-                className="grid gap-3 border-t border-border px-3 py-3 sm:grid-cols-2"
+                className="grid gap-3 border-t border-border px-3.5 py-3.5 sm:grid-cols-2"
               >
                 <div className="space-y-1.5">
                   <Label htmlFor="custom-provider-auth-header">
@@ -432,7 +433,7 @@ export function CustomProviderDialog({ open, onOpenChange, provider }: CustomPro
           {error ? (
             <p
               role="alert"
-              className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] leading-relaxed text-danger"
+              className="rounded-2xl bg-danger-soft/55 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
             >
               {error}
             </p>
