@@ -53,8 +53,12 @@ import {
   IconButton,
   Input,
   Label,
-  NativeSelect,
   SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Switch,
   Tabs,
   TabsContent,
@@ -1055,18 +1059,27 @@ function MergeBox({
       </div>
       {open ? (
         <div className="flex flex-col gap-3 border-t border-border/60 px-3.5 py-3">
-          <Label className="flex flex-col gap-1.5 text-[11px] font-medium text-foreground-muted">
-            {t('code:github.pr.merge.method')}
-            <NativeSelect
-              value={method}
-              aria-label={t('code:github.pr.merge.method')}
-              onChange={(event) => onMethod(event.target.value as GitHubMergeMethod)}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label
+              htmlFor="github-pr-merge-method"
+              className="text-[11px] font-medium text-foreground-muted"
             >
-              <option value="merge">{t('code:github.pr.merge.merge')}</option>
-              <option value="squash">{t('code:github.pr.merge.squash')}</option>
-              <option value="rebase">{t('code:github.pr.merge.rebase')}</option>
-            </NativeSelect>
-          </Label>
+              {t('code:github.pr.merge.method')}
+            </Label>
+            <Select
+              value={method}
+              onValueChange={(value) => onMethod(value as GitHubMergeMethod)}
+            >
+              <SelectTrigger id="github-pr-merge-method" size="sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="merge">{t('code:github.pr.merge.merge')}</SelectItem>
+                <SelectItem value="squash">{t('code:github.pr.merge.squash')}</SelectItem>
+                <SelectItem value="rebase">{t('code:github.pr.merge.rebase')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Input
             value={title}
             placeholder={t('code:github.pr.merge.commitTitle')}
@@ -1139,22 +1152,28 @@ function EditPullRequestDialog({
               onChange={(event) => setTitle(event.target.value)}
             />
           </Label>
-          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
-            {t('code:github.newPr.base')}
-            <NativeSelect
-              value={base}
-              aria-label={t('code:github.newPr.base')}
-              onChange={(event) => setBase(event.target.value)}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label
+              htmlFor="github-pr-edit-base"
+              className="text-[12px] font-medium text-foreground-muted"
             >
-              {[detail.summary.baseRef, ...branches.filter((branch) => branch !== detail.summary.baseRef)]
-                .filter(Boolean)
-                .map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
-                  </option>
-                ))}
-            </NativeSelect>
-          </Label>
+              {t('code:github.newPr.base')}
+            </Label>
+            <Select value={base} onValueChange={(value) => setBase(value)}>
+              <SelectTrigger id="github-pr-edit-base">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[detail.summary.baseRef, ...branches.filter((branch) => branch !== detail.summary.baseRef)]
+                  .filter(Boolean)
+                  .map((branch) => (
+                    <SelectItem key={branch} value={branch}>
+                      {branch}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
           <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newPr.body')}
             <Textarea

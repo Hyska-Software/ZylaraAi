@@ -17,7 +17,17 @@ import { toast } from 'sonner';
 
 import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentEmptyState, AgentIconTile, AgentSkeleton } from './AgentSurfaces';
-import { Button, IconButton, Input, NativeSelect, Textarea } from '@/components/ui';
+import {
+  Button,
+  IconButton,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from '@/components/ui';
 import { api } from '@/lib/api';
 import type { AgentMemory, AgentMemoryKind, AgentSharedMemory } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -297,18 +307,25 @@ export function AgentMemoryPanel({
 
             <div className="space-y-2 rounded-xl bg-surface p-3">
               <div className="flex flex-col gap-2 @min-[24rem]:flex-row @min-[24rem]:items-center">
-                <NativeSelect
+                <Select
                   value={draftKind}
-                  aria-label={t('memory.kindAria')}
-                  className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:w-36"
-                  onChange={(event) => setDraftKind(event.target.value as AgentMemoryKind)}
+                  onValueChange={(value) => setDraftKind(value as AgentMemoryKind)}
                 >
-                  {KIND_OPTIONS.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {kindLabel(kind, t)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger
+                    size="sm"
+                    aria-label={t('memory.kindAria')}
+                    className="w-full min-w-0 @min-[24rem]:w-36"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {KIND_OPTIONS.map((kind) => (
+                      <SelectItem key={kind} value={kind}>
+                        {kindLabel(kind, t)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Button
                   size="sm"
                   className="w-full @min-[24rem]:ml-auto @min-[24rem]:w-auto"
@@ -345,19 +362,26 @@ export function AgentMemoryPanel({
                 className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:flex-1"
                 onChange={(event) => setSearch(event.target.value)}
               />
-              <NativeSelect
+              <Select
                 value={kindFilter}
-                aria-label={t('memory.filterKindAria')}
-                className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:w-28"
-                onChange={(event) => setKindFilter(event.target.value as AgentMemoryKind | 'all')}
+                onValueChange={(value) => setKindFilter(value as AgentMemoryKind | 'all')}
               >
-                <option value="all">{t('memory.filterAll')}</option>
-                {KIND_OPTIONS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kindLabel(kind, t)}
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger
+                  size="sm"
+                  aria-label={t('memory.filterKindAria')}
+                  className="w-full min-w-0 @min-[24rem]:w-28"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('memory.filterAll')}</SelectItem>
+                  {KIND_OPTIONS.map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {kindLabel(kind, t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {loading ? (
@@ -593,18 +617,25 @@ export function AgentMemoryPanel({
               }}
             />
             <div className="mt-2 flex flex-col gap-2 @min-[24rem]:flex-row @min-[24rem]:items-center">
-              <NativeSelect
+              <Select
                 value={draftKind}
-                aria-label={t('memory.kindAria')}
-                className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:w-36"
-                onChange={(event) => setDraftKind(event.target.value as AgentMemoryKind)}
+                onValueChange={(value) => setDraftKind(value as AgentMemoryKind)}
               >
-                {KIND_OPTIONS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kindLabel(kind, t)}
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger
+                  size="sm"
+                  aria-label={t('memory.kindAria')}
+                  className="w-full min-w-0 @min-[24rem]:w-36"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {KIND_OPTIONS.map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {kindLabel(kind, t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 size="sm"
                 className="w-full @min-[24rem]:ml-auto @min-[24rem]:w-auto"
@@ -635,19 +666,26 @@ export function AgentMemoryPanel({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-            <NativeSelect
+            <Select
               value={kindFilter}
-              aria-label={t('memory.filterKindAria')}
-              className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:w-28"
-              onChange={(event) => setKindFilter(event.target.value as AgentMemoryKind | 'all')}
+              onValueChange={(value) => setKindFilter(value as AgentMemoryKind | 'all')}
             >
-              <option value="all">{t('memory.filterAll')}</option>
-              {KIND_OPTIONS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kindLabel(kind, t)}
-                </option>
-              ))}
-            </NativeSelect>
+              <SelectTrigger
+                size="sm"
+                aria-label={t('memory.filterKindAria')}
+                className="w-full min-w-0 @min-[24rem]:w-28"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('memory.filterAll')}</SelectItem>
+                {KIND_OPTIONS.map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {kindLabel(kind, t)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {loading ? (

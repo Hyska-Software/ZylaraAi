@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({
   listAgentMemories: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('sonner', () => ({
 }));
 
 import { AgentMemoryPanel } from './AgentMemoryPanel';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 
 const memory = {
   id: 'm1',
@@ -119,9 +121,11 @@ describe('AgentMemoryPanel', () => {
     expect(screen.getByText('Trabalha com Rust.')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Buscar memórias'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Filtrar por tipo de memória'), {
-      target: { value: 'preference' },
-    });
+    await chooseSelectOption(
+      userEvent.setup(),
+      screen.getByRole('combobox', { name: 'Filtrar por tipo de memória' }),
+      'Preferência',
+    );
     expect(screen.getByText('Prefere respostas curtas.')).toBeTruthy();
     expect(screen.queryByText('Trabalha com Rust.')).toBeNull();
   });

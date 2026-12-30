@@ -19,6 +19,7 @@ import { useGitHubStore } from '@/lib/store';
 import { useUiStore } from '@/lib/store';
 import type { GitHubPullRequestSummary } from '@/lib/types';
 import { GitHubPullRequestsView } from './GitHubPullRequestsView';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 
 function pullRequest(overrides: Partial<GitHubPullRequestSummary> = {}): GitHubPullRequestSummary {
   return {
@@ -144,7 +145,11 @@ describe('GitHubPullRequestsView', () => {
     render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
 
     await screen.findByText('Add GitHub tabs');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Ordenar' }), 'comments');
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Ordenar' }),
+      'Mais comentados',
+    );
 
     await waitFor(() =>
       expect(mocks.githubListPullRequests).toHaveBeenLastCalledWith(
@@ -159,8 +164,7 @@ describe('GitHubPullRequestsView', () => {
     render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
 
     await screen.findByText('Add GitHub tabs');
-    await screen.findByRole('option', { name: 'bug' });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Label' }), 'bug');
+    await chooseSelectOption(user, screen.getByRole('combobox', { name: 'Label' }), 'bug');
 
     await waitFor(() =>
       expect(mocks.githubListPullRequests).toHaveBeenLastCalledWith(

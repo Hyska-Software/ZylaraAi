@@ -62,7 +62,11 @@ import {
   Button,
   Input,
   Label,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Switch,
   Tabs,
   TabsContent,
@@ -714,11 +718,9 @@ export function AgentEditorPage() {
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="agent-department">{t('editor.department')}</Label>
-                        <NativeSelect
-                          id="agent-department"
+                        <Select
                           value={creatingDepartment ? CREATE_DEPARTMENT_VALUE : form.department}
-                          onChange={(event) => {
-                            const value = event.target.value;
+                          onValueChange={(value) => {
                             setError(null);
                             if (value === CREATE_DEPARTMENT_VALUE) {
                               setCreatingDepartment(true);
@@ -730,15 +732,20 @@ export function AgentEditorPage() {
                             set('department', value);
                           }}
                         >
-                          {departmentOptions.map((department) => (
-                            <option key={department} value={department}>
-                              {department}
-                            </option>
-                          ))}
-                          <option value={CREATE_DEPARTMENT_VALUE}>
-                            {t('editor.departmentCreate')}
-                          </option>
-                        </NativeSelect>
+                          <SelectTrigger id="agent-department">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {departmentOptions.map((department) => (
+                              <SelectItem key={department} value={department}>
+                                {department}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value={CREATE_DEPARTMENT_VALUE}>
+                              {t('editor.departmentCreate')}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
                         {creatingDepartment ? (
                           <div className="agent-reveal space-y-1.5 pt-1">
                             <Label htmlFor="agent-department-new">
@@ -785,58 +792,64 @@ export function AgentEditorPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="agent-provider">{t('editor.provider')}</Label>
-                      <NativeSelect
-                        id="agent-provider"
+                      <Select
                         value={form.providerId}
-                        onChange={(event) => {
-                          const next = providers.find((entry) => entry.id === event.target.value);
+                        onValueChange={(value) => {
+                          const next = providers.find((entry) => entry.id === value);
                           const nextModel = next?.models.find(
                             (entry) => entry.id === next.defaultModelId,
                           );
                           setForm((current) => ({
                             ...current,
-                            providerId: event.target.value,
+                            providerId: value,
                             modelId: next?.defaultModelId ?? '',
                             reasoning: reasoningForModel(nextModel, current.reasoning),
                           }));
                         }}
                       >
-                        {providers.map((entry) => (
-                          <option key={entry.id} value={entry.id}>
-                            {entry.name}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        <SelectTrigger id="agent-provider">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {providers.map((entry) => (
+                            <SelectItem key={entry.id} value={entry.id}>
+                              {entry.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="agent-model">{t('editor.model')}</Label>
-                      <NativeSelect
-                        id="agent-model"
+                      <Select
                         value={form.modelId}
-                        onChange={(event) => {
-                          const nextModel = provider?.models.find(
-                            (entry) => entry.id === event.target.value,
-                          );
+                        onValueChange={(value) => {
+                          const nextModel = provider?.models.find((entry) => entry.id === value);
                           setForm((current) => ({
                             ...current,
-                            modelId: event.target.value,
+                            modelId: value,
                             reasoning: reasoningForModel(nextModel, current.reasoning),
                           }));
                         }}
                       >
-                        {provider &&
-                        form.modelId &&
-                        !provider.models.some((entry) => entry.id === form.modelId) ? (
-                          <option value={form.modelId}>
-                            {t('editor.modelUnavailable', { model: form.modelId })}
-                          </option>
-                        ) : null}
-                        {(provider?.models ?? []).map((entry) => (
-                          <option key={entry.id} value={entry.id}>
-                            {entry.name}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        <SelectTrigger id="agent-model">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {provider &&
+                          form.modelId &&
+                          !provider.models.some((entry) => entry.id === form.modelId) ? (
+                            <SelectItem value={form.modelId}>
+                              {t('editor.modelUnavailable', { model: form.modelId })}
+                            </SelectItem>
+                          ) : null}
+                          {(provider?.models ?? []).map((entry) => (
+                            <SelectItem key={entry.id} value={entry.id}>
+                              {entry.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                   <div className="border-t border-border/60 pt-4">
@@ -859,11 +872,9 @@ export function AgentEditorPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="agent-fallback-provider">{t('editor.fallback.provider')}</Label>
-                    <NativeSelect
-                      id="agent-fallback-provider"
+                    <Select
                       value={form.fallbackProviderId}
-                      onChange={(event) => {
-                        const value = event.target.value;
+                      onValueChange={(value) => {
                         const next = providers.find((entry) => entry.id === value);
                         const nextModel =
                           next?.models.find((entry) => entry.id === next.defaultModelId) ??
@@ -875,29 +886,40 @@ export function AgentEditorPage() {
                         }));
                       }}
                     >
-                      <option value="">{t('editor.fallback.none')}</option>
-                      {providers.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                      <SelectTrigger id="agent-fallback-provider">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">{t('editor.fallback.none')}</SelectItem>
+                        {providers.map((entry) => (
+                          <SelectItem key={entry.id} value={entry.id}>
+                            {entry.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="agent-fallback-model">{t('editor.fallback.model')}</Label>
-                    <NativeSelect
-                      id="agent-fallback-model"
+                    <Select
                       value={form.fallbackModelId}
+                      onValueChange={(value) => set('fallbackModelId', value)}
                       disabled={!form.fallbackProviderId}
-                      onChange={(event) => set('fallbackModelId', event.target.value)}
                     >
-                      {!form.fallbackProviderId ? <option value="">—</option> : null}
-                      {(backupProvider?.models ?? []).map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                      <SelectTrigger id="agent-fallback-model">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {!form.fallbackProviderId ? (
+                          <SelectItem value="">—</SelectItem>
+                        ) : null}
+                        {(backupProvider?.models ?? []).map((entry) => (
+                          <SelectItem key={entry.id} value={entry.id}>
+                            {entry.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </AgentSection>
@@ -917,21 +939,25 @@ export function AgentEditorPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="agent-workspace">{t('editor.workspace.folder')}</Label>
-                      <NativeSelect
-                        id="agent-workspace"
+                      <Select
                         value={form.workspaceId}
+                        onValueChange={(value) => set('workspaceId', value)}
                         disabled={workspacesLoading}
-                        onChange={(event) => set('workspaceId', event.target.value)}
                       >
-                        <option value="">{t('editor.workspace.internal')}</option>
-                        {workspaces.map((workspace) => (
-                          <option key={workspace.id} value={workspace.id}>
-                            {workspace.trusted
-                              ? workspace.name
-                              : t('editor.workspace.untrusted', { name: workspace.name })}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        <SelectTrigger id="agent-workspace">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">{t('editor.workspace.internal')}</SelectItem>
+                          {workspaces.map((workspace) => (
+                            <SelectItem key={workspace.id} value={workspace.id}>
+                              {workspace.trusted
+                                ? workspace.name
+                                : t('editor.workspace.untrusted', { name: workspace.name })}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <AgentWorkspacePicker
                         onSelected={(workspace) => {
                           setWorkspaces((current) => [
@@ -944,37 +970,49 @@ export function AgentEditorPage() {
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="agent-permission">{t('editor.permissionsLabel')}</Label>
-                      <NativeSelect
-                        id="agent-permission"
+                      <Select
                         value={form.permissionMode}
-                        onChange={(event) =>
-                          set('permissionMode', event.target.value as PermissionMode)
-                        }
+                        onValueChange={(value) => set('permissionMode', value as PermissionMode)}
                       >
-                        <option value="read_only">{t('editor.permissions.readOnly')}</option>
-                        <option value="review">{t('editor.permissions.review')}</option>
-                        <option value="edit">{t('editor.permissions.edit')}</option>
-                        <option value="autonomous">{t('editor.permissions.autonomous')}</option>
-                      </NativeSelect>
+                        <SelectTrigger id="agent-permission">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="read_only">{t('editor.permissions.readOnly')}</SelectItem>
+                          <SelectItem value="review">{t('editor.permissions.review')}</SelectItem>
+                          <SelectItem value="edit">{t('editor.permissions.edit')}</SelectItem>
+                          <SelectItem value="autonomous">
+                            {t('editor.permissions.autonomous')}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                   <div className="space-y-1.5 border-t border-border/60 pt-4">
                     <Label htmlFor="agent-computer-environment">
                       {t('editor.environmentLabel')}
                     </Label>
-                    <NativeSelect
-                      id="agent-computer-environment"
+                    <Select
                       value={form.computerEnvironment}
-                      onChange={(event) =>
-                        set('computerEnvironment', event.target.value as ComputerEnvironment)
+                      onValueChange={(value) =>
+                        set('computerEnvironment', value as ComputerEnvironment)
                       }
                     >
-                      <option value="auto">{t('editor.environment.auto')}</option>
-                      <option value="private_desktop">{t('editor.environment.privateDesktop')}</option>
-                      <option value="this_computer">{t('editor.environment.thisComputer')}</option>
-                      <option value="browser">{t('editor.environment.browser')}</option>
-                      <option value="off">{t('editor.environment.off')}</option>
-                    </NativeSelect>
+                      <SelectTrigger id="agent-computer-environment">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">{t('editor.environment.auto')}</SelectItem>
+                        <SelectItem value="private_desktop">
+                          {t('editor.environment.privateDesktop')}
+                        </SelectItem>
+                        <SelectItem value="this_computer">
+                          {t('editor.environment.thisComputer')}
+                        </SelectItem>
+                        <SelectItem value="browser">{t('editor.environment.browser')}</SelectItem>
+                        <SelectItem value="off">{t('editor.environment.off')}</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <p className="text-[11px] text-foreground-subtle">
                       {t('editor.environmentNote')}
                     </p>

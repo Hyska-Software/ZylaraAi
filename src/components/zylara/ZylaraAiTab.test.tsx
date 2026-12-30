@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type {
   ModelInfo,
   ProviderInfo,
@@ -68,6 +69,7 @@ vi.mock('sonner', () => ({
 
 // Imported after the mocks above.
 import { ZylaraAiTab } from '@/components/zylara/ZylaraAiTab';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 import { i18n, setLanguage } from '@/lib/i18n';
 import { useAppStore } from '@/lib/store/appStore';
 import { useZylaraAiStore } from '@/lib/store/zylaraAiStore';
@@ -696,12 +698,13 @@ describe('ZylaraAiTab', () => {
     await waitFor(() => expect(mocks.usage).toHaveBeenCalled());
     await screen.findAllByText('0.0002');
 
-    fireEvent.change(screen.getByLabelText('Upstream provider'), {
-      target: { value: 'openai' },
-    });
-    fireEvent.change(screen.getByLabelText('Status'), {
-      target: { value: 'completed' },
-    });
+    const user = userEvent.setup();
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Upstream provider' }),
+      'OpenAI',
+    );
+    await chooseSelectOption(user, screen.getByRole('combobox', { name: 'Status' }), 'Completed');
 
     await waitFor(() =>
       expect(mocks.usage).toHaveBeenLastCalledWith(

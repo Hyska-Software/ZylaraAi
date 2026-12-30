@@ -12,7 +12,20 @@ import type {
 import { AUTONOMOUS_MODE_WARNING_KEY } from '@/lib/permissionModes';
 import { useAppStore, useUiStore } from '@/lib/store';
 import { cn, copyText } from '@/lib/utils';
-import { Badge, Button, IconButton, Input, NativeSelect, Slider, Spinner, Switch } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  IconButton,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Slider,
+  Spinner,
+  Switch,
+} from '@/components/ui';
 import { countSkillsByOrigin, localizedSkillMeta, skillSourceMeta } from '@/components/skills/sources';
 import {
   SettingRow,
@@ -218,35 +231,43 @@ export function ToolsTab() {
           label={t('tools.cache.anthropicTtl.label')}
           description={t('tools.cache.anthropicTtl.description')}
         >
-          <NativeSelect
+          <Select
             value={cacheSettings.anthropicTtl}
-            onChange={(event) =>
-              saveCacheSettings({ anthropicTtl: event.target.value === '5m' ? '5m' : '1h' })
+            onValueChange={(value) =>
+              saveCacheSettings({ anthropicTtl: value === '5m' ? '5m' : '1h' })
             }
-            aria-label={t('tools.cache.anthropicTtl.aria')}
           >
-            <option value="1h">{t('tools.cache.anthropicTtl.oneHour')}</option>
-            <option value="5m">{t('tools.cache.anthropicTtl.fiveMinutes')}</option>
-          </NativeSelect>
+            <SelectTrigger aria-label={t('tools.cache.anthropicTtl.aria')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1h">{t('tools.cache.anthropicTtl.oneHour')}</SelectItem>
+              <SelectItem value="5m">{t('tools.cache.anthropicTtl.fiveMinutes')}</SelectItem>
+            </SelectContent>
+          </Select>
         </SettingRow>
 
         <SettingRow
           label={t('tools.cache.openaiRetention.label')}
           description={t('tools.cache.openaiRetention.description')}
         >
-          <NativeSelect
+          <Select
             value={cacheSettings.openaiRetention ?? 'auto'}
-            onChange={(event) =>
+            onValueChange={(value) =>
               saveCacheSettings({
-                openaiRetention: event.target.value === 'auto' ? null : event.target.value,
+                openaiRetention: value === 'auto' ? null : value,
               })
             }
-            aria-label={t('tools.cache.openaiRetention.aria')}
           >
-            <option value="auto">{t('tools.cache.openaiRetention.auto')}</option>
-            <option value="in_memory">{t('tools.cache.openaiRetention.memory')}</option>
-            <option value="24h">{t('tools.cache.openaiRetention.day')}</option>
-          </NativeSelect>
+            <SelectTrigger aria-label={t('tools.cache.openaiRetention.aria')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">{t('tools.cache.openaiRetention.auto')}</SelectItem>
+              <SelectItem value="in_memory">{t('tools.cache.openaiRetention.memory')}</SelectItem>
+              <SelectItem value="24h">{t('tools.cache.openaiRetention.day')}</SelectItem>
+            </SelectContent>
+          </Select>
         </SettingRow>
       </SettingsSection>
 
@@ -311,18 +332,22 @@ export function ToolsTab() {
           label={t('tools.sandbox.environment.label')}
           description={t('tools.sandbox.environment.description')}
         >
-          <NativeSelect
+          <Select
             value={executionEnvironment}
-            aria-label={t('tools.sandbox.environment.aria')}
-            onChange={(event) =>
+            onValueChange={(value) =>
               void saveSettings({
-                executionEnvironment: event.target.value === 'docker' ? 'docker' : 'local',
+                executionEnvironment: value === 'docker' ? 'docker' : 'local',
               })
             }
           >
-            <option value="local">{t('tools.sandbox.environment.local')}</option>
-            <option value="docker">{t('tools.sandbox.environment.docker')}</option>
-          </NativeSelect>
+            <SelectTrigger aria-label={t('tools.sandbox.environment.aria')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="local">{t('tools.sandbox.environment.local')}</SelectItem>
+              <SelectItem value="docker">{t('tools.sandbox.environment.docker')}</SelectItem>
+            </SelectContent>
+          </Select>
         </SettingRow>
 
         {executionEnvironment === 'docker' ? (
@@ -503,22 +528,24 @@ export function ToolsTab() {
           label={t('tools.codeSessions.permission.label')}
           description={t('tools.codeSessions.permission.description')}
         >
-          <NativeSelect
+          <Select
             value={codeDefaultPermissionMode}
-            onChange={(event) => {
-              const mode = permissionOptions.find(
-                (option) => option.value === event.target.value,
-              )?.value;
+            onValueChange={(value) => {
+              const mode = permissionOptions.find((option) => option.value === value)?.value;
               if (mode) void saveSettings({ codeDefaultPermissionMode: mode });
             }}
-            aria-label={t('tools.codeSessions.permission.aria')}
           >
-            {permissionOptions.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger aria-label={t('tools.codeSessions.permission.aria')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {permissionOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingRow>
 
         {codeDefaultPermissionMode === 'autonomous' ? (

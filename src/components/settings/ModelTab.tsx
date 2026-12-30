@@ -16,7 +16,15 @@ import {
   COMPACT_THRESHOLD_MAX_PERCENT,
   COMPACT_THRESHOLD_MIN_PERCENT,
 } from '@/lib/compactionSettings';
-import { Badge, NativeSelect, Slider } from '@/components/ui';
+import {
+  Badge,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Slider,
+} from '@/components/ui';
 import { CapabilityBadges } from '@/components/models';
 import { ThinkingSelector } from '@/components/models/ThinkingSelector';
 import { SettingRow, SettingsBlock, SettingsSection } from './shared';
@@ -140,33 +148,39 @@ export function ModelTab() {
           label={t('model.provider.label')}
           description={t('model.provider.description')}
         >
-          <NativeSelect
+          <Select
             value={activeProvider?.id ?? ''}
-            onChange={(event) => handleProviderChange(event.target.value)}
-            aria-label={t('model.provider.aria')}
-            wrapperClassName="w-[220px]"
+            onValueChange={(value) => handleProviderChange(value)}
           >
-            {providerList.map((provider) => (
-              <option key={provider.id} value={provider.id}>
-                {provider.name}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger aria-label={t('model.provider.aria')} className="w-[220px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {providerList.map((provider) => (
+                <SelectItem key={provider.id} value={provider.id}>
+                  {provider.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingRow>
 
         <SettingRow label={t('model.model.label')} description={t('model.model.description')}>
-          <NativeSelect
+          <Select
             value={resolvedModelId}
-            onChange={(event) => handleModelChange(event.target.value)}
-            aria-label={t('model.model.aria')}
-            wrapperClassName="w-[220px]"
+            onValueChange={(value) => handleModelChange(value)}
           >
-            {availableModels.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger aria-label={t('model.model.aria')} className="w-[220px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {availableModels.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {entry.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingRow>
 
         {model ? (

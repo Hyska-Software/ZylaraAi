@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Settings } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ vi.mock('@/lib/api', () => ({
 
 // Imported after the mock above.
 import { GeneralTab } from '@/components/settings/GeneralTab';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 import { useAppStore, useUiStore } from '@/lib/store';
 import { i18n, setLanguage } from '@/lib/i18n';
 
@@ -348,18 +350,24 @@ describe('GeneralTab — layouts visíveis', () => {
 
 describe('GeneralTab — interface language', () => {
   it('offers the six languages and persists the chosen locale', async () => {
+    const user = userEvent.setup();
     render(<GeneralTab />);
 
-    const select = screen.getByRole('combobox', {
-      name: 'Idioma da interface',
-    }) as HTMLSelectElement;
-    expect([...select.options].map((option) => option.value)).toEqual(['en', 'pt-BR', 'es', 'zh-CN', 'fr', 'ru']);
-    expect(screen.getByRole('option', { name: '简体中文' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Français' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Русский' })).toBeTruthy();
+    const select = screen.getByRole('combobox', { name: 'Idioma da interface' });
+    expect(select.textContent).toContain('Português (Brasil)');
 
-    fireEvent.change(select, { target: { value: 'es' } });
+    await user.click(select);
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'English',
+      'Português (Brasil)',
+      'Español',
+      '简体中文',
+      'Français',
+      'Русский',
+    ]);
+    await user.keyboard('{Escape}');
 
+    await chooseSelectOption(user, select, 'Español');
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ locale: 'es' }),
@@ -368,7 +376,7 @@ describe('GeneralTab — interface language', () => {
     expect(i18n.language).toBe('es');
     expect(document.documentElement.lang).toBe('es');
 
-    fireEvent.change(select, { target: { value: 'zh-CN' } });
+    await chooseSelectOption(user, select, '简体中文');
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ locale: 'zh-CN' }),
@@ -377,7 +385,7 @@ describe('GeneralTab — interface language', () => {
     expect(i18n.language).toBe('zh-CN');
     expect(document.documentElement.lang).toBe('zh-CN');
 
-    fireEvent.change(select, { target: { value: 'fr' } });
+    await chooseSelectOption(user, select, 'Français');
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ locale: 'fr' }),
@@ -386,7 +394,7 @@ describe('GeneralTab — interface language', () => {
     expect(i18n.language).toBe('fr');
     expect(document.documentElement.lang).toBe('fr');
 
-    fireEvent.change(select, { target: { value: 'ru' } });
+    await chooseSelectOption(user, select, 'Русский');
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ locale: 'ru' }),

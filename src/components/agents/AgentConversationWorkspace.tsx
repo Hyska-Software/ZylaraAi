@@ -2,7 +2,22 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FolderOpen } from 'lucide-react';
 import { AgentWorkspacePicker } from './AgentWorkspacePicker';
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, IconButton, Label, NativeSelect } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  IconButton,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 import { api } from '@/lib/api';
 import type { Conversation, Workspace } from '@/lib/types';
 
@@ -62,10 +77,25 @@ export function AgentConversationWorkspace({ conversation, busy, onChanged }: {
           </DialogHeader>
           <div className="space-y-2 px-6">
             <Label htmlFor="agent-conversation-workspace">{t('conversationWorkspace.fieldLabel')}</Label>
-            <NativeSelect id="agent-conversation-workspace" value={selected} disabled={loading || saving || busy} onChange={(event) => setSelected(event.target.value)}>
-              <option value="">{t('conversationWorkspace.internalFolder')}</option>
-              {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id} disabled={!workspace.trusted}>{workspace.trusted ? workspace.name : t('conversationWorkspace.untrusted', { name: workspace.name })}</option>)}
-            </NativeSelect>
+            <Select value={selected} onValueChange={(value) => setSelected(value)}>
+              <SelectTrigger id="agent-conversation-workspace" disabled={loading || saving || busy}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t('conversationWorkspace.internalFolder')}</SelectItem>
+                {workspaces.map((workspace) => (
+                  <SelectItem
+                    key={workspace.id}
+                    value={workspace.id}
+                    disabled={!workspace.trusted}
+                  >
+                    {workspace.trusted
+                      ? workspace.name
+                      : t('conversationWorkspace.untrusted', { name: workspace.name })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <AgentWorkspacePicker onSelected={(workspace) => {
               setWorkspaces((current) => [...current.filter((item) => item.id !== workspace.id), workspace]);
               setSelected(workspace.id);

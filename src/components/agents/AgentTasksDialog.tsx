@@ -17,7 +17,11 @@ import {
   DialogTitle,
   Input,
   Label,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Textarea,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -285,17 +289,23 @@ export function AgentTasksDialog({
             </h3>
             <div className="space-y-1.5">
               <Label htmlFor="task-owner">{t('tasks.form.owner')}</Label>
-              <NativeSelect
-                id="task-owner"
+              <Select
                 value={form.toAgentId}
-                onChange={(event) => setForm((current) => ({ ...current, toAgentId: event.target.value }))}
+                onValueChange={(value) =>
+                  setForm((current) => ({ ...current, toAgentId: value }))
+                }
               >
-                {agents.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name}
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="task-owner">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {agents.map((entry) => (
+                    <SelectItem key={entry.id} value={entry.id}>
+                      {entry.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="task-title">{t('tasks.form.title')}</Label>

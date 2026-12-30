@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({
   listAllAgentRoutines: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock('sonner', () => ({
 import { useAgentStore, useChatStore, useUiStore } from '@/lib/store';
 import type { Agent, AgentRoutine, AgentRoutineInput } from '@/lib/types';
 import { AgentRoutinesView } from './AgentRoutinesView';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 
 const NOW = new Date(2026, 10, 5, 10, 0, 0).getTime();
 
@@ -198,6 +200,7 @@ describe('AgentRoutinesView — calendar and filters', () => {
   });
 
   it('switches the calendar view and filters by agent', async () => {
+    const user = userEvent.setup();
     render(<AgentRoutinesView />);
     await screen.findByRole('button', {
       name: 'Editar rotina Verificação de caixa de entrada',
@@ -211,9 +214,11 @@ describe('AgentRoutinesView — calendar and filters', () => {
       'false',
     );
 
-    fireEvent.change(screen.getByLabelText('Filtrar rotinas por agente'), {
-      target: { value: 'agent-2' },
-    });
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Filtrar rotinas por agente' }),
+      'Bia',
+    );
     await waitFor(() =>
       expect(
         screen.queryByRole('button', {
@@ -260,6 +265,7 @@ describe('AgentRoutinesView — create and edit', () => {
   });
 
   it('sends the updated weekday mask when a day is removed', async () => {
+    const user = userEvent.setup();
     render(<AgentRoutinesView />);
     await screen.findByRole('button', {
       name: 'Editar rotina Verificação de caixa de entrada',
@@ -267,9 +273,11 @@ describe('AgentRoutinesView — create and edit', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Nova rotina' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Frequência'), {
-      target: { value: 'daily' },
-    });
+    await chooseSelectOption(
+      user,
+      within(dialog).getByRole('combobox', { name: 'Frequência' }),
+      'Todos os dias',
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Segunda-feira' }));
     fireEvent.change(within(dialog).getByLabelText('Título'), {
       target: { value: 'Sem segunda' },
@@ -288,6 +296,7 @@ describe('AgentRoutinesView — create and edit', () => {
   });
 
   it('blocks a daily routine with no weekday selected', async () => {
+    const user = userEvent.setup();
     render(<AgentRoutinesView />);
     await screen.findByRole('button', {
       name: 'Editar rotina Verificação de caixa de entrada',
@@ -295,9 +304,11 @@ describe('AgentRoutinesView — create and edit', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Nova rotina' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Frequência'), {
-      target: { value: 'daily' },
-    });
+    await chooseSelectOption(
+      user,
+      within(dialog).getByRole('combobox', { name: 'Frequência' }),
+      'Todos os dias',
+    );
     for (const label of [
       'Segunda-feira',
       'Terça-feira',

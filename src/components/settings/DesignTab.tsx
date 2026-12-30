@@ -1,7 +1,14 @@
 /** Per-layout plugin design controls (presets, variants, conflicts, toggles). */
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@/components/ui';
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 import { pluginComponentSpec } from '@/lib/plugins/contract';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs, variantKey } from '@/lib/plugins/ui/prefs';
@@ -120,30 +127,32 @@ export function DesignTab() {
             return (
               <label key={component} className="flex items-center justify-between gap-3 text-[12px]">
                 <span className="text-foreground-muted">{spec?.title ?? component}</span>
-                <select
+                <Select
                   value={selected}
-                  onChange={(event) =>
-                    prefs.setVariant(component, layout, event.target.value || null)
-                  }
-                  className="h-8 rounded-lg bg-surface-raised px-2 text-[12px] text-foreground"
+                  onValueChange={(value) => prefs.setVariant(component, layout, value || null)}
                 >
-                  <option value="">{t('design.default')}</option>
-                  {spec?.variants.map((variant) => (
-                    <option key={variant} value={`builtin:${variant}`}>
-                      {variant}
-                    </option>
-                  ))}
-                  {ui.variants
-                    .filter(
-                      (entry) =>
-                        entry.component === component && entry.layouts.includes(layout),
-                    )
-                    .map((entry) => (
-                      <option key={entry.key} value={`${entry.pluginId}:${entry.variantId}`}>
-                        {entry.title}
-                      </option>
+                  <SelectTrigger size="sm" className="w-auto">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">{t('design.default')}</SelectItem>
+                    {spec?.variants.map((variant) => (
+                      <SelectItem key={variant} value={`builtin:${variant}`}>
+                        {variant}
+                      </SelectItem>
                     ))}
-                </select>
+                    {ui.variants
+                      .filter(
+                        (entry) =>
+                          entry.component === component && entry.layouts.includes(layout),
+                      )
+                      .map((entry) => (
+                        <SelectItem key={entry.key} value={`${entry.pluginId}:${entry.variantId}`}>
+                          {entry.title}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
               </label>
             );
           })
@@ -161,18 +170,22 @@ export function DesignTab() {
             return (
               <label key={component} className="flex items-center justify-between gap-3 text-[12px]">
                 <span className="text-foreground-muted">{component}</span>
-                <select
+                <Select
                   value={prefs.winners[component] ?? ''}
-                  onChange={(event) => prefs.setWinner(component, event.target.value || null)}
-                  className="h-8 rounded-lg bg-surface-raised px-2 text-[12px] text-foreground"
+                  onValueChange={(value) => prefs.setWinner(component, value || null)}
                 >
-                  <option value="">{t('design.default')}</option>
-                  {claimants.map((entry) => (
-                    <option key={entry.key} value={entry.key}>
-                      {entry.plugin.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger size="sm" className="w-auto">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">{t('design.default')}</SelectItem>
+                    {claimants.map((entry) => (
+                      <SelectItem key={entry.key} value={entry.key}>
+                        {entry.plugin.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </label>
             );
           })}

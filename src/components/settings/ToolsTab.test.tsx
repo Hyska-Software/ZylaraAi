@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { CodeEnvironmentStatus, Settings } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ import { AUTONOMOUS_MODE_WARNING_KEY } from '@/lib/permissionModes';
 
 const AUTONOMOUS_MODE_WARNING = i18n.t('code:permissions.autonomousWarning');
 import { ToolsTab } from '@/components/settings/ToolsTab';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 import { useAppStore, useUiStore } from '@/lib/store';
 
 afterEach(() => cleanup());
@@ -212,10 +214,13 @@ describe('ToolsTab — sandbox de comandos', () => {
   });
 
   it('salva o ambiente Docker, a imagem e a opção de rede', async () => {
+    const user = userEvent.setup();
     render(<ToolsTab />);
-    fireEvent.change(screen.getByLabelText('Ambiente de execução dos comandos do agente'), {
-      target: { value: 'docker' },
-    });
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Ambiente de execução dos comandos do agente' }),
+      'Docker',
+    );
     await waitFor(() =>
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ executionEnvironment: 'docker' }),
@@ -372,23 +377,26 @@ describe('ToolsTab — painel de skills', () => {
 });
 
 describe('ToolsTab — sessões de código', () => {
-  const permissionSelect = (): HTMLSelectElement =>
+  const permissionSelect = (): HTMLElement =>
     screen.getByRole('combobox', {
       name: 'Modo de permissão padrão das novas sessões do Code',
-    }) as HTMLSelectElement;
+    });
 
-  it('novas sessões do Code começam em Autônomo por padrão', () => {
+  it('novas sessões do Code começam em Autônomo por padrão', async () => {
+    const user = userEvent.setup();
     render(<ToolsTab />);
 
     const select = permissionSelect();
-    expect(select.value).toBe('autonomous');
+    expect(select.textContent).toContain('Autônomo');
     // Opções do chip de permissão, da mais restrita à mais ampla.
-    expect(Array.from(select.options).map((option) => option.value)).toEqual([
-      'read_only',
-      'review',
-      'edit',
-      'autonomous',
+    await user.click(select);
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'Leitura',
+      'Revisar',
+      'Editar',
+      'Autônomo',
     ]);
+    await user.keyboard('{Escape}');
   });
 
   it('reflete o modo padrão configurado nas settings', () => {
@@ -396,15 +404,16 @@ describe('ToolsTab — sessões de código', () => {
 
     render(<ToolsTab />);
 
-    expect(permissionSelect().value).toBe('review');
+    expect(permissionSelect().textContent).toContain('Revisar');
   });
 
   it('avisa que o padrão Autônomo não pede confirmação e esconde o aviso fora dele', async () => {
+    const user = userEvent.setup();
     render(<ToolsTab />);
 
     expect(screen.getByText(AUTONOMOUS_MODE_WARNING)).toBeTruthy();
 
-    fireEvent.change(permissionSelect(), { target: { value: 'read_only' } });
+    await chooseSelectOption(user, permissionSelect(), 'Leitura');
 
     await waitFor(() => {
       expect(useAppStore.getState().settings.codeDefaultPermissionMode).toBe('read_only');
@@ -413,9 +422,10 @@ describe('ToolsTab — sessões de código', () => {
   });
 
   it('salva o modo escolhido para as próximas sessões do Code', async () => {
+    const user = userEvent.setup();
     render(<ToolsTab />);
 
-    fireEvent.change(permissionSelect(), { target: { value: 'read_only' } });
+    await chooseSelectOption(user, permissionSelect(), 'Leitura');
 
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
@@ -451,11 +461,11 @@ describe('ToolsTab — cache de prompt', () => {
       ),
     ).toBe('false');
     expect(
-      (screen.getByLabelText('TTL do cache da Anthropic') as HTMLSelectElement).value,
-    ).toBe('5m');
+      screen.getByLabelText('TTL do cache da Anthropic').textContent,
+    ).toContain('5 minutos');
     expect(
-      (screen.getByLabelText('Retenção do cache da OpenAI') as HTMLSelectElement).value,
-    ).toBe('24h');
+      screen.getByLabelText('Retenção do cache da OpenAI').textContent,
+    ).toContain('24 horas');
   });
 
   it('liga/desliga o indicador salvando o objeto CacheSettings completo', async () => {
@@ -474,11 +484,14 @@ describe('ToolsTab — cache de prompt', () => {
   });
 
   it('salva o TTL do cache da Anthropic', async () => {
+    const user = userEvent.setup();
     render(<ToolsTab />);
 
-    fireEvent.change(screen.getByLabelText('TTL do cache da Anthropic'), {
-      target: { value: '5m' },
-    });
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'TTL do cache da Anthropic' }),
+      '5 minutos',
+    );
 
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
@@ -490,10 +503,11 @@ describe('ToolsTab — cache de prompt', () => {
   });
 
   it('salva a retenção da OpenAI (auto = null)', async () => {
+    const user = userEvent.setup();
     render(<ToolsTab />);
 
-    const retention = screen.getByLabelText('Retenção do cache da OpenAI');
-    fireEvent.change(retention, { target: { value: '24h' } });
+    const retention = screen.getByRole('combobox', { name: 'Retenção do cache da OpenAI' });
+    await chooseSelectOption(user, retention, '24 horas');
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -502,7 +516,7 @@ describe('ToolsTab — cache de prompt', () => {
       );
     });
 
-    fireEvent.change(retention, { target: { value: 'auto' } });
+    await chooseSelectOption(user, retention, 'Automático');
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({

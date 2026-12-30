@@ -24,7 +24,20 @@ import {
   X,
 } from 'lucide-react';
 
-import { Badge, Button, IconButton, Input, NativeSelect, ProgressBar, Separator, Spinner } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  IconButton,
+  Input,
+  ProgressBar,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Separator,
+  Spinner,
+} from '@/components/ui';
 import { getLanguage, setLanguage, t as translate, type AppLocale } from '@/lib/i18n';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n/languages';
 import { cn, formatBytes } from '@/lib/utils';
@@ -373,19 +386,25 @@ function InstallerShell({
           {version ? <Badge variant="outline">v{version}</Badge> : null}
         </div>
         <div className="flex items-center gap-2">
-          <NativeSelect
-            aria-label={t('language.label')}
+          <Select
             value={language}
-            onChange={(event) => onLanguageChange?.(event.target.value as AppLocale)}
-            wrapperClassName="w-[170px]"
-            className="h-8 text-[12px]"
+            onValueChange={(value) => onLanguageChange?.(value as AppLocale)}
           >
-            {SUPPORTED_LANGUAGES.map((option) => (
-              <option key={option.code} value={option.code}>
-                {option.nativeName}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger
+              size="sm"
+              aria-label={t('language.label')}
+              className="w-[170px] text-[12px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SUPPORTED_LANGUAGES.map((option) => (
+                <SelectItem key={option.code} value={option.code}>
+                  {option.nativeName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <IconButton
             label={t('shell.close')}
             size="sm"

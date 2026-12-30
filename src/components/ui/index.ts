@@ -33,8 +33,24 @@ export type { InputProps } from './input';
 export { Textarea } from './textarea';
 export type { TextareaProps } from './textarea';
 
-export { NativeSelect } from './native-select';
-export type { NativeSelectProps } from './native-select';
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from './select';
+export type {
+  SelectContentProps,
+  SelectItemProps,
+  SelectProps,
+  SelectSize,
+  SelectTriggerProps,
+  SelectValueProps,
+} from './select';
 
 export { Switch } from './switch';
 export type { SwitchProps } from './switch';

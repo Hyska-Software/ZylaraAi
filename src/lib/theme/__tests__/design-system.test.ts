@@ -545,6 +545,9 @@ describe('Clesson-derived design-system tokens', () => {
       /\.ui-menu-item\[data-selected='true'\][^{]*\{[^}]*var\(--accent-soft\)/,
     );
     expect(css).toMatch(
+      /\.ui-menu-item\[data-state='checked'\][^{]*\{[^}]*var\(--accent-soft\)/,
+    );
+    expect(css).toMatch(
       /\.ui-menu-item\[data-variant='danger'\][^{]*\{[^}]*var\(--danger-soft\)/,
     );
     expect(css).toMatch(

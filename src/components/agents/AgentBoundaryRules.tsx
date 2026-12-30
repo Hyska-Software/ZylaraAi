@@ -13,7 +13,18 @@ import {
 import { toast } from 'sonner';
 
 import { AgentEmptyState, AgentIconTile, AgentSection, AgentSkeleton, AgentSurface } from './AgentSurfaces';
-import { Badge, Button, IconButton, Input, Label, NativeSelect } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  IconButton,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 import { api } from '@/lib/api';
 import type { ApprovalRule } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -137,17 +148,18 @@ export function AgentBoundaryRules({ agentId }: { agentId: string | null }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="boundary-matcher">{t('boundaries.matcher')}</Label>
-              <NativeSelect
-                id="boundary-matcher"
-                value={matcher}
-                onChange={(event) => setMatcher(event.target.value as Matcher)}
-              >
-                {MATCHERS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`boundaries.matchers.${value}` as never)}
-                  </option>
-                ))}
-              </NativeSelect>
+              <Select value={matcher} onValueChange={(value) => setMatcher(value as Matcher)}>
+                <SelectTrigger id="boundary-matcher">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MATCHERS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`boundaries.matchers.${value}` as never)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="boundary-pattern">{t('boundaries.pattern')}</Label>
@@ -161,17 +173,18 @@ export function AgentBoundaryRules({ agentId }: { agentId: string | null }) {
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="boundary-decision">{t('boundaries.decision')}</Label>
-              <NativeSelect
-                id="boundary-decision"
-                value={decision}
-                onChange={(event) => setDecision(event.target.value as Decision)}
-              >
-                {DECISIONS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`boundaries.decisions.${value}` as never)}
-                  </option>
-                ))}
-              </NativeSelect>
+              <Select value={decision} onValueChange={(value) => setDecision(value as Decision)}>
+                <SelectTrigger id="boundary-decision">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DECISIONS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`boundaries.decisions.${value}` as never)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

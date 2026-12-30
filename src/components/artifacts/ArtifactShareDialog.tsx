@@ -12,7 +12,11 @@ import {
   DialogTitle,
   Input,
   Label,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAgentStore } from '@/lib/store';
@@ -87,22 +91,23 @@ export function ArtifactShareDialog({
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="artifact-share-target">{t('share.target')}</Label>
-            <NativeSelect
-              id="artifact-share-target"
-              value={targetId}
-              onChange={(event) => setTargetId(event.target.value)}
-            >
-              {conversations.length === 0 ? (
-                <option value="">{t('share.empty')}</option>
-              ) : (
-                conversations.map((conversation) => (
-                  <option key={conversation.id} value={conversation.id}>
-                    {agents[conversation.agentId ?? '']?.name ?? t('share.unknownAgent')} ·{' '}
-                    {conversation.title}
-                  </option>
-                ))
-              )}
-            </NativeSelect>
+            <Select value={targetId} onValueChange={(value) => setTargetId(value)}>
+              <SelectTrigger id="artifact-share-target">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {conversations.length === 0 ? (
+                  <SelectItem value="">{t('share.empty')}</SelectItem>
+                ) : (
+                  conversations.map((conversation) => (
+                    <SelectItem key={conversation.id} value={conversation.id}>
+                      {agents[conversation.agentId ?? '']?.name ?? t('share.unknownAgent')} ·{' '}
+                      {conversation.title}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="artifact-share-path">{t('share.path')}</Label>

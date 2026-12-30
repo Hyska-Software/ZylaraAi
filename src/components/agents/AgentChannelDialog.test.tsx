@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ vi.mock('sonner', () => ({
 import { useAgentStore } from '@/lib/store';
 import type { Agent, AgentChannel } from '@/lib/types';
 import { AgentChannelDialog } from './AgentChannelDialog';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 
 const channel: AgentChannel = {
   id: 'channel-1',
@@ -98,6 +100,7 @@ afterEach(() => {
 
 describe('AgentChannelDialog — leader', () => {
   it('salva o líder escolhido', async () => {
+    const user = userEvent.setup();
     render(
       <AgentChannelDialog
         channel={channel}
@@ -107,8 +110,7 @@ describe('AgentChannelDialog — leader', () => {
       />,
     );
 
-    fireEvent.click(screen.getByLabelText(/Líder/));
-    fireEvent.click(await screen.findByRole('option', { name: 'Bia' }));
+    await chooseSelectOption(user, screen.getByRole('combobox', { name: /Líder/ }), 'Bia');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar canal' }));
 
     await waitFor(() =>
@@ -122,6 +124,7 @@ describe('AgentChannelDialog — leader', () => {
   });
 
   it('salva o workspace escolhido para todo o canal', async () => {
+    const user = userEvent.setup();
     render(
       <AgentChannelDialog
         channel={channel}
@@ -131,10 +134,11 @@ describe('AgentChannelDialog — leader', () => {
       />,
     );
 
-    await screen.findByRole('option', { name: 'Projeto' });
-    fireEvent.change(screen.getByLabelText('Pasta do canal'), {
-      target: { value: workspace.id },
-    });
+    const workspaceSelect = screen.getByRole('combobox', { name: 'Pasta do canal' });
+    await waitFor(() =>
+      expect((workspaceSelect as HTMLButtonElement).disabled).toBe(false),
+    );
+    await chooseSelectOption(user, workspaceSelect, 'Projeto');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar canal' }));
 
     await waitFor(() =>
@@ -148,6 +152,7 @@ describe('AgentChannelDialog — leader', () => {
   });
 
   it('limpa o workspace do canal e restaura os padrões dos agentes', async () => {
+    const user = userEvent.setup();
     render(
       <AgentChannelDialog
         channel={{ ...channel, workspaceId: workspace.id }}
@@ -157,8 +162,15 @@ describe('AgentChannelDialog — leader', () => {
       />,
     );
 
-    await screen.findByRole('option', { name: 'Projeto' });
-    fireEvent.change(screen.getByLabelText('Pasta do canal'), { target: { value: '' } });
+    const workspaceSelect = screen.getByRole('combobox', { name: 'Pasta do canal' });
+    await waitFor(() =>
+      expect((workspaceSelect as HTMLButtonElement).disabled).toBe(false),
+    );
+    await chooseSelectOption(
+      user,
+      workspaceSelect,
+      'Sem pasta compartilhada (acesso global a arquivos)',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Salvar canal' }));
 
     await waitFor(() =>
@@ -206,6 +218,7 @@ describe('AgentChannelDialog — leader', () => {
   });
 
   it('remove o líder quando ele deixa de ser participante', async () => {
+    const user = userEvent.setup();
     render(
       <AgentChannelDialog
         channel={channel}
@@ -215,8 +228,7 @@ describe('AgentChannelDialog — leader', () => {
       />,
     );
 
-    fireEvent.click(screen.getByLabelText(/Líder/));
-    fireEvent.click(await screen.findByRole('option', { name: 'Bia' }));
+    await chooseSelectOption(user, screen.getByRole('combobox', { name: /Líder/ }), 'Bia');
     fireEvent.click(screen.getByRole('button', { name: 'Bia' }));
     fireEvent.click(screen.getByRole('button', { name: 'Salvar canal' }));
 

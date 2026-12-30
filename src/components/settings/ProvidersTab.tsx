@@ -56,7 +56,11 @@ import {
   DialogTitle,
   Input,
   Label,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Spinner,
   Switch,
   IconButton,
@@ -1064,21 +1068,24 @@ export function ProvidersTab() {
           label={t('providers.chatgptContext.label')}
           description={t('providers.chatgptContext.description')}
         >
-          <NativeSelect
+          <Select
             value={String(settings.openaiPlanContextWindow ?? 'default')}
-            onChange={(event) => {
-              const value = event.target.value;
+            onValueChange={(value) => {
               void saveSettings({
                 openaiPlanContextWindow:
                   value === '248000' ? 248_000 : value === '512000' ? 512_000 : null,
               });
             }}
-            aria-label={t('providers.chatgptContext.label')}
           >
-            <option value="default">{t('providers.chatgptContext.default')}</option>
-            <option value="248000">{t('providers.chatgptContext.248k')}</option>
-            <option value="512000">{t('providers.chatgptContext.512k')}</option>
-          </NativeSelect>
+            <SelectTrigger aria-label={t('providers.chatgptContext.label')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">{t('providers.chatgptContext.default')}</SelectItem>
+              <SelectItem value="248000">{t('providers.chatgptContext.248k')}</SelectItem>
+              <SelectItem value="512000">{t('providers.chatgptContext.512k')}</SelectItem>
+            </SelectContent>
+          </Select>
         </SettingRow>
 
         <div className="flex flex-wrap items-center gap-2">

@@ -38,8 +38,12 @@ import {
   IconButton,
   Input,
   Label,
-  NativeSelect,
   SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Textarea,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -273,52 +277,72 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <NativeSelect
+          <Select
             value={milestone}
-            className="h-8 max-w-40 pl-2.5 pr-7 text-[11px]"
-            wrapperClassName="w-auto shrink-0"
-            aria-label={t('code:github.filters.milestone')}
-            onChange={(event) => {
+            onValueChange={(value) => {
               setPage(1);
-              setMilestone(event.target.value);
+              setMilestone(value);
             }}
           >
-            <option value="">{t('code:github.filters.anyMilestone')}</option>
-            {milestones.map((entry) => (
-              <option key={entry.number} value={String(entry.number)}>
-                {entry.title}
-              </option>
-            ))}
-          </NativeSelect>
-          <NativeSelect
+            <SelectTrigger
+              size="sm"
+              aria-label={t('code:github.filters.milestone')}
+              className="w-auto max-w-40 rounded-full text-[11px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">{t('code:github.filters.anyMilestone')}</SelectItem>
+              {milestones.map((entry) => (
+                <SelectItem key={entry.number} value={String(entry.number)}>
+                  {entry.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
             value={sort}
-            className="h-8 w-auto pl-2.5 pr-7 text-[11px]"
-            wrapperClassName="w-auto shrink-0"
-            aria-label={t('code:github.filters.sort')}
-            onChange={(event) => {
+            onValueChange={(value) => {
               setPage(1);
-              setSort(event.target.value);
+              setSort(value);
             }}
           >
-            <option value="created">{t('code:github.filters.sortCreated')}</option>
-            <option value="updated">{t('code:github.filters.sortUpdated')}</option>
-            <option value="comments">{t('code:github.filters.sortComments')}</option>
-          </NativeSelect>
+            <SelectTrigger
+              size="sm"
+              aria-label={t('code:github.filters.sort')}
+              className="w-auto rounded-full text-[11px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created">{t('code:github.filters.sortCreated')}</SelectItem>
+              <SelectItem value="updated">{t('code:github.filters.sortUpdated')}</SelectItem>
+              <SelectItem value="comments">{t('code:github.filters.sortComments')}</SelectItem>
+            </SelectContent>
+          </Select>
           {stateFilter !== 'open' ? (
-            <NativeSelect
+            <Select
               value={reason}
-              className="h-8 w-auto pl-2.5 pr-7 text-[11px]"
-              wrapperClassName="w-auto shrink-0"
-              aria-label={t('code:github.filters.closeReason')}
-              onChange={(event) => {
+              onValueChange={(value) => {
                 setPage(1);
-                setReason(event.target.value);
+                setReason(value);
               }}
             >
-              <option value="">{t('code:github.filters.closeReason')}</option>
-              <option value="completed">{t('code:github.filters.reasonCompleted')}</option>
-              <option value="not_planned">{t('code:github.filters.reasonNotPlanned')}</option>
-            </NativeSelect>
+              <SelectTrigger
+                size="sm"
+                aria-label={t('code:github.filters.closeReason')}
+                className="w-auto rounded-full text-[11px]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t('code:github.filters.closeReason')}</SelectItem>
+                <SelectItem value="completed">{t('code:github.filters.reasonCompleted')}</SelectItem>
+                <SelectItem value="not_planned">
+                  {t('code:github.filters.reasonNotPlanned')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           ) : null}
           <Button
             size="sm"
@@ -658,21 +682,27 @@ export function GitHubNewIssueDialog({
               </DropdownMenu>
             </div>
           </div>
-          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
-            {t('code:github.issue.milestone')}
-            <NativeSelect
-              value={milestone}
-              aria-label={t('code:github.issue.milestone')}
-              onChange={(event) => setMilestone(event.target.value)}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label
+              htmlFor="github-issue-milestone"
+              className="text-[12px] font-medium text-foreground-muted"
             >
-              <option value="">{t('code:github.filters.anyMilestone')}</option>
-              {milestones.map((entry) => (
-                <option key={entry.number} value={String(entry.number)}>
-                  {entry.title}
-                </option>
-              ))}
-            </NativeSelect>
-          </Label>
+              {t('code:github.issue.milestone')}
+            </Label>
+            <Select value={milestone} onValueChange={(value) => setMilestone(value)}>
+              <SelectTrigger id="github-issue-milestone">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t('code:github.filters.anyMilestone')}</SelectItem>
+                {milestones.map((entry) => (
+                  <SelectItem key={entry.number} value={String(entry.number)}>
+                    {entry.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           {error ? <GitHubErrorState message={error} /> : null}
         </div>
         <DialogFooter>

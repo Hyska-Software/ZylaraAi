@@ -43,8 +43,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
-  NativeSelect,
   SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Spinner,
   Switch,
 } from '@/components/ui';
@@ -783,26 +787,28 @@ export function AgentRoutinesView() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <NativeSelect
-                  aria-label={t('routinesView.filterAria')}
+                <Select
                   value={effectiveFilter}
-                  wrapperClassName="w-52 shrink-0"
-                  className="h-8 rounded-lg text-[12px]"
-                  onChange={(event) =>
-                    setFilterAgentId(
-                      event.target.value === 'all' ? null : event.target.value,
-                    )
-                  }
+                  onValueChange={(value) => setFilterAgentId(value === 'all' ? null : value)}
                 >
-                  <option value="all">{t('routinesView.allAgents')}</option>
-                  {filterAgents.map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.archivedAt !== null
-                        ? t('routineEditor.archivedAgent', { name: agent.name })
-                        : agent.name}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger
+                    size="sm"
+                    aria-label={t('routinesView.filterAria')}
+                    className="w-52 shrink-0"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t('routinesView.allAgents')}</SelectItem>
+                    {filterAgents.map((agent) => (
+                      <SelectItem key={agent.id} value={agent.id}>
+                        {agent.archivedAt !== null
+                          ? t('routineEditor.archivedAgent', { name: agent.name })
+                          : agent.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <SegmentedControl
                   size="sm"
                   ariaLabel={t('routinesView.viewAria')}

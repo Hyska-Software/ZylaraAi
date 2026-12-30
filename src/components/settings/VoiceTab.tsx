@@ -8,7 +8,15 @@ import { useTranslation } from 'react-i18next';
 import { Mic } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Button, NativeSelect, ProgressBar } from '@/components/ui';
+import {
+  Button,
+  ProgressBar,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui';
 import { useAppStore, useAudioStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
@@ -75,22 +83,23 @@ export function VoiceTab() {
           label={t('voice.language.label')}
           description={languageDescription}
         >
-          <NativeSelect
+          <Select
             value={language}
-            onChange={(event) =>
-              void saveSettings({ audioDictationLanguage: event.target.value })
-            }
-            aria-label={t('voice.language.aria')}
-            wrapperClassName="w-auto min-w-[13rem]"
+            onValueChange={(value) => void saveSettings({ audioDictationLanguage: value })}
           >
-            <option value="auto">{t('voice.language.auto')}</option>
-            {!hasLanguageOption ? <option value={language}>{language}</option> : null}
-            {languages.map((entry) => (
-              <option key={entry.code} value={entry.code}>
-                {entry.label}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger aria-label={t('voice.language.aria')} className="w-auto min-w-[13rem]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">{t('voice.language.auto')}</SelectItem>
+              {!hasLanguageOption ? <SelectItem value={language}>{language}</SelectItem> : null}
+              {languages.map((entry) => (
+                <SelectItem key={entry.code} value={entry.code}>
+                  {entry.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingRow>
       </SettingsSection>
 

@@ -49,8 +49,12 @@ import {
   IconButton,
   Input,
   Label,
-  NativeSelect,
   SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Tabs,
   TabsContent,
   TabsList,
@@ -792,17 +796,27 @@ function EditIssueDialog({
             {t('code:github.newPr.fieldTitle')}
             <Input value={title} onChange={(event) => setTitle(event.target.value)} />
           </Label>
-          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
-            {t('code:github.issue.milestone')}
-            <NativeSelect value={milestone} onChange={(event) => setMilestone(event.target.value)}>
-              <option value="">{t('code:github.filters.anyMilestone')}</option>
-              {milestoneOptions.map((entry) => (
-                <option key={entry.number} value={String(entry.number)}>
-                  {entry.title}
-                </option>
-              ))}
-            </NativeSelect>
-          </Label>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label
+              htmlFor="github-issue-edit-milestone"
+              className="text-[12px] font-medium text-foreground-muted"
+            >
+              {t('code:github.issue.milestone')}
+            </Label>
+            <Select value={milestone} onValueChange={(value) => setMilestone(value)}>
+              <SelectTrigger id="github-issue-edit-milestone">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t('code:github.filters.anyMilestone')}</SelectItem>
+                {milestoneOptions.map((entry) => (
+                  <SelectItem key={entry.number} value={String(entry.number)}>
+                    {entry.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newIssue.body')}
             <Textarea rows={10} value={body} onChange={(event) => setBody(event.target.value)} />

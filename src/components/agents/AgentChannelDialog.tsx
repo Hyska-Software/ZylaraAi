@@ -1,6 +1,6 @@
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown, Loader2, Users } from 'lucide-react';
+import { Loader2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -18,10 +18,11 @@ import {
   DialogTitle,
   Input,
   Label,
-  NativeSelect,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { selectActiveAgents, useAgentStore } from '@/lib/store';
@@ -49,7 +50,6 @@ export function AgentChannelDialog({
   const [workspaceId, setWorkspaceId] = useState('');
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(false);
-  const [leaderOpen, setLeaderOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +60,6 @@ export function AgentChannelDialog({
     setMemberIds(channel?.memberIds ?? []);
     setLeaderAgentId(channel?.leaderAgentId ?? null);
     setWorkspaceId(channel?.workspaceId ?? '');
-    setLeaderOpen(false);
     setDeleteConfirmOpen(false);
     setError(null);
   }, [open, channel]);
@@ -99,27 +98,6 @@ export function AgentChannelDialog({
   const selectedLeader = leaderAgentId
     ? (memberAgents.find((agent) => agent.id === leaderAgentId) ?? null)
     : null;
-
-  const selectLeader = (agentId: string | null) => {
-    setLeaderAgentId(agentId);
-    setLeaderOpen(false);
-  };
-
-  const handleLeaderListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const options = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'),
-    );
-    if (options.length === 0) return;
-    event.preventDefault();
-    const current = options.indexOf(document.activeElement as HTMLButtonElement);
-    let next = current;
-    if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = options.length - 1;
-    else if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % options.length;
-    else next = current <= 0 ? options.length - 1 : current - 1;
-    options[next]?.focus();
-  };
 
   const toggle = (agentId: string) => {
     if (memberIds.includes(agentId)) {
@@ -237,121 +215,79 @@ export function AgentChannelDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="channel-leader">{t('channelDialog.leader')}</Label>
-            <Popover open={leaderOpen} onOpenChange={setLeaderOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  id="channel-leader"
-                  disabled={saving || memberAgents.length === 0}
-                  aria-label={t('channelDialog.leaderAria', {
-                    name: selectedLeader?.name ?? t('channelDialog.noLeader'),
-                  })}
-                  aria-haspopup="listbox"
-                  className={cn(
-                    'ui-btn-capsule flex h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-sm text-foreground',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/20',
-                    'disabled:cursor-not-allowed disabled:opacity-60',
-                  )}
-                >
-                  {selectedLeader ? (
+            <Select
+              value={leaderAgentId ?? ''}
+              onValueChange={(value) => setLeaderAgentId(value || null)}
+              disabled={saving || memberAgents.length === 0}
+            >
+              <SelectTrigger
+                id="channel-leader"
+                aria-label={t('channelDialog.leaderAria', {
+                  name: selectedLeader?.name ?? t('channelDialog.noLeader'),
+                })}
+                icon={
+                  selectedLeader ? (
                     <AgentAvatar avatar={selectedLeader.avatar} size="sm" />
                   ) : (
                     <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-surface-active/70 text-foreground-subtle">
                       <Users aria-hidden className="size-3.5" />
                     </span>
-                  )}
-                  <span className="min-w-0 flex-1 truncate">
-                    {selectedLeader?.name ?? t('channelDialog.noLeader')}
-                  </span>
-                  <ChevronDown
-                    aria-hidden
-                    className="size-4 shrink-0 text-foreground-subtle"
-                    strokeWidth={2}
-                  />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                sideOffset={6}
-                collisionPadding={12}
-                className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-1"
+                  )
+                }
               >
-                <div
-                  role="listbox"
-                  aria-label={t('channelDialog.leaderListAria')}
-                  className="grid max-h-64 gap-0.5 overflow-y-auto"
-                  onKeyDown={handleLeaderListKeyDown}
-                >
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selectedLeader === null}
-                    autoFocus={selectedLeader === null}
-                    onClick={() => selectLeader(null)}
-                    className={cn(
-                      'ui-menu-item flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                      selectedLeader === null ? 'text-foreground' : 'text-foreground-muted',
-                    )}
-                    data-selected={selectedLeader === null ? 'true' : undefined}
-                  >
+                <SelectValue>{selectedLeader?.name ?? t('channelDialog.noLeader')}</SelectValue>
+              </SelectTrigger>
+              <SelectContent className="min-w-[18rem]">
+                <SelectItem
+                  value=""
+                  icon={
                     <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-surface-active/70 text-foreground-subtle">
                       <Users aria-hidden className="size-3.5" />
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{t('channelDialog.noLeader')}</span>
-                    {selectedLeader === null ? (
-                      <Check aria-hidden className="size-4 shrink-0 text-accent" />
-                    ) : null}
-                  </button>
-                  {memberAgents.map((agent) => {
-                    const active = agent.id === leaderAgentId;
-                    return (
-                      <button
-                        key={agent.id}
-                        type="button"
-                        role="option"
-                        aria-selected={active}
-                        autoFocus={active}
-                        onClick={() => selectLeader(agent.id)}
-                        className={cn(
-                          'ui-menu-item flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
-                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                          active ? 'text-foreground' : 'text-foreground-muted',
-                        )}
-                        data-selected={active ? 'true' : undefined}
-                      >
-                        <AgentAvatar avatar={agent.avatar} size="sm" />
-                        <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-                        {active ? (
-                          <Check aria-hidden className="size-4 shrink-0 text-accent" />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </PopoverContent>
-            </Popover>
+                  }
+                >
+                  {t('channelDialog.noLeader')}
+                </SelectItem>
+                {memberAgents.map((agent) => (
+                  <SelectItem
+                    key={agent.id}
+                    value={agent.id}
+                    icon={<AgentAvatar avatar={agent.avatar} size="sm" />}
+                  >
+                    {agent.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-[10px] text-foreground-subtle">
               {t('channelDialog.leaderHint')}
             </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="channel-workspace">{t('channelDialog.workspace')}</Label>
-            <NativeSelect
-              id="channel-workspace"
+            <Select
               value={workspaceId}
+              onValueChange={(value) => setWorkspaceId(value)}
               disabled={saving || workspacesLoading}
-              onChange={(event) => setWorkspaceId(event.target.value)}
             >
-              <option value="">{t('channelDialog.workspaceDefault')}</option>
-              {workspaces.map((workspace) => (
-                <option key={workspace.id} value={workspace.id} disabled={!workspace.trusted}>
-                  {workspace.trusted
-                    ? workspace.name
-                    : t('channelDialog.workspaceUntrusted', { name: workspace.name })}
-                </option>
-              ))}
-            </NativeSelect>
+              <SelectTrigger id="channel-workspace">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t('channelDialog.workspaceDefault')}</SelectItem>
+                {workspaces.map((workspace) => (
+                  <SelectItem
+                    key={workspace.id}
+                    value={workspace.id}
+                    disabled={!workspace.trusted}
+                  >
+                    {workspace.trusted
+                      ? workspace.name
+                      : t('channelDialog.workspaceUntrusted', { name: workspace.name })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <AgentWorkspacePicker
               onSelected={(workspace) => {
                 setError(null);

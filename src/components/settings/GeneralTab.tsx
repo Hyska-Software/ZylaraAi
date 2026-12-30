@@ -10,7 +10,16 @@ import {
 } from '@/lib/fontScale';
 import { LAYOUT_MODES } from '@/lib/layoutModes';
 import { useAppStore, useUiStore } from '@/lib/store';
-import { NativeSelect, SegmentedControl, Slider, Switch } from '@/components/ui';
+import {
+  SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Slider,
+  Switch,
+} from '@/components/ui';
 import { SettingRow, SettingsSection } from './shared';
 
 export function GeneralTab() {
@@ -38,17 +47,21 @@ export function GeneralTab() {
           label={t('general.language.label')}
           description={t('general.language.description')}
         >
-          <NativeSelect
+          <Select
             value={settings.locale}
-            onChange={(event) => void saveSettings({ locale: event.target.value as AppLocale })}
-            aria-label={t('general.language.aria')}
+            onValueChange={(value) => void saveSettings({ locale: value as AppLocale })}
           >
-            {SUPPORTED_LANGUAGES.map((language) => (
-              <option key={language.code} value={language.code}>
-                {language.nativeName}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger aria-label={t('general.language.aria')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SUPPORTED_LANGUAGES.map((language) => (
+                <SelectItem key={language.code} value={language.code}>
+                  {language.nativeName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingRow>
 
         <SettingRow

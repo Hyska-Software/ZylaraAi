@@ -16,6 +16,7 @@ vi.mock('@/lib/api', () => ({
 
 // Imported after the mock above.
 import { ModelTab } from '@/components/settings/ModelTab';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 import { useAppStore, useChatStore, useUiStore } from '@/lib/store';
 
 afterEach(() => cleanup());
@@ -125,7 +126,11 @@ describe('ModelTab — started conversation', () => {
 
     expect(screen.getByText(STARTED_WARNING)).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText('Modelo padrão'), 'claude-haiku-5-5');
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Modelo padrão' }),
+      'Claude Haiku 5.5',
+    );
 
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalled();
@@ -148,7 +153,11 @@ describe('ModelTab — started conversation', () => {
 
     expect(screen.getByText(STARTED_WARNING)).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText('Modelo padrão'), 'claude-haiku-5-5');
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Modelo padrão' }),
+      'Claude Haiku 5.5',
+    );
 
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
@@ -170,7 +179,11 @@ describe('ModelTab — started conversation', () => {
 
     expect(screen.queryByText(STARTED_WARNING)).toBeNull();
 
-    await user.selectOptions(screen.getByLabelText('Modelo padrão'), 'claude-haiku-5-5');
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Modelo padrão' }),
+      'Claude Haiku 5.5',
+    );
 
     await waitFor(() => {
       expect(useAppStore.getState().selection.modelId).toBe('claude-haiku-5-5');

@@ -46,7 +46,11 @@ import {
   Button,
   Input,
   Label,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Spinner,
 } from '@/components/ui';
 import { SettingRow, SettingsBlock, SettingsSection } from '@/components/settings/shared';
@@ -1178,66 +1182,74 @@ export function ZylaraAiTab() {
               >
                 <div>
                   <Label htmlFor="zylara-usage-period">{t('zylaraAi.usage.period')}</Label>
-                  <NativeSelect
-                    id="zylara-usage-period"
+                  <Select
                     value={period}
-                    onChange={(event) => setPeriod(event.target.value as UsagePeriodPreset)}
-                    className="mt-1.5"
+                    onValueChange={(value) => setPeriod(value as UsagePeriodPreset)}
                   >
-                    <option value="7d">{t('zylaraAi.usage.period7d')}</option>
-                    <option value="30d">{t('zylaraAi.usage.period30d')}</option>
-                    <option value="90d">{t('zylaraAi.usage.period90d')}</option>
-                    <option value="all">{t('zylaraAi.usage.allPeriods')}</option>
-                  </NativeSelect>
+                    <SelectTrigger id="zylara-usage-period" className="mt-1.5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="7d">{t('zylaraAi.usage.period7d')}</SelectItem>
+                      <SelectItem value="30d">{t('zylaraAi.usage.period30d')}</SelectItem>
+                      <SelectItem value="90d">{t('zylaraAi.usage.period90d')}</SelectItem>
+                      <SelectItem value="all">{t('zylaraAi.usage.allPeriods')}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="zylara-usage-model">{t('zylaraAi.usage.model')}</Label>
-                  <NativeSelect
-                    id="zylara-usage-model"
-                    value={modelFilter}
-                    onChange={(event) => setModelFilter(event.target.value)}
-                    className="mt-1.5"
-                  >
-                    <option value="">{t('zylaraAi.usage.allModels')}</option>
-                    {models.map((model) => (
-                      <option key={model.id} value={model.id}>
-                        {model.name}
-                      </option>
-                    ))}
-                    {modelFilter && !models.some((model) => model.id === modelFilter) ? (
-                      <option value={modelFilter}>{modelFilter}</option>
-                    ) : null}
-                  </NativeSelect>
+                  <Select value={modelFilter} onValueChange={(value) => setModelFilter(value)}>
+                    <SelectTrigger id="zylara-usage-model" className="mt-1.5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">{t('zylaraAi.usage.allModels')}</SelectItem>
+                      {models.map((model) => (
+                        <SelectItem key={model.id} value={model.id}>
+                          {model.name}
+                        </SelectItem>
+                      ))}
+                      {modelFilter && !models.some((model) => model.id === modelFilter) ? (
+                        <SelectItem value={modelFilter}>{modelFilter}</SelectItem>
+                      ) : null}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="zylara-usage-provider">{t('zylaraAi.usage.provider')}</Label>
-                  <NativeSelect
-                    id="zylara-usage-provider"
+                  <Select
                     value={providerFilter}
-                    onChange={(event) => setProviderFilter(event.target.value)}
-                    className="mt-1.5"
+                    onValueChange={(value) => setProviderFilter(value)}
                   >
-                    <option value="">{t('zylaraAi.usage.allProviders')}</option>
-                    {UPSTREAM_PROVIDER_OPTIONS.map((providerId) => (
-                      <option key={providerId} value={providerId}>
-                        {upstreamProviderLabel(providerId)}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    <SelectTrigger id="zylara-usage-provider" className="mt-1.5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">{t('zylaraAi.usage.allProviders')}</SelectItem>
+                      {UPSTREAM_PROVIDER_OPTIONS.map((providerId) => (
+                        <SelectItem key={providerId} value={providerId}>
+                          {upstreamProviderLabel(providerId)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="zylara-usage-status">{t('zylaraAi.usage.status')}</Label>
-                  <NativeSelect
-                    id="zylara-usage-status"
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                    className="mt-1.5"
-                  >
-                    <option value="">{t('zylaraAi.usage.allStatuses')}</option>
-                    <option value="completed">{t('zylaraAi.usage.statusCompleted')}</option>
-                    <option value="error">{t('zylaraAi.usage.statusError')}</option>
-                    <option value="cancelled">{t('zylaraAi.usage.statusCancelled')}</option>
-                  </NativeSelect>
+                  <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value)}>
+                    <SelectTrigger id="zylara-usage-status" className="mt-1.5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">{t('zylaraAi.usage.allStatuses')}</SelectItem>
+                      <SelectItem value="completed">{t('zylaraAi.usage.statusCompleted')}</SelectItem>
+                      <SelectItem value="error">{t('zylaraAi.usage.statusError')}</SelectItem>
+                      <SelectItem value="cancelled">
+                        {t('zylaraAi.usage.statusCancelled')}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 

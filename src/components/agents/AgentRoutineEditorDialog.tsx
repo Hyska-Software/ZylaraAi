@@ -14,7 +14,11 @@ import {
   DialogTitle,
   Input,
   Label,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Switch,
   Textarea,
 } from '@/components/ui';
@@ -171,32 +175,36 @@ export function AgentRoutineEditorDialog({
         <AgentDialogBody className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="routine-agent">{t('routineEditor.agent')}</Label>
-            <NativeSelect
-              id="routine-agent"
+            <Select
               value={agentId}
+              onValueChange={(value) => setAgentId(value)}
               disabled={Boolean(routine)}
-              onChange={(event) => setAgentId(event.target.value)}
             >
-              {!routine ? (
-                <option value="" disabled>
-                  {t('routineEditor.selectAgent')}
-                </option>
-              ) : null}
-              {agents.map((agent) => (
-                <option
-                  key={agent.id}
-                  value={agent.id}
-                  disabled={!routine && agent.archivedAt !== null}
-                >
-                  {agent.archivedAt !== null
-                    ? t('routineEditor.archivedAgent', { name: agent.name })
-                    : agent.name}
-                </option>
-              ))}
-              {ownerMissing && routine ? (
-                <option value={routine.agentId}>{routine.agentId}</option>
-              ) : null}
-            </NativeSelect>
+              <SelectTrigger id="routine-agent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {!routine ? (
+                  <SelectItem value="" disabled>
+                    {t('routineEditor.selectAgent')}
+                  </SelectItem>
+                ) : null}
+                {agents.map((agent) => (
+                  <SelectItem
+                    key={agent.id}
+                    value={agent.id}
+                    disabled={!routine && agent.archivedAt !== null}
+                  >
+                    {agent.archivedAt !== null
+                      ? t('routineEditor.archivedAgent', { name: agent.name })
+                      : agent.name}
+                  </SelectItem>
+                ))}
+                {ownerMissing && routine ? (
+                  <SelectItem value={routine.agentId}>{routine.agentId}</SelectItem>
+                ) : null}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
@@ -231,12 +239,10 @@ export function AgentRoutineEditorDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="routine-trigger">{t('routineEditor.trigger')}</Label>
-              <NativeSelect
-                id="routine-trigger"
+              <Select
                 value={form.triggerKind}
-                onChange={(event) => {
-                  const triggerKind = event.target
-                    .value as AgentRoutineInput['triggerKind'];
+                onValueChange={(value) => {
+                  const triggerKind = value as AgentRoutineInput['triggerKind'];
                   setForm((current) => ({
                     ...current,
                     triggerKind,
@@ -247,46 +253,59 @@ export function AgentRoutineEditorDialog({
                   }));
                 }}
               >
-                <option value="schedule">{t('routineEditor.scheduled')}</option>
-                <option value="event">{t('routineEditor.byEvent')}</option>
-              </NativeSelect>
+                <SelectTrigger id="routine-trigger">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="schedule">{t('routineEditor.scheduled')}</SelectItem>
+                  <SelectItem value="event">{t('routineEditor.byEvent')}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {form.triggerKind === 'schedule' ? (
               <div className="space-y-1.5">
                 <Label htmlFor="routine-kind">{t('routineEditor.frequency')}</Label>
-                <NativeSelect
-                  id="routine-kind"
+                <Select
                   value={form.scheduleKind}
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     setForm((current) => ({
                       ...current,
-                      scheduleKind: event.target
-                        .value as AgentRoutineInput['scheduleKind'],
+                      scheduleKind: value as AgentRoutineInput['scheduleKind'],
                     }))
                   }
                 >
-                  <option value="interval">{t('routineEditor.intervalOption')}</option>
-                  <option value="daily">{t('routineEditor.dailyOption')}</option>
-                </NativeSelect>
+                  <SelectTrigger id="routine-kind">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="interval">{t('routineEditor.intervalOption')}</SelectItem>
+                    <SelectItem value="daily">{t('routineEditor.dailyOption')}</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             ) : (
               <div className="space-y-1.5">
                 <Label htmlFor="routine-event">{t('routineEditor.event')}</Label>
-                <NativeSelect
-                  id="routine-event"
+                <Select
                   value={form.eventKind}
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     setForm((current) => ({
                       ...current,
-                      eventKind: event.target
-                        .value as AgentRoutineInput['eventKind'],
+                      eventKind: value as AgentRoutineInput['eventKind'],
                     }))
                   }
                 >
-                  <option value="channel.message">{t('routineEditor.eventChannelMessage')}</option>
-                  <option value="task.status">{t('routineEditor.eventTaskStatus')}</option>
-                </NativeSelect>
+                  <SelectTrigger id="routine-event">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="channel.message">
+                      {t('routineEditor.eventChannelMessage')}
+                    </SelectItem>
+                    <SelectItem value="task.status">{t('routineEditor.eventTaskStatus')}</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             )}
 

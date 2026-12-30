@@ -11,6 +11,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({
 
 import { setLanguage } from '@/lib/i18n';
 import { InstallerApp } from './InstallerApp';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 import type { InstallerApi, InstallerContext } from './types';
 
 function context(overrides: Partial<InstallerContext> = {}): InstallerContext {
@@ -109,33 +110,39 @@ describe('InstallerApp', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(installerApi.setLanguage).toHaveBeenCalledWith('en');
 
-    expect(screen.getByRole('option', { name: 'English' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Português (Brasil)' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Español' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: '简体中文' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Français' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Русский' })).toBeTruthy();
-
     const languageSelect = screen.getByRole('combobox', { name: 'Language' });
-    await user.selectOptions(languageSelect, 'es');
+    await user.click(languageSelect);
+    for (const name of [
+      'English',
+      'Português (Brasil)',
+      'Español',
+      '简体中文',
+      'Français',
+      'Русский',
+    ]) {
+      expect(await screen.findByRole('option', { name })).toBeTruthy();
+    }
+    await user.keyboard('{Escape}');
+
+    await chooseSelectOption(user, languageSelect, 'Español');
 
     expect(await screen.findByText('Instala Zylara')).toBeTruthy();
     expect(document.documentElement.lang).toBe('es');
     expect(installerApi.setLanguage).toHaveBeenCalledWith('es');
 
-    await user.selectOptions(languageSelect, 'zh-CN');
+    await chooseSelectOption(user, languageSelect, '简体中文');
 
     expect(await screen.findByRole('heading', { name: '安装 Zylara' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('zh-CN');
     expect(installerApi.setLanguage).toHaveBeenCalledWith('zh-CN');
 
-    await user.selectOptions(languageSelect, 'fr');
+    await chooseSelectOption(user, languageSelect, 'Français');
 
     expect(await screen.findByRole('heading', { name: 'Installer Zylara' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('fr');
     expect(installerApi.setLanguage).toHaveBeenCalledWith('fr');
 
-    await user.selectOptions(languageSelect, 'ru');
+    await chooseSelectOption(user, languageSelect, 'Русский');
 
     expect(await screen.findByRole('heading', { name: 'Установить Zylara' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('ru');

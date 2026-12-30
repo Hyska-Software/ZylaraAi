@@ -19,6 +19,7 @@ vi.mock('@/lib/api', () => ({ api: mocks }));
 import { useGitHubStore, useUiStore } from '@/lib/store';
 import type { GitHubIssueSummary } from '@/lib/types';
 import { GitHubIssuesView } from './GitHubIssuesView';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 
 const connection = {
   account: { authenticated: true, login: 'octocat', source: 'settings', scopes: ['repo'] },
@@ -112,7 +113,11 @@ describe('GitHubIssuesView', () => {
     render(<GitHubIssuesView tab={{ workspaceId: 'ws-1' }} />);
 
     await screen.findByText('Crash when opening the Changes tab');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Ordenar' }), 'comments');
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Ordenar' }),
+      'Mais comentados',
+    );
     await user.click(screen.getByRole('button', { name: 'Atribuídas a mim' }));
 
     await waitFor(() =>
@@ -129,9 +134,10 @@ describe('GitHubIssuesView', () => {
 
     await screen.findByText('Crash when opening the Changes tab');
     await user.click(screen.getByRole('radio', { name: 'Fechados' }));
-    await user.selectOptions(
+    await chooseSelectOption(
+      user,
       screen.getByRole('combobox', { name: 'Motivo do fechamento' }),
-      'not_planned',
+      'Não planejadas',
     );
 
     await waitFor(() =>
@@ -151,7 +157,11 @@ describe('GitHubIssuesView', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nova issue' });
 
     await user.type(within(dialog).getByLabelText('Título'), 'New issue');
-    await user.selectOptions(within(dialog).getByLabelText('Milestone'), '1');
+    await chooseSelectOption(
+      user,
+      within(dialog).getByRole('combobox', { name: 'Milestone' }),
+      'v1.0',
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Criar issue' }));
 
     await waitFor(() =>

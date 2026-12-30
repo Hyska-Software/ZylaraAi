@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { AudioDictationStatus, AudioModelDownloadEvent } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
@@ -95,34 +96,39 @@ afterEach(() => {
 
 describe('VoiceTab — Configurações → Voz', () => {
   it('carrega o status e mostra Automático + os 20 idiomas mais falados', async () => {
+    const user = userEvent.setup();
     render(<VoiceTab />);
-    expect(await screen.findByRole('option', { name: '中文（普通话）' })).toBeTruthy();
     expect(mocks.getAudioDictationStatus).toHaveBeenCalledTimes(1);
 
     const select = screen.getByRole('combobox', {
       name: 'Idioma do ditado por voz',
-    }) as HTMLSelectElement;
-    expect(select.value).toBe('auto');
+    });
+    expect(select.textContent).toContain('Automático (detectar)');
+
+    await user.click(select);
+    // As opções só existem no portal enquanto o Select está aberto; esperar pelo
+    // catálogo (carregado de forma assíncrona) antes de conferir a lista inteira.
+    await screen.findByRole('option', { name: '日本語' });
+    const options = screen.getAllByRole('option');
     // 1 opção "Automático" + 20 idiomas do catálogo do backend.
-    expect(select.options).toHaveLength(21);
-    const values = Array.from(select.options).map((option) => option.value);
-    expect(values[0]).toBe('auto');
+    expect(options).toHaveLength(21);
+    expect(options[0]?.textContent).toBe('Automático (detectar)');
     for (const language of LANGUAGES) {
-      expect(values).toContain(language.code);
+      expect(screen.getByRole('option', { name: language.label })).toBeTruthy();
     }
     expect(screen.getByRole('option', { name: 'Português' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'العربية' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: '日本語' })).toBeTruthy();
     expect(screen.getByRole('option', { name: '한국어' })).toBeTruthy();
+    await user.keyboard('{Escape}');
   });
 
   it('salva o idioma escolhido e o modelo padrão nas configurações', async () => {
+    const user = userEvent.setup();
     render(<VoiceTab />);
-    await screen.findByRole('option', { name: '日本語' });
+    const select = await screen.findByRole('combobox', { name: 'Idioma do ditado por voz' });
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Idioma do ditado por voz' }), {
-      target: { value: 'ja' },
-    });
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: '日本語' }));
     await waitFor(() =>
       expect(saveSettings).toHaveBeenCalledWith({ audioDictationLanguage: 'ja' }),
     );
@@ -157,7 +163,7 @@ describe('VoiceTab — Configurações → Voz', () => {
       },
     );
     render(<VoiceTab />);
-    await screen.findByRole('option', { name: '日本語' });
+    await screen.findByText('Microfone interno');
 
     const downloadButtons = screen.getAllByRole('button', { name: 'Baixar' });
     expect(downloadButtons).toHaveLength(2);
@@ -185,7 +191,7 @@ describe('VoiceTab — Configurações → Voz', () => {
         }),
     );
     render(<VoiceTab />);
-    await screen.findByRole('option', { name: '日本語' });
+    await screen.findByText('Microfone interno');
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Baixar' })[0]);
     await waitFor(() => expect(mocks.downloadAudioModel).toHaveBeenCalled());
@@ -232,7 +238,7 @@ describe('VoiceTab — Configurações → Voz', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('backend offline');
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     await waitFor(() => expect(mocks.getAudioDictationStatus).toHaveBeenCalledTimes(2));
-    await screen.findByRole('option', { name: '日本語' });
+    expect(await screen.findByText('Microfone interno')).toBeTruthy();
   });
 
   it('mostra o microfone padrão e o aviso de privacidade', async () => {

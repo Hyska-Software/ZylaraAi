@@ -15,7 +15,11 @@ import {
   IconButton,
   Input,
   Label,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Spinner,
   Textarea,
 } from '@/components/ui';
@@ -281,16 +285,22 @@ export function AgentPlaybooksView({ agentId }: { agentId: string | null }) {
               <p id="playbook-steps-hint" className="text-[11px] text-foreground-muted">
                 {t('playbooks.stepsHint')}
               </p>
-              <NativeSelect
-                aria-label={t('playbooks.gateHint')}
+              <Select
                 value="hint"
-                onChange={(event) => {
-                  if (event.target.value === 'gate') setStepsText((current) => `${current}${current.endsWith('\n') || !current ? '' : '\n'}!`);
+                onValueChange={(value) => {
+                  if (value === 'gate') {
+                    setStepsText((current) => `${current}${current.endsWith('\n') || !current ? '' : '\n'}!`);
+                  }
                 }}
               >
-                <option value="hint">{t('playbooks.gateHint')}</option>
-                <option value="gate">{t('playbooks.addGate')}</option>
-              </NativeSelect>
+                <SelectTrigger aria-label={t('playbooks.gateHint')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hint">{t('playbooks.gateHint')}</SelectItem>
+                  <SelectItem value="gate">{t('playbooks.addGate')}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             {error ? <p role="alert" className="text-[11px] text-danger">{error}</p> : null}
           </AgentDialogBody>

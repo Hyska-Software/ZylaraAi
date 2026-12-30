@@ -32,8 +32,12 @@ import {
   IconButton,
   Input,
   Label,
-  NativeSelect,
   SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Switch,
   Textarea,
 } from '@/components/ui';
@@ -242,37 +246,49 @@ export function GitHubPullRequestsView({ tab, className }: GitHubPullRequestsVie
           >
             {t('code:github.filters.reviewRequested')}
           </Button>
-          <NativeSelect
+          <Select
             value={sort}
-            className="h-8 w-auto pl-2.5 pr-7 text-[11px]"
-            wrapperClassName="w-auto shrink-0"
-            aria-label={t('code:github.filters.sort')}
-            onChange={(event) => {
+            onValueChange={(value) => {
               setPage(1);
-              setSort(event.target.value);
+              setSort(value);
             }}
           >
-            <option value="created">{t('code:github.filters.sortCreated')}</option>
-            <option value="updated">{t('code:github.filters.sortUpdated')}</option>
-            <option value="comments">{t('code:github.filters.sortComments')}</option>
-          </NativeSelect>
-          <NativeSelect
+            <SelectTrigger
+              size="sm"
+              aria-label={t('code:github.filters.sort')}
+              className="w-auto rounded-full text-[11px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created">{t('code:github.filters.sortCreated')}</SelectItem>
+              <SelectItem value="updated">{t('code:github.filters.sortUpdated')}</SelectItem>
+              <SelectItem value="comments">{t('code:github.filters.sortComments')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select
             value={label}
-            className="h-8 w-auto max-w-40 pl-2.5 pr-7 text-[11px]"
-            wrapperClassName="w-auto shrink-0"
-            aria-label={t('code:github.filters.label')}
-            onChange={(event) => {
+            onValueChange={(value) => {
               setPage(1);
-              setLabel(event.target.value);
+              setLabel(value);
             }}
           >
-            <option value="">{t('code:github.filters.anyLabel')}</option>
-            {labelOptions.map((entry) => (
-              <option key={entry.name} value={entry.name}>
-                {entry.name}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger
+              size="sm"
+              aria-label={t('code:github.filters.label')}
+              className="w-auto max-w-40 rounded-full text-[11px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">{t('code:github.filters.anyLabel')}</SelectItem>
+              {labelOptions.map((entry) => (
+                <SelectItem key={entry.name} value={entry.name}>
+                  {entry.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -522,36 +538,48 @@ export function GitHubNewPullRequestDialog({
         </DialogHeader>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 pb-5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
-              {t('code:github.newPr.head')}
-              <NativeSelect
-                value={head}
-                aria-label={t('code:github.newPr.head')}
-                onChange={(event) => setHead(event.target.value)}
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label
+                htmlFor="github-pr-head"
+                className="text-[12px] font-medium text-foreground-muted"
               >
-                {headOptions.length === 0 ? <option value="">—</option> : null}
-                {headOptions.map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
-            <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
-              {t('code:github.newPr.base')}
-              <NativeSelect
-                value={base}
-                aria-label={t('code:github.newPr.base')}
-                onChange={(event) => setBase(event.target.value)}
+                {t('code:github.newPr.head')}
+              </Label>
+              <Select value={head} onValueChange={(value) => setHead(value)}>
+                <SelectTrigger id="github-pr-head">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {headOptions.length === 0 ? <SelectItem value="">—</SelectItem> : null}
+                  {headOptions.map((branch) => (
+                    <SelectItem key={branch} value={branch}>
+                      {branch}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label
+                htmlFor="github-pr-base"
+                className="text-[12px] font-medium text-foreground-muted"
               >
-                {visibleBaseOptions.length === 0 ? <option value="">—</option> : null}
-                {visibleBaseOptions.map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+                {t('code:github.newPr.base')}
+              </Label>
+              <Select value={base} onValueChange={(value) => setBase(value)}>
+                <SelectTrigger id="github-pr-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {visibleBaseOptions.length === 0 ? <SelectItem value="">—</SelectItem> : null}
+                  {visibleBaseOptions.map((branch) => (
+                    <SelectItem key={branch} value={branch}>
+                      {branch}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newPr.fieldTitle')}

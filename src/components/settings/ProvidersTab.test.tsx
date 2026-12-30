@@ -53,6 +53,7 @@ vi.mock('sonner', () => ({
 
 // Imported after the mocks above.
 import { ProvidersTab } from '@/components/settings/ProvidersTab';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 import { catalog } from '@/lib/catalog';
 import type {
   LoginChallenge,
@@ -708,25 +709,25 @@ describe('ProvidersTab — janela de contexto OpenAI', () => {
     const dialog = await openConfig(user, 'OpenAI (ChatGPT)');
     const contextWindow = within(dialog).getByRole('combobox', {
       name: 'Janela de contexto do plano ChatGPT',
-    }) as HTMLSelectElement;
+    });
 
-    expect(contextWindow.value).toBe('default');
+    expect(contextWindow.textContent).toContain('Usar padrão do modelo');
 
-    await user.selectOptions(contextWindow, '248000');
+    await chooseSelectOption(user, contextWindow, '248k tokens');
     await waitFor(() =>
       expect(mocks.saveSettings).toHaveBeenLastCalledWith(
         expect.objectContaining({ openaiPlanContextWindow: 248_000 }),
       ),
     );
 
-    await user.selectOptions(contextWindow, '512000');
+    await chooseSelectOption(user, contextWindow, '512k tokens');
     await waitFor(() =>
       expect(mocks.saveSettings).toHaveBeenLastCalledWith(
         expect.objectContaining({ openaiPlanContextWindow: 512_000 }),
       ),
     );
 
-    await user.selectOptions(contextWindow, 'default');
+    await chooseSelectOption(user, contextWindow, 'Usar padrão do modelo');
     await waitFor(() =>
       expect(mocks.saveSettings).toHaveBeenLastCalledWith(
         expect.objectContaining({ openaiPlanContextWindow: null }),

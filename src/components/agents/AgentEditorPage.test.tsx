@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({
   getSkills: vi.fn(),
@@ -21,6 +22,7 @@ const AUTONOMOUS_MODE_WARNING = i18n.t('code:permissions.autonomousWarning');
 import { useAgentStore, useAppStore, useUiStore } from '@/lib/store';
 import type { Agent } from '@/lib/types';
 import { AgentEditorPage } from './AgentEditorPage';
+import { chooseSelectOption } from '@/components/ui/select.testing';
 
 const BASIC_ACTIONS = [
   'Busca web',
@@ -77,13 +79,16 @@ afterEach(() => {
 });
 
 describe('AgentEditorPage — criação', () => {
-  it('abre com todas as ações básicas e os padrões de workspace/permissão', () => {
+  it('abre com todas as ações básicas e os padrões de workspace/permissão', async () => {
+    const user = userEvent.setup();
     useAgentStore.setState({ agentsById: {}, orderedIds: [], status: 'ready' });
     render(<AgentEditorPage />);
 
-    const department = screen.getByLabelText('Departamento') as HTMLSelectElement;
-    expect(department.value).toBe('Geral');
-    expect(screen.getByRole('option', { name: 'Geral' })).toBeTruthy();
+    const department = screen.getByRole('combobox', { name: 'Departamento' });
+    expect(department.textContent).toContain('Geral');
+    await user.click(department);
+    expect(await screen.findByRole('option', { name: 'Geral' })).toBeTruthy();
+    await user.keyboard('{Escape}');
 
     // Radix Tabs activates on pointer/mouse down, not on a bare click.
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
@@ -95,11 +100,13 @@ describe('AgentEditorPage — criação', () => {
     }
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
-    expect((screen.getByLabelText('Pasta de trabalho') as HTMLSelectElement).value).toBe('');
-    expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('autonomous');
-    expect((screen.getByLabelText('Ambiente de computador') as HTMLSelectElement).value).toBe(
-      'auto',
+    expect(screen.getByRole('combobox', { name: 'Pasta de trabalho' }).textContent).toContain(
+      'Pasta interna do aplicativo',
     );
+    expect(screen.getByRole('combobox', { name: 'Permissões' }).textContent).toContain('Autônomo');
+    expect(
+      screen.getByRole('combobox', { name: 'Ambiente de computador' }).textContent,
+    ).toContain('Automático');
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Avançado' }));
     // The global image is shown as the effective default, without becoming an override.
@@ -125,13 +132,18 @@ describe('AgentEditorPage — criação', () => {
     expect(codeSwitch.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('avisa que o modo Autônomo não pede confirmação e esconde o aviso fora dele', () => {
+  it('avisa que o modo Autônomo não pede confirmação e esconde o aviso fora dele', async () => {
+    const user = userEvent.setup();
     render(<AgentEditorPage />);
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
 
     expect(screen.getByText(AUTONOMOUS_MODE_WARNING)).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Permissões'), { target: { value: 'edit' } });
+    await chooseSelectOption(
+      user,
+      screen.getByRole('combobox', { name: 'Permissões' }),
+      'Editar',
+    );
 
     expect(screen.queryByText(AUTONOMOUS_MODE_WARNING)).toBeNull();
   });
@@ -267,7 +279,8 @@ describe('AgentEditorPage — templates', () => {
     lastActiveAt: null,
   };
 
-  it('lista departamentos existentes e permite criar um departamento novo', () => {
+  it('lista departamentos existentes e permite criar um departamento novo', async () => {
+    const user = userEvent.setup();
     useAgentStore.setState({
       agentsById: { [existing.id]: existing },
       orderedIds: [existing.id],
@@ -275,15 +288,16 @@ describe('AgentEditorPage — templates', () => {
     });
     render(<AgentEditorPage />);
 
-    const department = screen.getByLabelText('Departamento') as HTMLSelectElement;
-    expect(department.value).toBe('Geral');
-    expect(screen.getByRole('option', { name: 'Engenharia' })).toBeTruthy();
+    const department = screen.getByRole('combobox', { name: 'Departamento' });
+    expect(department.textContent).toContain('Geral');
+    await user.click(department);
+    expect(await screen.findByRole('option', { name: 'Engenharia' })).toBeTruthy();
 
-    fireEvent.change(department, { target: { value: 'Engenharia' } });
-    expect(department.value).toBe('Engenharia');
+    await user.click(screen.getByRole('option', { name: 'Engenharia' }));
+    expect(department.textContent).toContain('Engenharia');
 
-    const createOption = screen.getByRole('option', { name: 'Criar novo departamento' });
-    fireEvent.change(department, { target: { value: createOption.getAttribute('value') } });
+    await user.click(department);
+    await user.click(await screen.findByRole('option', { name: 'Criar novo departamento' }));
     const newDepartment = screen.getByLabelText('Nome do novo departamento') as HTMLInputElement;
     fireEvent.change(newDepartment, { target: { value: 'Pesquisa Operacional' } });
     expect(newDepartment.value).toBe('Pesquisa Operacional');
@@ -327,7 +341,7 @@ describe('AgentEditorPage — templates', () => {
     // Applying jumps back to Identity with the template fields filled in.
     expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Pesquisador');
     expect((screen.getByLabelText('Papel') as HTMLInputElement).value).toBe('Pesquisador');
-    expect((screen.getByLabelText('Departamento') as HTMLSelectElement).value).toBe('Pesquisa');
+    expect(screen.getByRole('combobox', { name: 'Departamento' }).textContent).toContain('Pesquisa');
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
     expect(screen.getByRole('switch', { name: 'Busca web' }).getAttribute('aria-checked')).toBe(
@@ -337,7 +351,7 @@ describe('AgentEditorPage — templates', () => {
       'false',
     );
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
-    expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('read_only');
+    expect(screen.getByRole('combobox', { name: 'Permissões' }).textContent).toContain('Leitura');
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Memória' }));
     expect(screen.getByRole('switch', { name: 'Memória durável' }).getAttribute('aria-checked')).toBe(
@@ -358,7 +372,7 @@ describe('AgentEditorPage — templates', () => {
       'true',
     );
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
-    expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('edit');
+    expect(screen.getByRole('combobox', { name: 'Permissões' }).textContent).toContain('Editar');
   });
 
   it('mostra as categorias da página e não exibe templates ao editar', () => {

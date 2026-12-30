@@ -18,7 +18,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  NativeSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Spinner,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -170,20 +174,29 @@ function TaskBoardCard({
 
       {reassignable ? (
         <>
-          <NativeSelect
-            aria-label={t('tasks.reassignAria', { title: task.title })}
-            className="mt-2 h-8 w-full rounded-lg text-[11px]"
+          <Select
             value=""
-            disabled={busy}
-            onChange={(event) => onReassign(task, event.target.value)}
+            onValueChange={(value) => {
+              if (value) onReassign(task, value);
+            }}
           >
-            <option value="">{t('tasks.reassign')}</option>
-            {candidates.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger
+              aria-label={t('tasks.reassignAria', { title: task.title })}
+              size="sm"
+              className="mt-2 w-full text-[11px]"
+              disabled={busy}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">{t('tasks.reassign')}</SelectItem>
+              {candidates.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {entry.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button
             size="sm"
             variant="ghost"
