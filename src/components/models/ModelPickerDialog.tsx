@@ -63,6 +63,7 @@ import {
   Kbd,
 } from '@/components/ui';
 import { ModelDetailPanel } from './ModelDetailPanel';
+import { ProviderGlyph } from '@/components/settings/ProviderGlyph';
 import { FamilyAvatar } from './FamilyAvatar';
 import { authStatusFor } from './providerAuth';
 import { ALL_PROVIDERS, ProviderSelect } from './ProviderSelect';
@@ -649,10 +650,15 @@ function ModelLockedDialog({
               {modelName}
             </p>
             <p
-              className="truncate text-[11px] text-foreground-subtle"
+              className="flex min-w-0 items-center gap-1 text-[11px] text-foreground-subtle"
               title={providerName}
             >
-              {providerName}
+              <ProviderGlyph
+                providerId={provider?.id ?? selection.providerId}
+                name={providerName}
+                size={12}
+              />
+              <span className="truncate">{providerName}</span>
             </p>
           </div>
         </div>

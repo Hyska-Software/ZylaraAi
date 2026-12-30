@@ -221,3 +221,17 @@ describe('ModelTab — contexto', () => {
     });
   });
 });
+
+describe('ModelTab — ícones dos provedores', () => {
+  it('mostra a logo do app no provedor ZylaraAI do seletor', async () => {
+    const user = userEvent.setup();
+    render(<ModelTab />);
+
+    const trigger = screen.getByRole('combobox', { name: 'Provedor padrão' });
+    expect(trigger.querySelector('svg')).not.toBeNull();
+
+    await user.click(trigger);
+    const option = await screen.findByRole('option', { name: 'ZylaraAI' });
+    expect(option.querySelector('img')?.getAttribute('src')).toBe('/brand/zylara-mark.svg');
+  });
+});

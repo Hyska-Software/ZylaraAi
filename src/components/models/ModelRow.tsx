@@ -5,6 +5,7 @@ import { formatContextWindow, formatPrice, isModelBlocked } from '@/lib/catalog'
 import { modelKey, type ModelListEntry } from '@/lib/modelMenu';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui';
+import { ProviderGlyph } from '@/components/settings/ProviderGlyph';
 import { CapabilityBadges } from './CapabilityBadges';
 import { FamilyAvatar } from './FamilyAvatar';
 
@@ -122,15 +123,27 @@ export const ModelRow = React.forwardRef<HTMLDivElement, ModelRowProps>(function
           </span>
           {compact ? (
             showProvider ? (
-              <span className="mt-0.5 block truncate text-[10.5px] text-foreground-subtle">
-                {entry.providerShortName}
+              <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[10.5px] text-foreground-subtle">
+                <ProviderGlyph
+                  providerId={entry.providerId}
+                  name={entry.providerName}
+                  size={12}
+                />
+                <span className="truncate">{entry.providerShortName}</span>
               </span>
             ) : null
           ) : (
             <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-foreground-subtle">
               {showProvider ? (
                 <>
-                  <span className="shrink-0">{entry.providerShortName}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1">
+                    <ProviderGlyph
+                      providerId={entry.providerId}
+                      name={entry.providerName}
+                      size={12}
+                    />
+                    <span>{entry.providerShortName}</span>
+                  </span>
                   <span aria-hidden>·</span>
                 </>
               ) : null}

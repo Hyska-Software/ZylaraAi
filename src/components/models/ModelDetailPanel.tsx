@@ -6,6 +6,7 @@ import { modelDetails } from '@/lib/modelMenu';
 import type { ProviderAuth, ProviderAuthStatus, ProviderKeyStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Badge, IconButton } from '@/components/ui';
+import { ProviderGlyph } from '@/components/settings/ProviderGlyph';
 import { CapabilityBadges } from './CapabilityBadges';
 import { FamilyAvatar } from './FamilyAvatar';
 import type { ModelDetailLineId, ModelListEntry } from '@/lib/modelMenu';
@@ -157,8 +158,18 @@ export function ModelDetailPanel({
           >
             {model.name}
           </h3>
-          <p className="mt-0.5 truncate text-[11px] text-foreground-subtle" title={model.id}>
-            {entry.providerName} · {model.id}
+          <p
+            className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-foreground-subtle"
+            title={model.id}
+          >
+            <ProviderGlyph
+              providerId={entry.providerId}
+              name={entry.providerName}
+              size={12}
+            />
+            <span className="truncate">
+              {entry.providerName} · {model.id}
+            </span>
           </p>
         </div>
         <IconButton

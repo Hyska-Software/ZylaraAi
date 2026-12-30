@@ -26,6 +26,7 @@ import {
   Slider,
 } from '@/components/ui';
 import { CapabilityBadges } from '@/components/models';
+import { ProviderGlyph } from '@/components/settings/ProviderGlyph';
 import { ThinkingSelector } from '@/components/models/ThinkingSelector';
 import { SettingRow, SettingsBlock, SettingsSection } from './shared';
 
@@ -152,12 +153,30 @@ export function ModelTab() {
             value={activeProvider?.id ?? ''}
             onValueChange={(value) => handleProviderChange(value)}
           >
-            <SelectTrigger aria-label={t('model.provider.aria')} className="w-[220px]">
+            <SelectTrigger
+              aria-label={t('model.provider.aria')}
+              className="w-[220px]"
+              icon={
+                activeProvider ? (
+                  <ProviderGlyph
+                    providerId={activeProvider.id}
+                    name={activeProvider.name}
+                    size={16}
+                  />
+                ) : undefined
+              }
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {providerList.map((provider) => (
-                <SelectItem key={provider.id} value={provider.id}>
+                <SelectItem
+                  key={provider.id}
+                  value={provider.id}
+                  icon={
+                    <ProviderGlyph providerId={provider.id} name={provider.name} size={16} />
+                  }
+                >
                   {provider.name}
                 </SelectItem>
               ))}

@@ -5,8 +5,9 @@
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, RefreshCw, Wallet } from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { BrandMark } from '@/components/chat/BrandMark';
 import { formatCredits } from '@/lib/zylaraAi';
 import { useAppStore } from '@/lib/store/appStore';
 import { useZylaraAiStore } from '@/lib/store/zylaraAiStore';
@@ -107,7 +108,7 @@ export function ZylaraAiProviderCard({ onOpenZylaraAi }: ZylaraAiProviderCardPro
           size="sm"
           onClick={onOpenZylaraAi}
           disabled={!onOpenZylaraAi}
-          leftIcon={<Wallet className="size-4" />}
+          leftIcon={<BrandMark size={16} />}
           rightIcon={<ExternalLink className="size-3.5" />}
         >
           {t('zylaraAi.providerCard.open')}

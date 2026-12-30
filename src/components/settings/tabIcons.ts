@@ -3,6 +3,7 @@
  * settings components so both `SettingsDialog` and the command palette use the
  * same icon per tab (ids/labels live in `lib/settingsTabs`).
  */
+import { createElement, type ComponentType } from 'react';
 import {
   ArrowUpCircle,
   Bot,
@@ -20,14 +21,28 @@ import {
   Settings2,
   Sparkles,
   SquareTerminal,
-  Wallet,
   Wand2,
   Wrench,
-  type LucideIcon,
+  type LucideProps,
 } from 'lucide-react';
+import { BrandMark } from '@/components/chat/BrandMark';
 import type { BuiltinSettingsTabId } from '@/lib/settingsTabs';
 
-export type SettingsTabIconMap = Record<BuiltinSettingsTabId, LucideIcon>;
+/** Props the settings rail and the command palette hand to a tab icon. */
+export type SettingsTabIconProps = Pick<
+  LucideProps,
+  'className' | 'strokeWidth' | 'aria-hidden'
+>;
+
+/** A Lucide icon or a bundled brand mark. */
+export type SettingsTabIcon = ComponentType<SettingsTabIconProps>;
+
+/** ZylaraAI is the app's own provider, so its tab wears the app logo. */
+function ZylaraTabIcon({ className }: SettingsTabIconProps) {
+  return createElement(BrandMark, { size: 16, className });
+}
+
+export type SettingsTabIconMap = Record<BuiltinSettingsTabId, SettingsTabIcon>;
 
 export const SETTINGS_TAB_ICONS: SettingsTabIconMap = {
   general: Settings2,
@@ -36,7 +51,7 @@ export const SETTINGS_TAB_ICONS: SettingsTabIconMap = {
   terminal: SquareTerminal,
   editor: FileCode2,
   providers: KeyRound,
-  'zylara-ai': Wallet,
+  'zylara-ai': ZylaraTabIcon,
   apps: PlugZap,
   model: Sparkles,
   voice: Mic,

@@ -372,6 +372,16 @@ describe('ZylaraAiTab', () => {
     expect(mocks.loginStart).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the app logo in the ZylaraAI heading', async () => {
+    render(<ZylaraAiTab />);
+
+    const heading = await screen.findByRole('heading', {
+      name: i18n.t('settings:zylaraAi.title'),
+      level: 2,
+    });
+    expect(heading.querySelector('img')?.getAttribute('src')).toBe('/brand/zylara-mark.svg');
+  });
+
   it('opens Stripe Checkout for a one-time credit pack in the system browser', async () => {
     render(<ZylaraAiTab />);
     await screen.findAllByText('8,000');

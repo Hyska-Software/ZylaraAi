@@ -7,7 +7,8 @@
  * keeping the group order here is what stops a new group from silently
  * disappearing (the v1 bug: a hardcoded `GROUP_ORDER` filtered unknown groups).
  */
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
+import type { LucideProps } from 'lucide-react';
 import { t } from '../i18n';
 import type { Agent, Conversation } from '../types';
 
@@ -67,6 +68,14 @@ export function paletteGroupLabel(id: PaletteGroupId): string {
 export type PaletteScope = 'all' | 'commands' | 'conversations';
 
 /**
+ * Minimal icon contract shared by Lucide icons and bundled brand marks (the
+ * ZylaraAI tab uses the app logo).
+ */
+export type PaletteIcon = ComponentType<
+  Pick<LucideProps, 'className' | 'strokeWidth' | 'aria-hidden'>
+>;
+
+/**
  * One executable command. Availability is resolved before the action reaches
  * the palette: context-specific commands simply are not part of the list.
  */
@@ -75,7 +84,7 @@ export interface PaletteAction {
   group: PaletteGroupId;
   label: string;
   description?: string;
-  icon: LucideIcon;
+  icon: PaletteIcon;
   /** Extra searchable words that are not displayed (synonyms, English terms). */
   keywords?: string;
   /** Hint shown on the right of the row, e.g. `${modKey}+N`. */

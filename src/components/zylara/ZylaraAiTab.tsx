@@ -20,9 +20,9 @@ import {
   RefreshCw,
   Repeat,
   Trash2,
-  Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { BrandMark } from '@/components/chat/BrandMark';
 import { isAllowedBillingUrl, openExternal } from '@/lib/genui/open-external';
 import { formatDate } from '@/lib/i18n/format';
 import {
@@ -404,7 +404,7 @@ export function ZylaraAiTab() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-foreground">
-            <Wallet aria-hidden className="size-4 text-accent" />
+            <BrandMark size={16} />
             {t('zylaraAi.title')}
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-foreground-muted">

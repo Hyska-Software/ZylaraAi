@@ -144,6 +144,12 @@ describe('ModelPickerDialog — provedor OpenAI', () => {
     expect(screen.getByRole('menuitemradio', { name: 'Go' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Zen' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'ZylaraAI' })).toBeTruthy();
+    expect(
+      screen
+        .getByRole('menuitemradio', { name: 'ZylaraAI' })
+        .querySelector('img')
+        ?.getAttribute('src'),
+    ).toBe('/brand/zylara-mark.svg');
     expect(screen.getByRole('menuitemradio', { name: 'ChatGPT' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Anthropic' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Gemini' })).toBeTruthy();

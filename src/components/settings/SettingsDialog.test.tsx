@@ -167,4 +167,11 @@ describe('SettingsDialog — aba controlada pelo uiStore (deep-link da paleta)',
     expect(footer?.querySelector('button')).not.toBeNull();
     expect(footer?.className).not.toContain('border-t');
   });
+
+  it('uses the app logo on the ZylaraAI settings tab', () => {
+    render(<SettingsDialog />);
+
+    const zylaraTab = tab('ZylaraAI');
+    expect(zylaraTab.querySelector('img')?.getAttribute('src')).toBe('/brand/zylara-mark.svg');
+  });
 });
