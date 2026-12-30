@@ -12,9 +12,9 @@ export interface CodeRunningAgentsProps {
 }
 
 /**
- * Icon-only strip of the agents working right now, shown above the Workspaces
- * section of the Code sidebar. It reuses the running-avatar motion of the
- * Agents layout; clicking an icon follows the run in the Agents layout.
+ * Icon-only strip of the agents working right now, shown right below the
+ * Workspaces header of the Code sidebar. It reuses the running-avatar motion of
+ * the Agents layout; clicking an icon follows the run in the Agents layout.
  */
 export function CodeRunningAgents({ runs, onNavigate }: CodeRunningAgentsProps) {
   const { t } = useTranslation('code');
@@ -37,7 +37,7 @@ export function CodeRunningAgents({ runs, onNavigate }: CodeRunningAgentsProps) 
     <div
       role="group"
       aria-label={t('sidebar.runningAgents.aria')}
-      className="flex min-w-0 shrink-0 items-center gap-0.5 px-1"
+      className="flex min-w-0 shrink-0 items-center gap-1 px-1"
     >
       {visible.map(({ run, agent }) => (
         <button
@@ -46,9 +46,9 @@ export function CodeRunningAgents({ runs, onNavigate }: CodeRunningAgentsProps) 
           title={agent.name}
           aria-label={t('sidebar.runningAgents.open', { name: agent.name })}
           onClick={() => openRun(run)}
-          className="flex size-8 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none"
+          className="flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none"
         >
-          <AgentAvatar avatar={agent.avatar} size="xs" activity="running" />
+          <AgentAvatar avatar={agent.avatar} size="sm" activity="running" />
         </button>
       ))}
     </div>

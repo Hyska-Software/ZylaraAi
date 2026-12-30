@@ -1423,7 +1423,8 @@ describe('CodeSidebar — agentes em execução', () => {
     return streamingState({ conversationId });
   }
 
-  it('mostra apenas o ícone animado do agente acima dos workspaces', async () => {
+  it('mostra apenas o ícone animado do agente abaixo do título Workspaces', async () => {
+    mocks.listWorkspaces.mockResolvedValue([workspace()]);
     seedRunningAgent();
     useChatStore.setState({
       conversations: [agentConversation()],
@@ -1437,15 +1438,21 @@ describe('CodeSidebar — agentes em execução', () => {
     expect(button.getAttribute('title')).toBe('Atlas');
     const avatar = button.querySelector('[data-activity="running"]');
     expect(avatar?.className).toContain('agent-avatar-running');
+    expect(avatar?.className).toContain('size-7');
 
     const group = screen.getByRole('group', { name: 'Agentes em execução' });
     const heading = document.getElementById('code-workspaces-heading');
     expect(heading).not.toBeNull();
     expect(
-      group.compareDocumentPosition(heading as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING,
+      (heading as HTMLElement).compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    const workspaces = screen.getByRole('region', { name: 'Workspaces' });
-    expect(workspaces.parentElement?.className).toContain('mt-1.5');
+    expect(group.closest('section')?.getAttribute('aria-labelledby')).toBe(
+      'code-workspaces-heading',
+    );
+    const firstWorkspace = await screen.findByRole('button', { name: 'zylara-core' });
+    expect(
+      group.compareDocumentPosition(firstWorkspace) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('não mostra a faixa quando nenhum agente está rodando', async () => {

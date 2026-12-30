@@ -912,8 +912,8 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
   /** The running-agent icons follow the run into the Agents layout, so they need it enabled. */
   const agentLayoutEnabled = useUiStore((state) => state.enabledLayouts.agent);
   const activeAgentRuns = useActiveAgentRuns(agentLayoutEnabled);
-  /** Nothing sits above the workspaces section without nav/plugin entries or running agents. */
-  const hasRowAboveWorkspaces = visibleCodeNav.length > 0 || activeAgentRuns.length > 0;
+  /** Nothing sits above the workspaces section without nav/plugin entries. */
+  const hasRowAboveWorkspaces = visibleCodeNav.length > 0;
   /** The rail already owns the settings/layout controls, so the footer collapses to plugins. */
   const footerContributions = useSlotContributions('code.sidebar.footer', { layout: 'code' });
   const showSidebarFooter = !compactRailEnabled || footerContributions.length > 0;
@@ -1275,14 +1275,6 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
         <Slot name="sidebar.nav.after" owner={{ layout: 'code' }} />
         <PluginSidebarTabStrip layout="code" appearance="inset" />
         <PluginSidebarTabHost layout="code" appearance="inset" />
-        {activeAgentRuns.length > 0 ? (
-          <CodeRunningAgents
-            runs={activeAgentRuns}
-            onNavigate={() => {
-              if (isCompact) onClose?.();
-            }}
-          />
-        ) : null}
 
         <div
           className={cn(
@@ -1377,6 +1369,15 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
                 </>
               }
             />
+
+            {activeAgentRuns.length > 0 ? (
+              <CodeRunningAgents
+                runs={activeAgentRuns}
+                onNavigate={() => {
+                  if (isCompact) onClose?.();
+                }}
+              />
+            ) : null}
 
             {workspaceSearchOpen ? (
               <div className="relative mt-1">

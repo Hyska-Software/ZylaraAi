@@ -92,7 +92,7 @@ describe('CodeRunningAgents', () => {
     const avatar = button.querySelector('[data-activity="running"]');
     expect(avatar).not.toBeNull();
     expect(avatar?.className).toContain('agent-avatar-running');
-    expect(avatar?.className).toContain('size-5');
+    expect(avatar?.className).toContain('size-7');
   });
 
   it('clicar abre a execução no layout Agentes e avisa a navegação', () => {
