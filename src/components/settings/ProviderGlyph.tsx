@@ -1,3 +1,4 @@
+import { BrandMark } from '@/components/chat/BrandMark';
 import { fallbackInitials } from '@/lib/modelIcons';
 import { PROVIDER_ICON_SVG } from '@/lib/providerIconAssets';
 import { PROVIDER_ICON_LABELS, providerIconFor } from '@/lib/providerIcons';
@@ -84,6 +85,24 @@ export function ProviderGlyph({
         )}
       >
         <Contributed aria-hidden style={{ width: size, height: size }} strokeWidth={1.75} />
+      </span>
+    );
+  }
+
+  if (icon === 'zylara') {
+    // ZylaraAI is the app's own provider: use the app logo (theme-aware
+    // BrandMark) instead of a mono third-party brand glyph.
+    return (
+      <span
+        aria-hidden
+        title={title ?? PROVIDER_ICON_LABELS[icon]}
+        style={{ width: size, height: size }}
+        className={cn(
+          'inline-flex shrink-0 select-none items-center justify-center',
+          className,
+        )}
+      >
+        <BrandMark size={size} />
       </span>
     );
   }
