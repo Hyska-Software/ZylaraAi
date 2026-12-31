@@ -663,6 +663,16 @@ describe('AgentChannelView — cor da bolha do usuário', () => {
     expect(bubble.className).not.toContain('ui-agent-bubble');
     expect(bubble.style.backgroundColor).toBe('');
   });
+
+  it('quebra palavras longas dentro da bolha do usuário', async () => {
+    const longWord = 'a'.repeat(400);
+    mocks.listAgentChannelMessages.mockResolvedValue([{ ...userMessage, content: longWord }]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText(longWord);
+    expect(bubble.className).toContain('wrap-anywhere');
+    expect(bubble.className).toContain('max-w-[80%]');
+  });
 });
 
 describe('AgentChannelView — largura ampla responsiva', () => {

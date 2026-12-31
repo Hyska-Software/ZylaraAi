@@ -117,7 +117,7 @@ const UserMessageItem = memo(function UserMessageItem({
   };
   const bubble = useStyleRecipe(
     'chat.message.user',
-    'ui-user-bubble whitespace-pre-wrap break-words rounded-3xl rounded-tr-lg bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
+    'ui-user-bubble max-w-full min-w-0 whitespace-pre-wrap wrap-anywhere rounded-3xl rounded-tr-lg bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
   );
   /* 1:1 agent conversation: the user bubble follows the agent mascot color.
      Channel-owned private threads and plugin recipes with their own surface
@@ -155,7 +155,7 @@ const UserMessageItem = memo(function UserMessageItem({
       transition={reduceMotion ? { duration: 0 } : MESSAGE_MOTION.transition}
       className={cn('group/message flex flex-col items-end', isGroupStart ? 'mt-7' : 'mt-3')}
     >
-      <div className="flex max-w-[80%] flex-col items-end gap-1.5">
+      <div className="flex max-w-[80%] min-w-0 flex-col items-end gap-1.5">
         {attachments.length > 0 ? (
           <Slot name="chat.message.attachments.frame" owner={owner}>
             <AttachmentChips attachments={attachments} align="end" />

@@ -669,7 +669,7 @@ export function AgentChannelView({
                         >
                           <div
                             className={cn(
-                              'max-w-[80%] whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
+                              'max-w-[80%] whitespace-pre-wrap wrap-anywhere rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
                               userBubbleTint && 'ui-agent-bubble',
                             )}
                             data-agent-tint={userBubbleTint ? 'true' : undefined}

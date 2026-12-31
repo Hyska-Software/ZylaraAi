@@ -363,6 +363,18 @@ describe('MessageItem — mensagem normal do usuário (regressão)', () => {
     const edit = screen.getByRole('button', { name: 'Editar mensagem' }) as HTMLButtonElement;
     expect(edit.disabled).toBe(true);
   });
+
+  it('quebra palavras longas sem estourar a bolha nem a coluna', () => {
+    const longWord = 'a'.repeat(400);
+    renderMessage(message({ content: longWord }));
+
+    const bubble = screen.getByText(longWord);
+    expect(bubble.className).toContain('wrap-anywhere');
+    expect(bubble.className).not.toContain('break-words');
+    expect(bubble.className).toContain('max-w-full');
+    expect(bubble.parentElement?.className).toContain('max-w-[80%]');
+    expect(bubble.parentElement?.className).toContain('min-w-0');
+  });
 });
 
 describe('MessageItem — reações do agente', () => {
