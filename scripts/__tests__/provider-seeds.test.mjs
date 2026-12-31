@@ -46,8 +46,22 @@ test('ships every API-key provider the "See more" dialog expects', () => {
     assert.ok(seed.description, seed.id);
     assert.ok(seed.consoleUrl.startsWith('https://'), seed.id);
     assert.ok(seed.docsUrl.startsWith('https://'), seed.id);
-    assert.ok(PROVIDER_CATEGORIES.includes(seed.category), seed.id);
+    if (seed.curated) {
+      assert.equal(seed.category, undefined, seed.id);
+    } else {
+      assert.ok(PROVIDER_CATEGORIES.includes(seed.category), seed.id);
+    }
   }
+});
+
+test('pins xAI as a curated API-key provider', () => {
+  const xai = EXTRA_PROVIDERS.find((seed) => seed.id === 'xai');
+  assert.equal(xai?.curated, true);
+  assert.equal(xai?.category, undefined);
+  assert.deepEqual(
+    EXTRA_PROVIDERS.filter((seed) => seed.curated).map((seed) => seed.id),
+    ['xai'],
+  );
 });
 
 test('endpoints pair the provider protocol with the model-list probe', () => {
@@ -88,4 +102,16 @@ test('validation rejects duplicated ids, bad urls, env names and categories', ()
   assert.match(validateProviderSeeds([{ ...base, protocol: 'grpc' }]).join(), /unknown protocol/);
   assert.match(validateProviderSeeds([{ ...base, category: 'other' }]).join(), /unknown category/);
   assert.match(validateProviderSeeds([{ ...base, name: '   ' }]).join(), /missing name/);
+  assert.deepEqual(
+    validateProviderSeeds([{ ...base, category: undefined, curated: true }]),
+    [],
+  );
+  assert.match(
+    validateProviderSeeds([{ ...base, curated: true }]).join(),
+    /must not have a category/,
+  );
+  assert.match(
+    validateProviderSeeds([{ ...base, category: undefined }]).join(),
+    /unknown category/,
+  );
 });

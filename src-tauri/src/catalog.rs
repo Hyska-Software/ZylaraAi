@@ -649,6 +649,27 @@ mod tests {
     }
 
     #[test]
+    fn embedded_catalog_has_xai_as_a_curated_api_key_provider() {
+        let catalog = embedded();
+        let xai = catalog.provider("xai").expect("provedor xai");
+        assert_eq!(xai.auth, ProviderAuth::ApiKey);
+        assert!(xai.category.is_none(), "xAI é curado e não entra em Ver mais provedores");
+        assert_eq!(
+            xai.endpoints.get("openai-chat").map(String::as_str),
+            Some("/chat/completions")
+        );
+        assert_eq!(
+            xai.endpoints.get("models").map(String::as_str),
+            Some("/models")
+        );
+        assert!(!xai.models.is_empty(), "xAI sem modelos no seed");
+        assert!(
+            xai.models.iter().any(|model| model.id == xai.default_model_id),
+            "defaultModelId precisa existir no provider"
+        );
+    }
+
+    #[test]
     fn provider_category_is_optional() {
         let raw = r#"{
             "id": "acme",

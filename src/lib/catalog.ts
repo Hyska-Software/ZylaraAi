@@ -36,6 +36,7 @@ export const CURATED_PROVIDER_IDS: readonly string[] = [
   'openai',
   'anthropic',
   'gemini',
+  'xai',
 ];
 
 /** True when the provider belongs to the curated "popular" set. */

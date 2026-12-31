@@ -389,7 +389,7 @@ describe('ModelPill (model step)', () => {
 
     expect(await within(dialog).findByText('Zen · Claude')).toBeTruthy();
     expect(
-      within(dialog).getByText('Go + Zen + ZylaraAI + ChatGPT + Anthropic + Gemini'),
+      within(dialog).getByText('Go + Zen + ZylaraAI + ChatGPT + Anthropic + Gemini + xAI'),
     ).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Provedor' })).toBeNull();
     expect(
@@ -413,7 +413,7 @@ describe('ModelPill (model step)', () => {
     ).toContain('Todos os provedores');
     expect(within(dialog).getAllByRole('option')).toHaveLength(ALL_AVAILABLE_COUNT);
     expect(within(dialog).getByText(countLabel(ALL_AVAILABLE_COUNT))).toBeTruthy();
-    for (const provider of ['Zen', 'ChatGPT', 'Anthropic', 'Gemini']) {
+    for (const provider of ['Zen', 'ChatGPT', 'Anthropic', 'Gemini', 'xAI']) {
       expect(within(dialog).getAllByText(provider).length).toBeGreaterThan(0);
     }
   });

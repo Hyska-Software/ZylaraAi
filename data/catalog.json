@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-31T23:05:03.770Z",
+ "generatedAt": "2026-12-31T23:33:04.721Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -12576,7 +12576,6 @@
      "status": "stable"
     }
    ],
-   "category": "lab",
    "notes": [],
    "cache": null
   },

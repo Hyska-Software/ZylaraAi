@@ -1,6 +1,6 @@
 ---
 title: Models and providers
-description: Connect OpenCode, OpenAI, Anthropic, Gemini and 21 other providers, choose a model, control thinking and read usage.
+description: Connect OpenCode, OpenAI, Anthropic, Gemini, xAI and 20 other providers, choose a model, control thinking and read usage.
 ---
 
 Zylara does not include model access. You connect a provider, and requests go from your
@@ -8,7 +8,7 @@ machine straight to that provider's API with your credential.
 
 ## Supported providers
 
-The bundled catalog has **26 providers and 464 models**. Five are featured in
+The bundled catalog has **26 providers and 464 models**. Six are featured in
 **Settings → Providers**:
 
 | Provider | Authentication | Notes |
@@ -18,8 +18,9 @@ The bundled catalog has **26 providers and 464 models**. Five are featured in
 | **OpenAI** | API key `sk-…` **or** **Continue with ChatGPT** | The ChatGPT sign-in uses your plan for eligible models |
 | **Anthropic** | API key `sk-ant-…` | Official API, pay-as-you-go; no subscription sign-in |
 | **Gemini** | API key `AIza…` | Also accepts `GOOGLE_API_KEY` |
+| **xAI (Grok)** | API key | Also accepts `XAI_API_KEY` |
 
-**See more providers** lists 21 further key-based services: DeepSeek, xAI (Grok), Mistral,
+**See more providers** lists 20 further key-based services: DeepSeek, Mistral,
 Moonshot (Kimi), Z.AI (GLM), MiniMax, Inception (Mercury), StepFun, OpenRouter, Vercel AI
 Gateway, Groq, Together AI, Fireworks AI, Cerebras, NVIDIA NIM, DeepInfra, SiliconFlow,
 SambaNova, Scaleway, Novita AI and Venice AI.

@@ -190,7 +190,14 @@ describe('ProvidersTab — lista de provedores', () => {
   it('lista os provedores populares com ícone, descrição, status e botão', async () => {
     await renderTab();
 
-    for (const name of ['OpenCode Go', 'OpenCode Zen', 'OpenAI (ChatGPT)', 'Anthropic', 'Google Gemini']) {
+    for (const name of [
+      'OpenCode Go',
+      'OpenCode Zen',
+      'OpenAI (ChatGPT)',
+      'Anthropic',
+      'Google Gemini',
+      'xAI (Grok)',
+    ]) {
       expect(providerRow(name)).toBeTruthy();
     }
 
@@ -205,6 +212,7 @@ describe('ProvidersTab — lista de provedores', () => {
     expect(
       within(providerRow('Google Gemini')).getByText(/Modelos Gemini com uma API key/),
     ).toBeTruthy();
+    expect(within(providerRow('xAI (Grok)')).getByText(/Modelos Grok pela API da xAI/)).toBeTruthy();
 
     // Unconfigured providers show only the Connect action (no status chip).
     const openai = providerRow('OpenAI (ChatGPT)');
@@ -560,7 +568,7 @@ describe('ProvidersTab — lista de provedores', () => {
 describe('ProvidersTab — Ver mais provedores', () => {
   /** Only the curated providers remain, so the dialog shows the empty state. */
   function curatedOnly() {
-    const curated = new Set(['opencode-go', 'opencode-zen', 'openai', 'anthropic', 'gemini']);
+    const curated = new Set(['opencode-go', 'opencode-zen', 'openai', 'anthropic', 'gemini', 'xai']);
     useAppStore.setState({
       providers: catalog.providers.filter((provider) => curated.has(provider.id)),
     });
@@ -598,6 +606,7 @@ describe('ProvidersTab — Ver mais provedores', () => {
 
     // Curated providers stay in the popular list only.
     expect(within(dialog).queryByText('OpenCode Go')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Conectar xAI (Grok)' })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Conectar DeepSeek' })).toBeTruthy();
     // Bundled brand mark for a newly supported provider (`<title>` inside the SVG
     // and the glyph tooltip both carry the vendor name).

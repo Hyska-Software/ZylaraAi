@@ -666,6 +666,7 @@ describe('selectorProviders', () => {
       'openai',
       'anthropic',
       'gemini',
+      'xai',
     ]);
   });
 
@@ -695,15 +696,15 @@ describe('selectorProviders', () => {
     expect(
       ids(selectorProviders(allProviders, [{ providerId: 'deepseek', hasKey: true, source: 'settings' }], [])),
     ).toContain('deepseek');
-    expect(ids(selectorProviders(allProviders, [], [signedIn('xai')]))).toContain('xai');
+    expect(ids(selectorProviders(allProviders, [], [signedIn('mistral')]))).toContain('mistral');
     // A disconnected account does not make the provider selectable.
     expect(
       ids(
         selectorProviders(allProviders, [], [
-          { providerId: 'xai', state: 'signed-out' } as unknown as ProviderAuthStatus,
+          { providerId: 'mistral', state: 'signed-out' } as unknown as ProviderAuthStatus,
         ]),
       ),
-    ).not.toContain('xai');
+    ).not.toContain('mistral');
   });
 
   it('keeps the current selection and user-defined providers, drops the rest', () => {

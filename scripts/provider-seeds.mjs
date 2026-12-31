@@ -36,7 +36,10 @@ export const DEFAULT_MODEL_CAP = 20;
  * @property {string} protocol               Wire protocol id implemented in Rust.
  * @property {string} authEnv                Environment variable holding the key.
  * @property {string} mdProviderId           models.dev bucket with the model rows.
- * @property {string} category               One of {@link PROVIDER_CATEGORIES}.
+ * @property {string} [category]             One of {@link PROVIDER_CATEGORIES}; required for
+ *                                           "See more providers" seeds, omitted when curated.
+ * @property {boolean} [curated]             True when the API-key provider is pinned to
+ *                                           "Popular providers" (no catalog category).
  * @property {string} [defaultModel]         Preferred default id (falls back to the first).
  */
 
@@ -66,7 +69,7 @@ export const EXTRA_PROVIDERS = [
     protocol: CHAT,
     authEnv: 'XAI_API_KEY',
     mdProviderId: 'xai',
-    category: 'lab',
+    curated: true,
   },
   {
     id: 'mistral',
@@ -348,7 +351,13 @@ export function validateProviderSeeds(seeds = EXTRA_PROVIDERS) {
     if (seed.baseUrl.endsWith('/')) errors.push(`${id}: baseUrl must not end with "/"`);
     if (!KNOWN_PROTOCOLS.includes(seed.protocol)) errors.push(`${id}: unknown protocol ${seed.protocol}`);
     if (!ENV_PATTERN.test(seed.authEnv)) errors.push(`${id}: authEnv must be an env-var name`);
-    if (!PROVIDER_CATEGORIES.includes(seed.category)) errors.push(`${id}: unknown category ${seed.category}`);
+    if (seed.curated === true) {
+      if (seed.category !== undefined) {
+        errors.push(`${id}: curated seed must not have a category`);
+      }
+    } else if (!PROVIDER_CATEGORIES.includes(seed.category)) {
+      errors.push(`${id}: unknown category ${seed.category}`);
+    }
     if (seed.defaultModel !== undefined && !seed.defaultModel.trim()) {
       errors.push(`${id}: defaultModel must be omitted or non-empty`);
     }

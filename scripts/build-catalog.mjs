@@ -556,7 +556,9 @@ function buildApiKeyProvider(spec) {
     authEnv: spec.authEnv,
     defaultModelId,
     models,
-    category: spec.category,
+    // Curated API-key seeds are pinned to "Popular providers" like Gemini,
+    // Anthropic and OpenAI and never enter the "See more providers" dialog.
+    ...(spec.curated ? {} : { category: spec.category }),
     notes: [],
     // Prompt-cache behavior is unknown until probed (`scripts/probe-cache.mjs`);
     // `null` keeps the request free of unsupported cache directives.

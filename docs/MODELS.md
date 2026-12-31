@@ -150,17 +150,21 @@ removed the parameter). Reasoning follows the `anthropic` protocol table below
 
 ## Additional providers (API key, "See more providers")
 
-In addition to the curated providers (Go, Zen, OpenAI, Anthropic, Gemini), the catalog
-embeds 21 API key providers that speak the `openai-chat` protocol with Bearer. They do
-not appear under **Popular providers**: they live in **Settings › Providers ›
-See more providers**, grouped by the catalog `category` (`lab`,
-`aggregator`, `host`) and filterable via the modal search. None of them requires new
-transport code — all reuse the `openai-chat` adapter.
+In addition to the curated providers (Go, Zen, ZylaraAI, OpenAI, Anthropic, Gemini and
+xAI), the catalog embeds 20 API key providers that speak the `openai-chat` protocol
+with Bearer. They do not appear under **Popular providers**: they live in
+**Settings › Providers › See more providers**, grouped by the catalog `category`
+(`lab`, `aggregator`, `host`) and filterable via the modal search. None of them
+requires new transport code — all reuse the `openai-chat` adapter.
+
+xAI (Grok) uses the same API-key contract (`https://api.x.ai/v1`, `XAI_API_KEY`,
+`openai-chat` + `/models`) but is curated like Gemini: it lives under **Popular
+providers**, is always offered by the model selector, and carries no `category` in
+the catalog.
 
 | Provider | Base URL | `env` | Group |
 | --- | --- | --- | --- |
 | DeepSeek | `https://api.deepseek.com` | `DEEPSEEK_API_KEY` | lab |
-| xAI (Grok) | `https://api.x.ai/v1` | `XAI_API_KEY` | lab |
 | Mistral | `https://api.mistral.ai/v1` | `MISTRAL_API_KEY` | lab |
 | Moonshot (Kimi) | `https://api.moonshot.ai/v1` | `MOONSHOT_API_KEY` | lab |
 | Z.AI (GLM) | `https://api.z.ai/api/coding/paas/v4` | `ZAI_API_KEY` | lab |
@@ -198,7 +202,8 @@ Contract for each entry (`data/catalog.json`):
 To add another API key provider:
 
 1. Add the entry in `scripts/provider-seeds.mjs` (`id`, `baseUrl`,
-   `consoleUrl`, `docsUrl`, `authEnv`, `mdProviderId`, `category`).
+   `consoleUrl`, `docsUrl`, `authEnv`, `mdProviderId`, `category` — or
+   `curated: true` and no `category` to pin it under **Popular providers**).
 2. `node scripts/build-catalog.mjs` (or `--provider <id>` to regenerate only it)
    and check the model count printed at the end.
 3. Add `providers.description.<id>` to the three locales

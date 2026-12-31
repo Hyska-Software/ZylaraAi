@@ -9,6 +9,7 @@ import {
   getModel,
   getProvider,
   groupByFamily,
+  isCuratedProvider,
   isModelBlocked,
   modelBadges,
   modelDisplayName,
@@ -299,5 +300,15 @@ describe('API-key providers (See more providers)', () => {
     expect(getProvider('groq')?.category).toBe('host');
     // Curated providers carry no category: they never reach the dialog list.
     expect(getProvider('opencode-go')?.category ?? null).toBeNull();
+  });
+
+  it('pins xAI as a curated API-key provider without a dialog category', () => {
+    const xai = getProvider('xai');
+    expect(xai).toBeTruthy();
+    expect(isCuratedProvider('xai')).toBe(true);
+    expect(xai!.category ?? null).toBeNull();
+    expect(xai!.endpoints['openai-chat']).toBe('/chat/completions');
+    expect(xai!.endpoints.models).toBe('/models');
+    expect(xai!.models.length).toBeGreaterThan(0);
   });
 });

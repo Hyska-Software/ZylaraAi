@@ -16,7 +16,8 @@ Open **Settings → Providers** (`Ctrl/⌘ ,`). The list shows the recommended p
   API key starting with `sk-`.
 - **Anthropic** — a key starting with `sk-ant-`. The official API is pay-as-you-go.
 - **Gemini** — a key starting with `AIza`.
-- **Other providers** — **See more providers** lists 21 further key-based services.
+- **xAI (Grok)** — an API key from the xAI Console.
+- **Other providers** — **See more providers** lists 20 further key-based services.
 
 Press **Continue** and, if the provider offers it, **Test connection**. The badge next to
 the provider tells you where the credential came from: **Configured**, **Environment

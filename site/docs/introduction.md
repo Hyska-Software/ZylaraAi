@@ -46,7 +46,8 @@ Zylara does not resell model access. You connect a provider and pay it directly:
 - **OpenAI** — API key, or **Continue with ChatGPT** to use an eligible ChatGPT plan
 - **Anthropic** — official API, pay-as-you-go
 - **Gemini**
-- 21 further key-based providers (DeepSeek, xAI, Mistral, Moonshot, Z.AI, MiniMax,
+- **xAI (Grok)**
+- 20 further key-based providers (DeepSeek, Mistral, Moonshot, Z.AI, MiniMax,
   OpenRouter, Groq, Together, Fireworks, Cerebras, NVIDIA NIM, DeepInfra, SiliconFlow,
   SambaNova, Scaleway, Novita, Venice AI, Inception, StepFun, Vercel AI Gateway)
 

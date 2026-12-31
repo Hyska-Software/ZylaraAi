@@ -275,7 +275,9 @@ describe('ModelPill (edge) — busca hostil', () => {
     await user.type(search, '    ');
     // Só espaços não é uma busca: o seletor de provedor continua visível.
     expect(within(dialog).getByRole('button', { name: 'Provedor' })).toBeTruthy();
-    expect(within(dialog).queryByText('Go + Zen + ChatGPT + Anthropic + Gemini')).toBeNull();
+    expect(
+      within(dialog).queryByText('Go + Zen + ZylaraAI + ChatGPT + Anthropic + Gemini + xAI'),
+    ).toBeNull();
     expect(within(dialog).getByText(countLabel(GO_AVAILABLE_COUNT))).toBeTruthy();
   });
 
@@ -330,7 +332,7 @@ describe('ModelPill (edge) — busca hostil', () => {
     expect(options).toHaveLength(OPENCODE_SEARCH_COUNT);
     expect(new Set(options.map((option) => option.id)).size).toBe(OPENCODE_SEARCH_COUNT);
     expect(
-      within(dialog).getByText('Go + Zen + ZylaraAI + ChatGPT + Anthropic + Gemini'),
+      within(dialog).getByText('Go + Zen + ZylaraAI + ChatGPT + Anthropic + Gemini + xAI'),
     ).toBeTruthy();
 
     const activeId = search.getAttribute('aria-activedescendant');
