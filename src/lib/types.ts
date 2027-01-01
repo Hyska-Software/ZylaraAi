@@ -2993,8 +2993,6 @@ export interface Settings {
   reasoningDefault: string;
   /** OpenAI Responses `reasoning.summary`: `auto` (default) omits the field; `detailed` adds billed output tokens. */
   reasoningSummary?: 'auto' | 'detailed';
-  /** Step cap for turns without an explicit internal budget (0 disables the cap). */
-  turnMaxSteps?: number;
   /** Opt-in: replaces the reasoning selector with a sliding level control. */
   reasoningSliderEnabled?: boolean;
   /** Idioma do ditado por voz: `auto` ou um código do catálogo de 20 idiomas. */

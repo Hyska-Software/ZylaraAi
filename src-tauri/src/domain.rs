@@ -1568,9 +1568,6 @@ pub struct Settings {
     /// `auto` (default) omits the field: the summary is billed output and is
     /// replayed as input on later steps.
     pub reasoning_summary: String,
-    /// Step cap applied to turns without an explicit internal budget
-    /// (0 disables the cap).
-    pub turn_max_steps: u32,
     pub system_prompt: String,
     pub web_search_enabled: bool,
     pub file_creation_enabled: bool,
@@ -1845,11 +1842,8 @@ impl Default for Settings {
             locale: "en".into(),
             default_provider: "opencode-go".into(),
             default_model: "deepseek-v4.1-flash".into(),
-            // Provider default (omitted effort -> medium). The old `max` default
-            // forced the highest reasoning tier on every request.
-            reasoning_default: "auto".into(),
+            reasoning_default: "max".into(),
             reasoning_summary: "auto".into(),
-            turn_max_steps: 40,
             system_prompt: String::new(),
             web_search_enabled: true,
             file_creation_enabled: true,

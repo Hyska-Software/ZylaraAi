@@ -87,9 +87,9 @@ request. In the initial developer block the prompt is covered by implicit
 caching (cache read 0.05× on GPT-6.3 Astra). `prompt_cache_key` is not needed
 on GPT-5.6+ (routing is automatic); the plan route does not send it.
 
-**Reasoning defaults.** `Settings.reasoning_default` defaults to `auto`
-(provider default — GPT-6.3 Astra defaults to `medium` when `reasoning.effort`
-is omitted; settings v4 migrates the old factory default `max` once).
+**Reasoning defaults.** `Settings.reasoning_default` defaults to `max` (the
+factory default; `auto` remains a valid preference and lets the provider decide
+— GPT-6.3 Astra then uses `medium` when `reasoning.effort` is omitted).
 `reasoning.summary: "detailed"` is opt-in (`Settings.reasoning_summary`,
 default `auto` omits the field): the summary is billed output and is replayed
 as input. Compaction summaries never inherit the turn's effort (`Off` when the

@@ -973,11 +973,6 @@
       "description": "Solicita resúmenes detallados de razonamiento en las respuestas de OpenAI. Se cobran como tokens de salida y se reenvían en pasos posteriores; desactivado mantiene el valor predeterminado del proveedor.",
       "aria": "Activar resúmenes detallados de razonamiento"
     },
-    "turnMaxSteps": {
-      "label": "Pasos del modelo por turno",
-      "description": "Limita el bucle de herramientas de un turno. 0 desactiva el límite. Los subagentes heredan el mismo límite.",
-      "aria": "Pasos del modelo por turno"
-    },
     "slider": {
       "label": "Selector deslizante de nivel",
       "description": "Muestra la intensidad del razonamiento como un deslizador con un color distinto por nivel. Se aplica a todos los selectores de razonamiento.",

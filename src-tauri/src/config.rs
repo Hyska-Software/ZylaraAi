@@ -114,13 +114,7 @@ pub const APPROVAL_TIMEOUT_MAX_SECS: u32 = 3_600;
 /// de build local, nunca publicada) para a imagem publicada no GHCR. Um valor
 /// igual ao default antigo é migrado uma única vez; imagens customizadas são
 /// preservadas.
-///
-/// v4 (custo de tokens): o default de fábrica do esforço de raciocínio passa de
-/// `max` para `auto` (o provedor decide; no GPT-6.3 Astra vira `medium`). Como o
-/// campo existia sem UI explícita de default, um `"max"` persistido num arquivo
-/// v3 é o default antigo, não uma escolha do usuário — a migração de leitura o
-/// converte uma única vez.
-const SETTINGS_VERSION: u32 = 4;
+const SETTINGS_VERSION: u32 = 3;
 
 /// Normaliza a lista de skills desativadas vinda do disco ou do renderer:
 /// `trim`, descarta entradas vazias, remove duplicatas e ordena (a comparação
@@ -230,7 +224,6 @@ fn normalize_settings(mut settings: Settings) -> Settings {
     if !matches!(settings.reasoning_summary.as_str(), "auto" | "detailed") {
         settings.reasoning_summary = defaults.reasoning_summary;
     }
-    settings.turn_max_steps = settings.turn_max_steps.min(500);
     settings.audio_dictation_language =
         crate::audio::languages::normalize_dictation_language(&settings.audio_dictation_language)
             .unwrap_or_else(|| defaults.audio_dictation_language.clone());
@@ -415,22 +408,7 @@ fn parse_settings_json(raw: &str) -> Result<Settings, serde_json::Error> {
                 );
             }
         }
-        if version < 4 {
-            // v3 → v4: `max` was the factory default reasoning effort; reset it
-            // once to `auto` (provider default -> medium on GPT-6.3 Astra).
-            let legacy_reasoning_default = object
-                .get("reasoningDefault")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(|value| value.trim() == "max");
-            if legacy_reasoning_default {
-                object.insert(
-                    "reasoningDefault".to_string(),
-                    serde_json::Value::String("auto".to_string()),
-                );
-            }
-        }
-        if version < 3 {
-            // v2 → v3 only: a v3 file already carries an explicit choice.
+        if version < u64::from(SETTINGS_VERSION) {
             let legacy_computer_image = object
                 .get("computerDockerImage")
                 .and_then(serde_json::Value::as_str)
@@ -2770,39 +2748,30 @@ mod tests {
     }
 
     #[test]
-    fn legacy_reasoning_default_max_migrates_once_to_auto() {
-        let v3 = parse_settings_json(r#"{"settingsVersion":3,"reasoningDefault":"max"}"#)
-            .expect("parse v3 settings");
-        assert_eq!(v3.reasoning_default, "auto");
-
-        // After the migration (v4), an explicit `max` is preserved.
-        let v4 = parse_settings_json(r#"{"settingsVersion":4,"reasoningDefault":"max"}"#)
-            .expect("parse v4 settings");
-        assert_eq!(v4.reasoning_default, "max");
-
+    fn factory_default_reasoning_effort_is_max_and_summary_is_auto() {
         let fresh = parse_settings_json("{}").expect("parse empty settings");
-        assert_eq!(fresh.reasoning_default, "auto");
+        assert_eq!(fresh.reasoning_default, "max");
         assert_eq!(fresh.reasoning_summary, "auto");
-        assert_eq!(fresh.turn_max_steps, 40);
+
+        // A persisted `max` is preserved (no migration rewrites it).
+        let stored = parse_settings_json(r#"{"settingsVersion":3,"reasoningDefault":"max"}"#)
+            .expect("parse stored settings");
+        assert_eq!(stored.reasoning_default, "max");
     }
 
     #[test]
-    fn reasoning_summary_and_turn_max_steps_are_normalized() {
+    fn reasoning_summary_is_normalized() {
         let normalized = normalize_settings(Settings {
             reasoning_summary: "verbose".into(),
-            turn_max_steps: 9_999,
             ..Settings::default()
         });
         assert_eq!(normalized.reasoning_summary, "auto");
-        assert_eq!(normalized.turn_max_steps, 500);
 
         let detailed = normalize_settings(Settings {
             reasoning_summary: "detailed".into(),
-            turn_max_steps: 0,
             ..Settings::default()
         });
         assert_eq!(detailed.reasoning_summary, "detailed");
-        assert_eq!(detailed.turn_max_steps, 0);
     }
 
     #[test]
@@ -2939,7 +2908,7 @@ mod tests {
         assert_eq!(normalized.theme, "system");
         assert_eq!(normalized.locale, "en");
         assert_eq!(normalized.send_key, "enter");
-        assert_eq!(normalized.reasoning_default, "auto");
+        assert_eq!(normalized.reasoning_default, "max");
         assert_eq!(normalized.default_provider, "opencode-go");
         assert_eq!(normalized.default_model, "deepseek-v4.1-flash");
         assert!(normalized.code_execution_enabled);
@@ -2966,7 +2935,7 @@ mod tests {
             reasoning_default: "effort:valor com espaço".into(),
             ..Settings::default()
         });
-        assert_eq!(invalid.reasoning_default, "auto");
+        assert_eq!(invalid.reasoning_default, "max");
     }
     #[test]
     fn normalizes_theme_id_syntax_and_preserves_installed_ids() {
