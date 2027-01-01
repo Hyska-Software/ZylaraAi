@@ -32,7 +32,7 @@ use crate::harness::prompt::{
 
 /// Version of the Code prompt layout (part of the `prompt_snapshots` identity).
 /// Bump whenever the stable prompt text changes.
-pub const PROMPT_VERSION: u32 = 23;
+pub const PROMPT_VERSION: u32 = 24;
 
 /// Version of the compact GenUI catalog/guidance used by Agents-layout turns.
 /// Included only in agent prompt snapshot keys so older agent conversations

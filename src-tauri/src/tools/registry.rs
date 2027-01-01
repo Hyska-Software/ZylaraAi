@@ -356,7 +356,8 @@ pub static CHAT_SPECS: [ToolSpec; 16] = [
         mutating: false,
         requires_workspace: false,
         profiles: CHAT_ONLY,
-        guidance: "Check `list_skills` when the task matches an installed skill.",
+        guidance: "The Skills section already lists the installed skills; call `list_skills` only \
+                   when you need a fresh catalog (installed skills can change between turns).",
     },
     ToolSpec {
         name: "read_skill",
@@ -367,7 +368,8 @@ pub static CHAT_SPECS: [ToolSpec; 16] = [
         mutating: false,
         requires_workspace: false,
         profiles: CHAT_ONLY,
-        guidance: "Use `read_skill` to load the full instructions before running the skill's flow.",
+        guidance: "When the request matches a skill's description, call `read_skill(name)` once \
+                   and follow its instructions instead of guessing the workflow.",
     },
     ToolSpec {
         name: "list_artifacts",
@@ -514,7 +516,8 @@ pub static CODE_LIST_SKILLS_SPEC: ToolSpec = ToolSpec {
     mutating: false,
     requires_workspace: false,
     profiles: CODE_ADAPTED,
-    guidance: "Check `list_skills` when the task matches an installed skill.",
+    guidance: "The prompt already lists the installed skills; call `list_skills` only when you \
+               need a fresh catalog (installed skills can change between turns).",
 };
 
 pub static CODE_READ_SKILL_SPEC: ToolSpec = ToolSpec {
@@ -526,7 +529,8 @@ pub static CODE_READ_SKILL_SPEC: ToolSpec = ToolSpec {
     mutating: false,
     requires_workspace: false,
     profiles: CODE_ADAPTED,
-    guidance: "Use `read_skill` to load the full instructions before running the flow.",
+    guidance: "When the request matches a skill's description, call `read_skill(name)` once and \
+               follow its instructions (and file paths) instead of guessing the workflow.",
 };
 
 /// Generative UI validation is shared with the Chat profile but has its own

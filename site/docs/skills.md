@@ -95,10 +95,19 @@ The **Skills** page (sidebar, below **New chat**) groups skills by source: **Fro
 
 ## When the agent uses a skill
 
-The prompt lists the catalog; the agent calls `read_skill` for the one that matches, gets the
-instructions and the script paths, then uses [code execution](/docs/code-execution) to run
-them. The thinking block shows the read and the run, so you can see which skill produced a
-file.
+The prompt lists the catalog in Chat, Code and Agents (subagents do not load skills) and
+explains when and how to use it:
+
+- **When**: if the request matches a skill's description (file type, workflow, tool or
+  symptom), the agent reads that skill before acting. It picks the most specific match and
+  skips skills for simple answers or when nothing matches.
+- **How**: it calls `read_skill(name)` once, gets the instructions, `baseDir` and file paths,
+  follows the instructions (the user's request and the system instructions still take
+  precedence), opens `references/` only when needed and runs the helpers with
+  [code execution](/docs/code-execution) in Chat or `run_command` in Code/Agents.
+- `list_skills` returns the same catalog again when the agent needs a fresh read.
+
+The thinking block shows the read and the run, so you can see which skill produced a file.
 
 ## Writing a good skill
 

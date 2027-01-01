@@ -1014,8 +1014,9 @@ pub fn list_definition() -> ToolDefinition {
         name: "list_skills".to_string(),
         description: "List the installed skills (local instruction packages that teach how to \
                       produce specific file formats or follow a workflow). Returns a JSON array \
-                      of {name, description, source}. Always available; does not count towards \
-                      the data-tool budget."
+                      of {name, description, source}. The Skills section already lists them; call \
+                      this only when you need a fresh catalog. Always available; does not count \
+                      towards the data-tool budget."
             .to_string(),
         parameters: json!({
             "type": "object",
@@ -1029,10 +1030,11 @@ pub fn read_definition() -> ToolDefinition {
     ToolDefinition {
         name: "read_skill".to_string(),
         description: "Read a skill: returns its full instructions plus the absolute paths of its \
-                      helper files (baseDir/files). Call this before generating PDF/DOCX/XLSX/PPTX, \
-                      starting a workflow (planning, review, security, data, writing) or running \
-                      helper scripts. Always available; does not count towards the data-tool \
-                      budget."
+                      helper files (baseDir/files). Call it once when the request matches a \
+                      skill's description — before generating PDF/DOCX/XLSX/PPTX, starting a \
+                      workflow (planning, review, security, data, writing) or running helper \
+                      scripts — and follow its instructions. Always available; does not count \
+                      towards the data-tool budget."
             .to_string(),
         parameters: json!({
             "type": "object",
@@ -1624,6 +1626,21 @@ mod tests {
         assert!(section.contains("`pdf` (bundled)"));
         assert!(section.contains("`read_skill(name)`"));
         assert!(section.contains("Subagents"));
+        for needle in [
+            "**When to use**",
+            "**How to use**",
+            "`read_skill(name)` once",
+            "Skip skills for simple answers",
+            "pick the most specific one",
+            "still take precedence",
+            "`read_file` (absolute path)",
+            "`run_command` (when shell is available)",
+        ] {
+            assert!(
+                section.contains(needle),
+                "orientação de skills ausente no Code/Agents: {needle}"
+            );
+        }
         let empty = crate::harness::prompt::code_skills_section(&[]);
         assert!(empty.contains("No skills installed at the moment."));
         assert!(!empty.contains("## Installed skills"));

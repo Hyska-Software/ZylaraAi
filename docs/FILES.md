@@ -1175,9 +1175,16 @@ manage the artifacts in the library interface”. Plan and evidence:
   (`harness/mod.rs::code_prompt_snapshot`) appends the catalog for non-subagent
   turns and the fallback prompt builder appends the same section; subagents do
   not receive it (their toolset has no `list_skills`/`read_skill`).
-  `harness/cache/snapshot.rs::code_config_hash` (version 2) includes the skills
-  fingerprint so catalog changes invalidate the frozen Code snapshot once.
-  `PROMPT_VERSION` bumped: Chat 13→14, Code 22→23.
+  The section teaches **when** to use a skill (trigger from the description —
+  file type, workflow, tool or symptom —, pick the most specific, skip simple
+  tasks, do not open a skill just to look at it) and **how** (call
+  `read_skill(name)` once, follow the instructions with the user request and
+  system instructions taking precedence, open `references/...` from `files` on
+  demand with `read_file` in Code or `run_code` in Chat, run helpers from
+  `<baseDir>/scripts` with `run_command`/`run_code`, never edit or copy skill
+  files). `harness/cache/snapshot.rs::code_config_hash` (version 2) includes the
+  skills fingerprint so catalog changes invalidate the frozen Code snapshot
+  once. `PROMPT_VERSION` bumped: Chat 13→15, Code 22→24.
 - **Runtime hardening**: `tools/skills.rs::collect_files` ignores `__pycache__`,
   `.git`, `node_modules`, `*.pyc`/`*.pyo` and `.DS_Store`, so bytecode next to
   helpers is never listed to the model. `list_skills`/`read_skill` descriptions

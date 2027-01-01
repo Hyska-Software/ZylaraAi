@@ -24,7 +24,7 @@ use crate::tools::skills::Skill;
 /// Part of the persisted `prompt_snapshots` identity (`snapshot_key`, F2a):
 /// bump it whenever the prompt text/sections change so a session never reuses a
 /// snapshot built by an older prompt.
-pub const PROMPT_VERSION: u32 = 14;
+pub const PROMPT_VERSION: u32 = 15;
 
 /// Session date (`YYYY-MM-DD`) frozen from the conversation creation time.
 ///
@@ -452,6 +452,11 @@ fn artifact_library_section(options: &TurnOptions) -> String {
 
 /// Seção de skills: catálogo dinâmico (bundled + user) e regras de uso.
 ///
+/// Explica **quando** usar (gatilho pela descrição — tipo de arquivo, fluxo,
+/// ferramenta ou sintoma —, escolher a mais específica, pular em tarefas
+/// simples, não abrir só para olhar) e **como** usar (`read_skill(name)` uma
+/// vez, seguir as instruções como procedimento, precedência do pedido do
+/// usuário e das instruções do sistema, referências sob demanda e helpers).
 /// `list_skills`/`read_skill` estão sempre disponíveis e não entram no
 /// orçamento de ferramentas de dados; a seção só lista o que existe no runtime
 /// (mudou o diretório de skills, mudou o prompt) e só fala de `run_code` quando
@@ -460,19 +465,30 @@ fn skills_section(skills: &[Skill], options: &TurnOptions) -> String {
     let mut section = String::from(
         "# Skills\n\
          Skills are local packages of instructions (Markdown) that teach *how* to produce specific \
-         formats or follow a workflow. Browse the catalog with `list_skills` and read a skill with \
-         `read_skill(name)` before generating PDF/DOCX/XLSX/PPTX or following a workflow skill \
-         (planning, review, security, data, writing); `read_skill` returns the full instructions, \
-         the `baseDir`, and the `files` (absolute paths to the skill's files).\n\
-         - `list_skills` and `read_skill` are **always available** and do not count toward the \
-         6-call data-tool budget.\n",
+         formats or follow a workflow. The catalog below lists the installed skills as \
+         `name (source): description`.\n\
+         - **When to use**: if the request matches a skill's description (file type, workflow, tool \
+         or symptom), read that skill before generating PDF/DOCX/XLSX/PPTX or following a workflow \
+         skill (planning, review, security, data, writing). Skip skills for simple answers or when \
+         nothing matches; if several match, pick the most specific one; do not open a skill just to \
+         look at it.\n\
+         - **How to use**: call `read_skill(name)` once to get the full instructions, the `baseDir` \
+         and the `files` (absolute paths). Follow its instructions as the procedure for the task — \
+         the user's request and the system instructions still take precedence; if a capability the \
+         skill needs is unavailable, adapt with what you have and say so. Do not edit or copy the \
+         skill files.\n\
+         - `list_skills` returns the catalog again when you need a fresh read (installed skills can \
+         change between turns); `list_skills` and `read_skill` are **always available** and do not \
+         count toward the 6-call data-tool budget.\n",
     );
     if options.run_code {
         section.push_str(
             "- Run the skill helpers with `run_code`: the scripts live in `<baseDir>/scripts` and \
              use only the Python standard library (e.g. `subprocess.run([sys.executable, \
              '<baseDir>/scripts/make_docx.py', '--spec', 'spec.json', '--out', 'relatorio.docx'], \
-             check=True)`).\n\
+             check=True)`). Open a `references/...` file from `files` only when the skill asks for \
+             it or when the detail is needed, printing it inside `run_code` (e.g. \
+             `print(open(path, encoding=\"utf-8\").read())`).\n\
              - If a skill mentions optional libraries (python-docx, openpyxl, python-pptx, \
              reportlab, Pillow) that are not installed, use the skill's stdlib helper instead of \
              trying to install packages.\n",
@@ -529,17 +545,33 @@ pub(crate) fn skills_catalog_lines(skills: &[Skill]) -> String {
 
 /// Skills section for the Code/Agents profile (stable prompt prefix).
 ///
-/// Mirrors the Chat catalog lines with Code-specific guidance: helper scripts
-/// run with the workspace tools, subagents do not receive `read_skill`, and
-/// external repositories are read-only.
+/// Mirrors the Chat catalog lines (`skills_catalog_lines`) and teaches when and
+/// how to use a skill: trigger criteria (match the description, most specific,
+/// skip for simple tasks), `read_skill(name)` once, follow the instructions
+/// (user request and system instructions take precedence), references via
+/// `read_file` when pointed to, helpers via `run_command` when shell is
+/// available, subagents do not receive `read_skill`, and external repositories
+/// are read-only.
 pub(crate) fn code_skills_section(skills: &[Skill]) -> String {
     let mut section = String::from(
         "# Skills\n\
          Skills are local packages of instructions (Markdown) that teach *how* to produce specific \
-         formats or follow a workflow. Browse the catalog with `list_skills` and read a skill with \
-         `read_skill(name)`; `read_skill` returns the full instructions, the `baseDir` and the \
-         `files` (absolute paths to the skill's files). Run a skill's helper scripts with \
-         `run_command` (when shell is available) from that `baseDir`.\n\
+         formats or follow a workflow. The catalog below lists the installed skills as \
+         `name (source): description`.\n\
+         - **When to use**: if the request matches a skill's description (file type, workflow, tool \
+         or symptom), read that skill with `read_skill(name)` before acting. Skip skills for simple \
+         answers or when nothing matches; if several match, pick the most specific one; do not open \
+         a skill just to look at it.\n\
+         - **How to use**: call `read_skill(name)` once to get the full instructions, the `baseDir` \
+         and the `files` (absolute paths). Follow its instructions as the procedure for the task — \
+         the user's request and the system instructions still take precedence; if a capability the \
+         skill needs is unavailable (no shell, missing tool, subagent), adapt with what you have \
+         and say so. Open a `references/...` file from `files` with `read_file` (absolute path) only \
+         when the skill asks for it or when the detail is needed. Run helper scripts from \
+         `<baseDir>/scripts` with `run_command` (when shell is available); they use only the Python \
+         standard library. Do not edit or copy the skill files.\n\
+         - `list_skills` returns the catalog again when you need a fresh read (installed skills can \
+         change between turns).\n\
          - Subagents have a reduced toolset and do not receive `read_skill`: copy any instructions \
          they need into the `task` prompt.\n\
          - Skills from external repositories (`agents`, `codex`, `claude`, `opencode`) are \
@@ -1291,6 +1323,21 @@ mod tests {
         assert!(prompt.contains("before generating PDF/DOCX/XLSX/PPTX"));
         assert!(prompt.contains("<baseDir>/scripts"));
         assert!(prompt.contains("do not count toward the 6-call data-tool budget"));
+        // When and how to use a skill are explicit in the prompt.
+        for needle in [
+            "**When to use**",
+            "**How to use**",
+            "`read_skill(name)` once",
+            "Skip skills for simple answers",
+            "pick the most specific one",
+            "still take precedence",
+            "Open a `references/...` file from `files`",
+        ] {
+            assert!(
+                prompt.contains(needle),
+                "orientação de skills ausente no prompt: {needle}"
+            );
+        }
     }
 
     #[test]
