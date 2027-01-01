@@ -228,6 +228,16 @@ describe('sessionCostFromMessages', () => {
     expect(cost!.totalUsd).toBeCloseTo(2, 10);
   });
 
+  it('flags subscription routes so the UI can label the value as API-equivalent', () => {
+    const messages = [assistant({ inputTokens: 1_000, outputTokens: 500 })];
+    const subscription = sessionCostFromMessages(messages, () => PARENT_MODEL, () => true);
+    expect(subscription?.subscription).toBe(true);
+    const payg = sessionCostFromMessages(messages, () => PARENT_MODEL, () => false);
+    expect(payg?.subscription).toBe(false);
+    const noLookup = sessionCostFromMessages(messages, () => PARENT_MODEL);
+    expect(noLookup?.subscription).toBe(false);
+  });
+
   it('returns null when nothing was billed', () => {
     expect(sessionCostFromMessages([], () => PARENT_MODEL)).toBeNull();
     expect(

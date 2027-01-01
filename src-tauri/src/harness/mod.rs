@@ -2094,11 +2094,15 @@ fn effective_context_window(
     if provider_id != "openai" || request_profile != RequestProfile::ChatgptPlan {
         return catalog_window;
     }
-    match configured_window {
+    let requested = match configured_window {
         Some(248_000) => 248_000,
         Some(512_000) => 512_000,
-        _ => catalog_window,
-    }
+        // Unset or invalid plan budgets resolve to 248k instead of the 1.05M
+        // catalog window: requests above 272k pay the long-context price tier,
+        // and Codex defaults GPT-6.3 Astra to 272k.
+        _ => 248_000,
+    };
+    requested.min(catalog_window)
 }
 
 #[cfg(test)]
@@ -2125,7 +2129,8 @@ mod openai_plan_context_window_tests {
                 Some(248_000),
                 catalog_window,
             ),
-            248_000,
+            catalog_window,
+            "the override never exceeds the catalog window",
         );
         assert_eq!(
             effective_context_window(
@@ -2134,7 +2139,7 @@ mod openai_plan_context_window_tests {
                 Some(512_000),
                 catalog_window,
             ),
-            512_000,
+            catalog_window,
         );
         assert_eq!(
             effective_context_window(
@@ -2159,6 +2164,39 @@ mod openai_plan_context_window_tests {
                 "openai",
                 RequestProfile::ChatgptPlan,
                 Some(1_000_000),
+                catalog_window,
+            ),
+            catalog_window,
+        );
+    }
+
+    #[test]
+    fn plan_route_defaults_to_248k_instead_of_the_catalog_window() {
+        let catalog_window = 1_050_000;
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::ChatgptPlan,
+                None,
+                catalog_window,
+            ),
+            248_000,
+        );
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::ChatgptPlan,
+                Some(512_000),
+                catalog_window,
+            ),
+            512_000,
+        );
+        // API-key route keeps the catalog window untouched.
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::Standard,
+                None,
                 catalog_window,
             ),
             catalog_window,
@@ -2532,8 +2570,11 @@ pub async fn run_turn(
     // GenUI is an opt-out capability: the renderer never sends this internal
     // flag, so the global setting is authoritative for both prompt profiles.
     options.genui_enabled = settings.genui_enabled;
-    // Child turns inherit the same unbounded step budget as user turns.
-    // The renderer cannot set `max_steps` (serde(skip)).
+    // Default step cap for user/agent turns without an explicit internal budget
+    // (`0` keeps the old unbounded behavior). The renderer cannot set `max_steps`.
+    if options.max_steps.is_none() && settings.turn_max_steps > 0 {
+        options.max_steps = Some(settings.turn_max_steps);
+    }
     // Gateway session/cache affinity: subagents use the stable parent
     // conversation id (F4.3b); normal turns use their own id.
     let wire_session_id = options
@@ -3708,6 +3749,7 @@ pub async fn run_turn(
                 system_prompt: system_prompt.clone(),
                 tools: tool_definitions.clone(),
                 reasoning: reasoning.clone(),
+                detailed_reasoning_summary: false,
                 max_output_tokens,
                 temperature: None,
                 cancel: cancel.clone(),
@@ -3919,6 +3961,7 @@ pub async fn run_turn(
                     system_prompt: step_system_prompt.clone(),
                     tools: tool_definitions.clone(),
                     reasoning: reasoning.clone(),
+                    detailed_reasoning_summary: settings.reasoning_summary == "detailed",
                     max_output_tokens,
                     temperature: None,
                     cancel: cancel.clone(),
@@ -3967,6 +4010,7 @@ pub async fn run_turn(
                     system_prompt: system_prompt.clone(),
                     tools: tool_definitions.clone(),
                     reasoning: reasoning.clone(),
+                    detailed_reasoning_summary: false,
                     max_output_tokens,
                     temperature: None,
                     cancel: cancel.clone(),
@@ -4609,6 +4653,7 @@ pub async fn run_turn(
                     system_prompt: forced_system_prompt.clone(),
                     tools: tool_definitions.clone(),
                     reasoning: reasoning.clone(),
+                    detailed_reasoning_summary: settings.reasoning_summary == "detailed",
                     max_output_tokens,
                     temperature: None,
                     cancel: cancel.clone(),
@@ -8902,8 +8947,8 @@ mod agent_loop_tests {
         assert!(!normal.tools.iter().any(|tool| tool.name == "plugin_studio"));
     }
 
-    /// User turns have no step cap: 65 tool steps must not stop at the old
-    /// 64-step default before the model can answer.
+    /// `turn_max_steps: 0` keeps the legacy unbounded behavior: 65 tool steps
+    /// must not stop at the old 64-step default before the model can answer.
     #[tokio::test]
     async fn chat_turn_without_step_budget_runs_past_old_default() {
         let temp = TempDb::new();
@@ -8955,7 +9000,10 @@ mod agent_loop_tests {
                 turn_id: Some(uuid::Uuid::new_v4().to_string()),
                 resume_assistant_message_id: None,
             },
-            Settings::default(),
+            Settings {
+                turn_max_steps: 0,
+                ..Settings::default()
+            },
             channel,
             CancellationToken::new(),
         )
@@ -8966,6 +9014,68 @@ mod agent_loop_tests {
             requests.lock().expect("requests lock").len(),
             66,
             "65 passos de tool + resposta final"
+        );
+        assert_eq!(result.assistant_message.content, "Pronto.");
+        assert_eq!(result.assistant_message.status, MessageStatus::Complete);
+    }
+
+    /// The default step budget (40) stops a runaway tool loop and forces a
+    /// wrap-up request instead of running unbounded requests.
+    #[tokio::test]
+    async fn chat_turn_default_step_budget_caps_runaway_loops() {
+        let temp = TempDb::new();
+        let conversation = temp
+            .db
+            .create_conversation("Nova conversa", "opencode-go", "deepseek-v4.1-flash")
+            .expect("conversation");
+        let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+        let streamer: ProviderStreamer = {
+            let requests = requests.clone();
+            Arc::new(move |request, sink| {
+                requests.lock().expect("requests lock").push(request.clone());
+                Box::pin(async move {
+                    let wrap_up = request
+                        .history
+                        .iter()
+                        .any(|message| message.text.contains("[wrap-up]"));
+                    if wrap_up {
+                        text_stream(&sink, "Pronto.");
+                    } else {
+                        tool_call_json_stream(&sink, "call-skills", "list_skills", "{}");
+                    }
+                    Ok(())
+                })
+            })
+        };
+
+        let (channel, _events) = channel();
+        let result = run_turn(
+            deps(temp.db.clone(), streamer),
+            TurnPayload {
+                conversation_id: conversation.id.clone(),
+                content: "Liste as skills.".to_string(),
+                attachment_ids: Vec::new(),
+                provider_id: conversation.provider_id.clone(),
+                model_id: conversation.model_id.clone(),
+                reasoning: None,
+                options: TurnOptions::default(),
+                profile: TurnProfile::Chat,
+                turn_kind: crate::domain::TurnKind::User,
+                goal_request: false,
+                turn_id: Some(uuid::Uuid::new_v4().to_string()),
+                resume_assistant_message_id: None,
+            },
+            Settings::default(),
+            channel,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turno com orçamento padrão");
+
+        assert_eq!(
+            requests.lock().expect("requests lock").len(),
+            41,
+            "40 passos de tool + wrap-up forçado"
         );
         assert_eq!(result.assistant_message.content, "Pronto.");
         assert_eq!(result.assistant_message.status, MessageStatus::Complete);

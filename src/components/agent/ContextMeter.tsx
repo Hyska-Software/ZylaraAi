@@ -180,6 +180,9 @@ export function ContextMeter({
         : t('context.compacted', { count: compactedCount })
       : null;
   const costLabel = cost ? (cost.priced ? formatCost(cost.totalUsd) : '—') : null;
+  const costTitle = cost?.subscription
+    ? t('context.cost.apiEquivalentTitle')
+    : t('context.cost.title');
   const costRows = cost
     ? [
         { key: 'input' as const, label: t('context.cost.rows.input'), segment: cost.input },
@@ -196,7 +199,9 @@ export function ContextMeter({
     hasCache ? cacheStateSentence(cache) : null,
     cost
       ? cost.priced
-        ? t('context.cost.aria', { cost: costLabel })
+        ? cost.subscription
+          ? t('context.cost.ariaApiEquivalent', { cost: costLabel })
+          : t('context.cost.aria', { cost: costLabel })
         : t('context.cost.ariaUnpriced')
       : null,
   ]
@@ -262,10 +267,7 @@ export function ContextMeter({
           {cost ? (
             <>
               <span aria-hidden className="h-3 w-px shrink-0 bg-border/80" />
-              <span
-                className="flex shrink-0 items-center gap-0.5"
-                title={t('context.cost.title')}
-              >
+              <span className="flex shrink-0 items-center gap-0.5" title={costTitle}>
                 <DollarSign
                   aria-hidden
                   className={cn('size-3 shrink-0', hasCache && cacheIconTone(cache))}
@@ -381,7 +383,7 @@ export function ContextMeter({
 
           {cost ? (
             <ContextSection
-              title={t('context.cost.title')}
+              title={costTitle}
               meta={
                 <span
                   className={cn(
@@ -418,6 +420,9 @@ export function ContextMeter({
               ) : null}
               {cost.unpriced ? (
                 <p className={CONTEXT_NOTE_CLASS}>{t('context.cost.unpricedNote')}</p>
+              ) : null}
+              {cost.subscription ? (
+                <p className={CONTEXT_NOTE_CLASS}>{t('context.cost.apiEquivalentNote')}</p>
               ) : null}
               <p className={CONTEXT_NOTE_CLASS}>{t('context.cost.note')}</p>
             </ContextSection>

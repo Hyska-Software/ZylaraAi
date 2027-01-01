@@ -611,6 +611,7 @@ mod tests {
             system_prompt: String::new(),
             tools: Vec::new(),
             reasoning: ReasoningRequest::Auto,
+            detailed_reasoning_summary: false,
             max_output_tokens: None,
             temperature: None,
             cache_plan: None,

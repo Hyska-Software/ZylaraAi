@@ -5,7 +5,11 @@
  * reported with the official catalog prices (`data/catalog.json`, USD per
  * million tokens) so the context meter can show what the session would cost on
  * the API. Subscription routes (ChatGPT plan, OpenCode Go, ...) are not billed
- * per token, but the same API-equivalent value is shown for reference.
+ * per token; for those the view is flagged `subscription` and the UI labels the
+ * value as API-equivalent instead of a charge.
+ *
+ * Prices come from the base catalog rates; context tiers (`cost.tiers`) cannot
+ * be applied per request from message-level usage, so the value is an estimate.
  *
  * Subagent usage is merged into the parent turn's `usage` by the harness
  * (`merge_usage`), so assistant-message totals already contain the children.
@@ -50,6 +54,8 @@ export interface SessionCostView {
   priced: boolean;
   /** Some tokens had no catalog price (they are excluded from `totalUsd`). */
   unpriced: boolean;
+  /** At least one priced segment came from a subscription route (not billed per token). */
+  subscription: boolean;
 }
 
 /** Resolves the official price of a provider/model pair (USD per 1M tokens). */
@@ -57,6 +63,12 @@ export type CostLookup = (
   providerId?: string | null,
   modelId?: string | null,
 ) => CostInfo | null;
+
+/** Whether the provider/model pair runs on a subscription plan (API-equivalent price only). */
+export type SubscriptionLookup = (
+  providerId?: string | null,
+  modelId?: string | null,
+) => boolean;
 
 const TOKENS_PER_UNIT = 1_000_000;
 
@@ -188,11 +200,13 @@ export function catalogCost(
 export function sessionCostFromMessages(
   messages: readonly ChatMessage[] | null | undefined,
   lookup: CostLookup,
+  isSubscription?: SubscriptionLookup,
 ): SessionCostView | null {
   if (!messages || messages.length === 0) return null;
   const cost = emptyCost();
   let billed = 0;
   let subagents = 0;
+  let subscription = false;
 
   for (const message of messages) {
     if (message.role !== 'assistant' || !message.usage) continue;
@@ -212,12 +226,17 @@ export function sessionCostFromMessages(
       own = subtractBuckets(parent, childTotals);
     }
     addBuckets(cost, own, lookup(message.providerId, message.modelId));
+    if (hasTokens(own) && isSubscription?.(message.providerId, message.modelId)) {
+      subscription = true;
+    }
     for (const child of children) {
-      addBuckets(
-        cost,
-        usageBuckets(child.usage),
-        lookup(child.providerId ?? message.providerId, child.modelId ?? message.modelId),
-      );
+      const childBuckets = usageBuckets(child.usage);
+      const childProviderId = child.providerId ?? message.providerId;
+      const childModelId = child.modelId ?? message.modelId;
+      addBuckets(cost, childBuckets, lookup(childProviderId, childModelId));
+      if (hasTokens(childBuckets) && isSubscription?.(childProviderId, childModelId)) {
+        subscription = true;
+      }
     }
     subagents += children.length;
   }
@@ -231,6 +250,7 @@ export function sessionCostFromMessages(
     totalUsd: cost.input.usd + cost.cacheRead.usd + cost.cacheWrite.usd + cost.output.usd,
     totalTokens,
     subagents,
+    subscription,
     priced: cost.input.priced || cost.cacheRead.priced || cost.cacheWrite.priced || cost.output.priced,
     unpriced:
       (cost.input.tokens > 0 && !cost.input.priced) ||
@@ -238,4 +258,8 @@ export function sessionCostFromMessages(
       (cost.cacheWrite.tokens > 0 && !cost.cacheWrite.priced) ||
       (cost.output.tokens > 0 && !cost.output.priced),
   };
+}
+
+function hasTokens(buckets: UsageBuckets): boolean {
+  return buckets.input + buckets.cacheRead + buckets.cacheWrite + buckets.output > 0;
 }

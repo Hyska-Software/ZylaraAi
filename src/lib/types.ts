@@ -2991,6 +2991,10 @@ export interface Settings {
   defaultModel: string;
   /** Preferência persistida: `auto`, `off`, `effort:<valor>` ou `budget:<n>`. Valores legados (low/high/max) são aceitos. */
   reasoningDefault: string;
+  /** OpenAI Responses `reasoning.summary`: `auto` (default) omits the field; `detailed` adds billed output tokens. */
+  reasoningSummary?: 'auto' | 'detailed';
+  /** Step cap for turns without an explicit internal budget (0 disables the cap). */
+  turnMaxSteps?: number;
   /** Opt-in: replaces the reasoning selector with a sliding level control. */
   reasoningSliderEnabled?: boolean;
   /** Idioma do ditado por voz: `auto` ou um código do catálogo de 20 idiomas. */
@@ -3179,8 +3183,8 @@ export interface Settings {
    * opens. The backend throttles it to one attempt every 10 minutes.
    */
   catalogAutoRefresh?: boolean;
-  /** Effective local context window for ChatGPT plan requests; null keeps model metadata. */
-  openaiPlanContextWindow?: 248_000 | 512_000 | null;
+  /** Local context window for ChatGPT plan requests (default 248k, under the 272k long-context tier). */
+  openaiPlanContextWindow?: 248_000 | 512_000;
   /**
    * ZylaraAI model ids hidden from the model picker. The available list comes
    * from GET /v1/models; this only filters the selector locally.

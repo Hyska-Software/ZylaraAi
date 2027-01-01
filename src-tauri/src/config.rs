@@ -114,7 +114,13 @@ pub const APPROVAL_TIMEOUT_MAX_SECS: u32 = 3_600;
 /// de build local, nunca publicada) para a imagem publicada no GHCR. Um valor
 /// igual ao default antigo é migrado uma única vez; imagens customizadas são
 /// preservadas.
-const SETTINGS_VERSION: u32 = 3;
+///
+/// v4 (custo de tokens): o default de fábrica do esforço de raciocínio passa de
+/// `max` para `auto` (o provedor decide; no GPT-6.3 Astra vira `medium`). Como o
+/// campo existia sem UI explícita de default, um `"max"` persistido num arquivo
+/// v3 é o default antigo, não uma escolha do usuário — a migração de leitura o
+/// converte uma única vez.
+const SETTINGS_VERSION: u32 = 4;
 
 /// Normaliza a lista de skills desativadas vinda do disco ou do renderer:
 /// `trim`, descarta entradas vazias, remove duplicatas e ordena (a comparação
@@ -221,6 +227,10 @@ fn normalize_settings(mut settings: Settings) -> Settings {
     if !is_valid_reasoning_default(&settings.reasoning_default) {
         settings.reasoning_default = defaults.reasoning_default;
     }
+    if !matches!(settings.reasoning_summary.as_str(), "auto" | "detailed") {
+        settings.reasoning_summary = defaults.reasoning_summary;
+    }
+    settings.turn_max_steps = settings.turn_max_steps.min(500);
     settings.audio_dictation_language =
         crate::audio::languages::normalize_dictation_language(&settings.audio_dictation_language)
             .unwrap_or_else(|| defaults.audio_dictation_language.clone());
@@ -313,11 +323,13 @@ fn normalize_settings(mut settings: Settings) -> Settings {
     settings.compact_threshold_percent = settings
         .compact_threshold_percent
         .clamp(COMPACT_THRESHOLD_MIN_PERCENT, COMPACT_THRESHOLD_MAX_PERCENT);
+    // `None`, `null` and out-of-range values resolve to the default 248k budget
+    // so plan requests never fall back to the 1.05M catalog window.
     if !matches!(
         settings.openai_plan_context_window,
-        None | Some(248_000) | Some(512_000)
+        Some(248_000) | Some(512_000)
     ) {
-        settings.openai_plan_context_window = None;
+        settings.openai_plan_context_window = defaults.openai_plan_context_window;
     }
     settings.approval_timeout_secs = settings
         .approval_timeout_secs
@@ -403,7 +415,22 @@ fn parse_settings_json(raw: &str) -> Result<Settings, serde_json::Error> {
                 );
             }
         }
-        if version < u64::from(SETTINGS_VERSION) {
+        if version < 4 {
+            // v3 → v4: `max` was the factory default reasoning effort; reset it
+            // once to `auto` (provider default -> medium on GPT-6.3 Astra).
+            let legacy_reasoning_default = object
+                .get("reasoningDefault")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|value| value.trim() == "max");
+            if legacy_reasoning_default {
+                object.insert(
+                    "reasoningDefault".to_string(),
+                    serde_json::Value::String("auto".to_string()),
+                );
+            }
+        }
+        if version < 3 {
+            // v2 → v3 only: a v3 file already carries an explicit choice.
             let legacy_computer_image = object
                 .get("computerDockerImage")
                 .and_then(serde_json::Value::as_str)
@@ -2709,8 +2736,10 @@ mod tests {
 
     #[test]
     fn openai_plan_context_window_defaults_and_validates_supported_values() {
+        // The default is 248k (under the 272k long-context price tier), not the
+        // 1.05M catalog window.
         let legacy = parse_settings_json("{}").expect("parse legacy settings");
-        assert_eq!(legacy.openai_plan_context_window, None);
+        assert_eq!(legacy.openai_plan_context_window, Some(248_000));
 
         for value in [248_000, 512_000] {
             let normalized = normalize_settings(Settings {
@@ -2728,8 +2757,52 @@ mod tests {
                 openai_plan_context_window: Some(value),
                 ..Settings::default()
             });
-            assert_eq!(normalized.openai_plan_context_window, None);
+            assert_eq!(normalized.openai_plan_context_window, Some(248_000));
         }
+        // Explicit `null` from an older file also resolves to the default.
+        let nulled = parse_settings_json(r#"{"openaiPlanContextWindow":null}"#)
+            .expect("parse null context window");
+        assert_eq!(nulled.openai_plan_context_window, None);
+        assert_eq!(
+            normalize_settings(nulled).openai_plan_context_window,
+            Some(248_000)
+        );
+    }
+
+    #[test]
+    fn legacy_reasoning_default_max_migrates_once_to_auto() {
+        let v3 = parse_settings_json(r#"{"settingsVersion":3,"reasoningDefault":"max"}"#)
+            .expect("parse v3 settings");
+        assert_eq!(v3.reasoning_default, "auto");
+
+        // After the migration (v4), an explicit `max` is preserved.
+        let v4 = parse_settings_json(r#"{"settingsVersion":4,"reasoningDefault":"max"}"#)
+            .expect("parse v4 settings");
+        assert_eq!(v4.reasoning_default, "max");
+
+        let fresh = parse_settings_json("{}").expect("parse empty settings");
+        assert_eq!(fresh.reasoning_default, "auto");
+        assert_eq!(fresh.reasoning_summary, "auto");
+        assert_eq!(fresh.turn_max_steps, 40);
+    }
+
+    #[test]
+    fn reasoning_summary_and_turn_max_steps_are_normalized() {
+        let normalized = normalize_settings(Settings {
+            reasoning_summary: "verbose".into(),
+            turn_max_steps: 9_999,
+            ..Settings::default()
+        });
+        assert_eq!(normalized.reasoning_summary, "auto");
+        assert_eq!(normalized.turn_max_steps, 500);
+
+        let detailed = normalize_settings(Settings {
+            reasoning_summary: "detailed".into(),
+            turn_max_steps: 0,
+            ..Settings::default()
+        });
+        assert_eq!(detailed.reasoning_summary, "detailed");
+        assert_eq!(detailed.turn_max_steps, 0);
     }
 
     #[test]
@@ -2866,7 +2939,7 @@ mod tests {
         assert_eq!(normalized.theme, "system");
         assert_eq!(normalized.locale, "en");
         assert_eq!(normalized.send_key, "enter");
-        assert_eq!(normalized.reasoning_default, "max");
+        assert_eq!(normalized.reasoning_default, "auto");
         assert_eq!(normalized.default_provider, "opencode-go");
         assert_eq!(normalized.default_model, "deepseek-v4.1-flash");
         assert!(normalized.code_execution_enabled);
@@ -2893,7 +2966,7 @@ mod tests {
             reasoning_default: "effort:valor com espaço".into(),
             ..Settings::default()
         });
-        assert_eq!(invalid.reasoning_default, "max");
+        assert_eq!(invalid.reasoning_default, "auto");
     }
     #[test]
     fn normalizes_theme_id_syntax_and_preserves_installed_ids() {

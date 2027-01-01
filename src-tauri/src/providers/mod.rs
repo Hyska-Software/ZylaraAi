@@ -357,6 +357,11 @@ pub struct CompletionRequest {
     pub system_prompt: String,
     pub tools: Vec<ToolDefinition>,
     pub reasoning: ReasoningRequest,
+    /// Opt-in for `reasoning.summary: "detailed"` on the OpenAI Responses
+    /// protocol. The summary is generated output (billed as output tokens) and
+    /// is replayed as input on later steps, so the default leaves the provider
+    /// summary default in place (`auto`/omitted).
+    pub detailed_reasoning_summary: bool,
     pub max_output_tokens: Option<u32>,
     pub temperature: Option<f32>,
     /// Explicit cache plan chosen by the harness (`providers::cache::plan`).
@@ -1601,6 +1606,7 @@ pub(crate) mod smoke {
             system_prompt: String::new(),
             tools,
             reasoning,
+            detailed_reasoning_summary: true,
             max_output_tokens: Some(4_096),
             temperature: None,
             cache_plan: None,
@@ -2072,6 +2078,7 @@ pub(crate) mod smoke {
             system_prompt: String::new(),
             tools: Vec::new(),
             reasoning: ReasoningRequest::Auto,
+            detailed_reasoning_summary: false,
             max_output_tokens: Some(1_024),
             temperature: None,
             cache_plan: None,
@@ -2383,6 +2390,7 @@ pub(crate) mod smoke {
             system_prompt: String::new(),
             tools: Vec::new(),
             reasoning: ReasoningRequest::Auto,
+            detailed_reasoning_summary: false,
             max_output_tokens: Some(64),
             temperature: None,
             cache_plan: None,
@@ -2582,10 +2590,12 @@ mod tests {
                 "glm-5.3-flash",
                 SegmentKind::System,
             ),
+            // Responses no longer sends top-level `instructions`: tools come
+            // first, then the developer message inside `input`.
             (
                 WireProtocol::OpenaiResponses,
                 "gpt-6-luna",
-                SegmentKind::System,
+                SegmentKind::Tools,
             ),
             // Anthropic renders `tools` before `system`.
             (
@@ -2614,6 +2624,7 @@ mod tests {
                     }),
                 }],
                 reasoning: ReasoningRequest::Auto,
+                detailed_reasoning_summary: false,
                 max_output_tokens: Some(64),
                 temperature: None,
                 cache_plan: None,

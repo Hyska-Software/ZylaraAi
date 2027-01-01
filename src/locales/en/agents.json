@@ -413,6 +413,9 @@
       "title": "Session cost",
       "aria": "Session cost: {{cost}}",
       "ariaUnpriced": "Session cost: no catalog price for this model",
+      "apiEquivalentTitle": "Session API-equivalent",
+      "ariaApiEquivalent": "API-equivalent cost: {{cost}} (not billed)",
+      "apiEquivalentNote": "This session ran on a subscription: the value is the API-equivalent price for reference, not a charge.",
       "breakdownAria": "Cost breakdown",
       "rows": {
         "input": "Input",

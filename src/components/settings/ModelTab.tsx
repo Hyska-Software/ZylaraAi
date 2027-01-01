@@ -18,12 +18,14 @@ import {
 } from '@/lib/compactionSettings';
 import {
   Badge,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Slider,
+  Switch,
 } from '@/components/ui';
 import { CapabilityBadges } from '@/components/models';
 import { ProviderGlyph } from '@/components/settings/ProviderGlyph';
@@ -95,6 +97,10 @@ export function ModelTab() {
   useEffect(() => {
     setPendingReasoning(defaultReasoningFor(model));
   }, [model]);
+  const [turnMaxSteps, setTurnMaxSteps] = useState(settings.turnMaxSteps ?? 40);
+  useEffect(() => {
+    setTurnMaxSteps(settings.turnMaxSteps ?? 40);
+  }, [settings.turnMaxSteps]);
 
   const commit = (
     providerId: string,
@@ -244,6 +250,40 @@ export function ModelTab() {
         title={t('model.contextWindow.title')}
         description={t('model.contextWindow.description')}
       >
+        <SettingRow
+          label={t('model.reasoningSummary.label')}
+          description={t('model.reasoningSummary.description')}
+        >
+          <Switch
+            aria-label={t('model.reasoningSummary.aria')}
+            checked={settings.reasoningSummary === 'detailed'}
+            onCheckedChange={(checked) =>
+              void saveSettings({ reasoningSummary: checked ? 'detailed' : 'auto' })
+            }
+          />
+        </SettingRow>
+        <SettingRow
+          label={t('model.turnMaxSteps.label')}
+          description={t('model.turnMaxSteps.description')}
+        >
+          <Input
+            type="number"
+            className="w-[110px]"
+            min={0}
+            max={500}
+            value={turnMaxSteps}
+            aria-label={t('model.turnMaxSteps.aria')}
+            onChange={(event) => {
+              const parsed = Number.parseInt(event.target.value, 10);
+              setTurnMaxSteps(Number.isFinite(parsed) ? parsed : 0);
+            }}
+            onBlur={() => {
+              const clamped = Math.min(500, Math.max(0, turnMaxSteps));
+              setTurnMaxSteps(clamped);
+              void saveSettings({ turnMaxSteps: clamped });
+            }}
+          />
+        </SettingRow>
         <SettingRow
           vertical
           label={t('model.contextWindow.compactionThreshold.label')}

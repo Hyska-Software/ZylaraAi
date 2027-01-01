@@ -968,6 +968,16 @@
     "context": "{{window}} contexto",
     "includedInPlan": "Incluído no plano ChatGPT",
     "reasoningNote": "O padrão de raciocínio é aplicado ao modelo escolhido; modelos sem suporte ignoram essa configuração.",
+    "reasoningSummary": {
+      "label": "Resumos detalhados de raciocínio",
+      "description": "Pede resumos detalhados de raciocínio nas respostas da OpenAI. Eles são cobrados como tokens de saída e reenviados nos passos seguintes; desligado mantém o padrão do provedor.",
+      "aria": "Ativar resumos detalhados de raciocínio"
+    },
+    "turnMaxSteps": {
+      "label": "Passos do modelo por turno",
+      "description": "Limita o loop de ferramentas de um turno. 0 desativa o limite. Subagentes herdam o mesmo limite.",
+      "aria": "Passos do modelo por turno"
+    },
     "slider": {
       "label": "Seletor deslizante de nível",
       "description": "Mostra a força do raciocínio como um deslizante com uma cor diferente por nível. Aplica-se a todos os seletores de pensamento.",

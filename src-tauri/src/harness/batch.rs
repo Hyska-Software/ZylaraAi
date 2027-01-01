@@ -62,6 +62,7 @@ pub async fn complete_text(
         system_prompt: request.system_prompt.to_string(),
         tools: Vec::new(),
         reasoning: request.reasoning,
+        detailed_reasoning_summary: false,
         max_output_tokens: Some(request.max_output_tokens.clamp(512, 4_096)),
         temperature: request.temperature,
         cancel: cancel.clone(),

@@ -85,6 +85,7 @@ function makeCost(overrides: Partial<SessionCostView> = {}): SessionCostView {
     subagents: 2,
     priced: true,
     unpriced: false,
+    subscription: false,
     ...overrides,
   };
 }

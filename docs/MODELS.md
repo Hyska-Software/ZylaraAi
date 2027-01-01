@@ -72,18 +72,40 @@ refresh, persisted atomically). The ID token is verified via JWKS
 the IPC; the renderer receives only email, masked ids, scopes and expiration.
 
 Plan request profile (`RequestProfile::ChatgptPlan`): `store:false`,
-`stream:true`, system prompt via `instructions`, without `max_output_tokens`,
-`temperature`, `top_p`, `metadata`, `previous_response_id`, etc.; Zylara tools
-are client function tools; `include:["reasoning.encrypted_content"]` allows
-reasoning replay. The `Standard` profile (API key) keeps the full body.
+`stream:true`, no `max_output_tokens`, `temperature`, `top_p`, `metadata`,
+`previous_response_id`, etc.; Zylara tools are client function tools;
+`include:["reasoning.encrypted_content"]` allows reasoning replay. The
+`Standard` profile (API key) keeps the full body.
+
+**System prompt as a developer message (GPT-6.2+).** Both profiles send the
+stable system prompt as the first `role:"developer"` item of `input` (history
+`system` messages become developer items in place); top-level `instructions`
+is not sent. Per the official prompt-caching guide, models starting with GPT-6.2
+(Astra and Sol) append top-level `instructions` after `input`, beyond eligible
+cache breakpoints, and bill those tokens at the uncached input rate on every
+request. In the initial developer block the prompt is covered by implicit
+caching (cache read 0.05× on GPT-6.3 Astra). `prompt_cache_key` is not needed
+on GPT-5.6+ (routing is automatic); the plan route does not send it.
+
+**Reasoning defaults.** `Settings.reasoning_default` defaults to `auto`
+(provider default — GPT-6.3 Astra defaults to `medium` when `reasoning.effort`
+is omitted; settings v4 migrates the old factory default `max` once).
+`reasoning.summary: "detailed"` is opt-in (`Settings.reasoning_summary`,
+default `auto` omits the field): the summary is billed output and is replayed
+as input. Compaction summaries never inherit the turn's effort (`Off` when the
+model lists `none`, otherwise `low`).
 
 In **Settings › Providers › OpenAI (ChatGPT)**, the **ChatGPT plan context window**
-preference can keep the catalog default or set 248k/512k. It only affects the local
-effective window for turns with the `ChatgptPlan` profile, used by history budgeting,
-the meter and automatic compaction; API key and other providers keep the catalog
-context. The choice is not sent in the request and neither changes nor guarantees the
-model's real capacity on the server. If the account/model remote limit is lower, the
-provider can still reject the request and the existing overflow handling still applies.
+preference sets 248k (default) or 512k. It only affects the local effective window
+for turns with the `ChatgptPlan` profile, used by history budgeting, the meter and
+automatic compaction; API key and other providers keep the catalog context. The
+effective window is capped by the catalog window, and an unset/`null` value resolves
+to 248k: the catalog window for GPT-6.3 Astra is 1.05M, but requests above 272k pay
+the long-context price tier and the official model guide documents 272k as the
+default context in Codex (up to 872k via config). The choice is not sent in the
+request and neither changes nor guarantees the model's real capacity on the server.
+If the account/model remote limit is lower, the provider can still reject the request
+and the existing overflow handling still applies.
 
 Plan errors come in `error.code` (`subscription_sharing_usage_limit_exceeded`,
 `…_user_not_eligible`, `…_unsupported_capability`, …) and are mapped to

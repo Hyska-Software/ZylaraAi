@@ -645,6 +645,7 @@ mod tests {
                 parameters: json!({"type": "object"}),
             }],
             reasoning: crate::providers::ReasoningRequest::Auto,
+            detailed_reasoning_summary: false,
             max_output_tokens: Some(64),
             temperature: None,
             cache_plan: None,

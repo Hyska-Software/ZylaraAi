@@ -613,6 +613,35 @@ Rate limits também chegam por **headers da response do stream** antes do primei
 
 Legenda: ✅ suportado; ❌ não suportado/rejeitado; "não citado" = não foi achado nesta pesquisa.
 
+### 4.2 Custos de token: `instructions` top-level no GPT-6.2+ (doc oficial)
+
+A documentação oficial de prompt caching (2026-12) diz que, em modelos a partir
+do **GPT-6.2** (Astra e Sol), `instructions` top-level é anexado **depois de
+`input`**, além dos breakpoints elegíveis, e **cobrado à tarifa cheia de input em
+toda requisição, mesmo idêntico**. Para ser cacheável, o texto reutilizável precisa
+ir como **developer message no início de `input`**. No Codex as instruções base já
+são um item sintético no começo de `input` (§3.3), o que explica a diferença de
+consumo com o mesmo modelo.
+
+Decisão do Zylara: o system prompt vai como primeira mensagem `role:"developer"`
+em `input` (e `HistoryRole::System` no lugar do histórico); `instructions` não é
+mais enviado. O SIWC documenta "Use `instructions` or developer messages; explicit
+`{type:"message", role:"system"}` items are rejected"
+([preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations.md)).
+`prompt_cache_key` no GPT-5.6+ é automático (a chave serve para accounting), então
+a ausência no perfil do plano não é causa de cache miss.
+
+Outros pontos oficiais usados nos defaults:
+
+- [Reasoning](https://developers.openai.com/api/docs/guides/reasoning): omitir
+  `reasoning.effort` → `medium`; `max` é só para os casos mais difíceis; tokens
+  de reasoning são cobrados como **output**.
+- [Pricing ChatGPT](https://learn.chatgpt.com/docs/pricing): GPT-6.3 Astra =
+  200/10/1.000 créditos por 1M (input/cacheado/output, Standard);
+  [Models](https://learn.chatgpt.com/docs/models): contexto padrão de 272.000 no
+  Codex (até 872.000 via `model_context_window`); Plan Plus tem opções Light/Medium
+  para o Astra.
+
 ---
 
 ## 5. Rate limits e planos

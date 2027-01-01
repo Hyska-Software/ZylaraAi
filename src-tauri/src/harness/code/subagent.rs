@@ -35,8 +35,9 @@ use crate::policy::approval::ApprovalRegistry;
 pub const SUBAGENT_CANCEL_GRACE_SECS: u64 = 5;
 /// Hard cap of delegations per turn (cost/loop guardrail).
 pub const MAX_DELEGATIONS_PER_TURN: u32 = 128;
-/// Hard cap of subagents running at the same time.
-pub const MAX_CONCURRENT_SUBAGENTS: usize = 32;
+/// Hard cap of subagents running at the same time. Children inherit the parent
+/// model (often a premium reasoning model), so fan-out stays bounded.
+pub const MAX_CONCURRENT_SUBAGENTS: usize = 8;
 /// Maximum delegation depth (1 level: user session → child).
 pub const MAX_DELEGATION_DEPTH: u32 = 1;
 
@@ -587,7 +588,9 @@ async fn run_child(
         task_call_id: request.task_call_id.clone(),
     });
     let started = Instant::now();
-    let result = harness::run_turn(deps, payload, settings, emitter, cancel).await;
+    // Boxed: the nested turn future is large in debug builds and must not be
+    // inlined into the parent turn's state machine (stack overflow on Windows).
+    let result = Box::pin(harness::run_turn(deps, payload, settings, emitter, cancel)).await;
     let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let result = match result {
         Ok(result) => result,
@@ -694,8 +697,8 @@ async fn run_child(
     })
 }
 
-/// Children inherit the same unbounded step budget as normal user turns.
-/// `None` is the harness sentinel for "no step cap".
+/// Children inherit the default step cap from `Settings::turn_max_steps`
+/// (applied by `run_turn` when no explicit internal budget is set).
 fn child_max_steps() -> Option<u32> {
     None
 }
@@ -1392,8 +1395,8 @@ mod tests {
     }
 
     #[test]
-    fn delegation_caps_are_raised() {
-        assert_eq!(MAX_CONCURRENT_SUBAGENTS, 32);
+    fn delegation_caps_are_bounded() {
+        assert_eq!(MAX_CONCURRENT_SUBAGENTS, 8);
         assert_eq!(MAX_DELEGATIONS_PER_TURN, 128);
     }
 

@@ -712,7 +712,7 @@ describe('ProvidersTab — seção de confiabilidade', () => {
 });
 
 describe('ProvidersTab — janela de contexto OpenAI', () => {
-  it('persists the selected ChatGPT plan context window and restores the model default', async () => {
+  it('defaults to 248k and persists the selected ChatGPT plan context window', async () => {
     await renderTab();
     const user = userEvent.setup();
     const dialog = await openConfig(user, 'OpenAI (ChatGPT)');
@@ -720,14 +720,7 @@ describe('ProvidersTab — janela de contexto OpenAI', () => {
       name: 'Janela de contexto do plano ChatGPT',
     });
 
-    expect(contextWindow.textContent).toContain('Usar padrão do modelo');
-
-    await chooseSelectOption(user, contextWindow, '248k tokens');
-    await waitFor(() =>
-      expect(mocks.saveSettings).toHaveBeenLastCalledWith(
-        expect.objectContaining({ openaiPlanContextWindow: 248_000 }),
-      ),
-    );
+    expect(contextWindow.textContent).toContain('248k tokens');
 
     await chooseSelectOption(user, contextWindow, '512k tokens');
     await waitFor(() =>
@@ -736,10 +729,10 @@ describe('ProvidersTab — janela de contexto OpenAI', () => {
       ),
     );
 
-    await chooseSelectOption(user, contextWindow, 'Usar padrão do modelo');
+    await chooseSelectOption(user, contextWindow, '248k tokens');
     await waitFor(() =>
       expect(mocks.saveSettings).toHaveBeenLastCalledWith(
-        expect.objectContaining({ openaiPlanContextWindow: null }),
+        expect.objectContaining({ openaiPlanContextWindow: 248_000 }),
       ),
     );
   });

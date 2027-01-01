@@ -968,6 +968,16 @@
     "context": "{{window}} 上下文",
     "includedInPlan": "包含在 ChatGPT 套餐中",
     "reasoningNote": "推理默认值适用于所选模型；不支持推理的模型会忽略此设置。",
+    "reasoningSummary": {
+      "label": "详细推理摘要",
+      "description": "在 OpenAI 响应中请求详细推理摘要。它们按输出 token 计费，并在后续步骤中重放；关闭则保持提供商默认值。",
+      "aria": "启用详细推理摘要"
+    },
+    "turnMaxSteps": {
+      "label": "每轮模型步数",
+      "description": "限制一轮对话的工具循环。0 表示不限制。子代理继承相同上限。",
+      "aria": "每轮模型步数"
+    },
     "slider": {
       "label": "滑动式强度选择器",
       "description": "以滑块形式显示推理强度，每个强度使用不同颜色。应用于应用中所有的思考选择器。",

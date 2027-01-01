@@ -968,6 +968,16 @@
     "context": "{{window}} de contexte",
     "includedInPlan": "Inclus dans le plan ChatGPT",
     "reasoningNote": "Le raisonnement par défaut s’applique au modèle choisi ; les modèles sans prise en charge ignorent ce paramètre.",
+    "reasoningSummary": {
+      "label": "Résumés de raisonnement détaillés",
+      "description": "Demande des résumés de raisonnement détaillés aux réponses OpenAI. Ils sont facturés comme jetons de sortie et rejoués aux étapes suivantes ; désactivé conserve la valeur par défaut du fournisseur.",
+      "aria": "Activer les résumés de raisonnement détaillés"
+    },
+    "turnMaxSteps": {
+      "label": "Étapes du modèle par tour",
+      "description": "Limite la boucle d’outils d’un tour. 0 désactive la limite. Les sous-agents héritent de la même limite.",
+      "aria": "Étapes du modèle par tour"
+    },
     "slider": {
       "label": "Sélecteur à curseur de niveau",
       "description": "Affiche la puissance de raisonnement sous forme de curseur avec une couleur différente par niveau. S’applique à tous les sélecteurs de réflexion de l’application.",

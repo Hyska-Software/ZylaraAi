@@ -413,6 +413,9 @@
       "title": "会话费用",
       "aria": "会话费用：{{cost}}",
       "ariaUnpriced": "会话费用：此模型无目录价格",
+      "apiEquivalentTitle": "会话 API 等价费用",
+      "ariaApiEquivalent": "API 等价费用：{{cost}}（不计费）",
+      "apiEquivalentNote": "此会话使用订阅运行：该数值为参考 API 等价价格，并非实际收费。",
       "breakdownAria": "费用明细",
       "rows": {
         "input": "输入",

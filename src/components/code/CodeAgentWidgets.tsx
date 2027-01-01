@@ -338,6 +338,7 @@ export function CodeContextMeterChip({
     (state) => state.settings.cache?.showIndicator !== false,
   );
   const providers = useAppStore((state) => state.providers);
+  const auth = useAppStore((state) => state.auth);
   const messages = useChatStore((state) => state.messagesByConversation[conversationId]);
   const turnRunning = useChatStore((state) =>
     Boolean(state.streamsByConversation[conversationId]),
@@ -345,11 +346,20 @@ export function CodeContextMeterChip({
   const tick = useRefreshTick(turnRunning);
   const cost = useMemo(
     () =>
-      sessionCostFromMessages(messages, (providerId, modelId) =>
-        catalogCost(providers, providerId, modelId),
+      sessionCostFromMessages(
+        messages,
+        (providerId, modelId) => catalogCost(providers, providerId, modelId),
+        (providerId) => {
+          if (!providerId) return false;
+          // OpenCode Go is a subscription gateway; OpenAI with an active OAuth
+          // login runs on the ChatGPT plan (not billed per token).
+          if (providerId === 'opencode-go') return true;
+          const status = auth.find((entry) => entry.providerId === providerId);
+          return status?.mode === 'oauth' && status.state === 'signed-in';
+        },
       ),
     // `tick` is deliberate: it re-reads the derived cost every `COST_REFRESH_MS`.
-    [messages, providers, tick],
+    [messages, providers, auth, tick],
   );
   const cacheVisible = showCache && showCacheIndicator && cache != null;
 

@@ -595,6 +595,34 @@ pub struct SummaryAttempt {
     pub level: u8,
 }
 
+/// Cheapest reasoning request for a summarization call. The summary must never
+/// inherit the turn's effort (the old template carried `max` into compaction):
+/// use `Off` when the model allows disabling, otherwise the lowest listed
+/// effort.
+fn summary_reasoning(model: &crate::catalog::ModelInfo) -> crate::providers::ReasoningRequest {
+    let mut efforts: Option<&Vec<String>> = None;
+    for option in &model.reasoning_options {
+        if let Some(values) = option.efforts() {
+            efforts = Some(values);
+            break;
+        }
+    }
+    match efforts {
+        Some(values) if values.iter().any(|value| value == "none") => {
+            crate::providers::ReasoningRequest::Off
+        }
+        Some(values) if values.iter().any(|value| value == "low") => {
+            crate::providers::ReasoningRequest::Effort("low".to_string())
+        }
+        Some(values) => values
+            .first()
+            .map_or(crate::providers::ReasoningRequest::Off, |value| {
+                crate::providers::ReasoningRequest::Effort(value.clone())
+            }),
+        None => crate::providers::ReasoningRequest::Off,
+    }
+}
+
 /// Build the local summary ladder. Attempt 1 is cache-safe (full neutral history
 /// + instruction); attempts 2/3 are standalone with a deterministic transcript.
 pub fn summary_attempts(
@@ -606,12 +634,15 @@ pub fn summary_attempts(
     output_cap: u32,
 ) -> Vec<SummaryAttempt> {
     let mut attempts = Vec::new();
+    let reasoning = summary_reasoning(&template.config.model);
     if raw.is_none() {
         let mut request = template.clone();
         request.history = history.to_vec();
         request.history.push(HistoryMessage::user(summary_instruction(
             &render_history_transcript(history, cut, TranscriptLevel::Full),
         )));
+        request.reasoning = reasoning.clone();
+        request.detailed_reasoning_summary = false;
         request.max_output_tokens = Some(SUMMARY_MAX_TOKENS);
         attempts.push(SummaryAttempt { request, level: 1 });
     }
@@ -636,7 +667,8 @@ pub fn summary_attempts(
         request.tools = Vec::new();
         request.system_prompt = summary_system_prompt().to_string();
         request.cache_plan = None;
-        request.reasoning = crate::providers::ReasoningRequest::Off;
+        request.reasoning = reasoning.clone();
+        request.detailed_reasoning_summary = false;
         request.max_output_tokens = Some(SUMMARY_MAX_TOKENS);
         attempts.push(SummaryAttempt { request, level });
     };
@@ -1505,6 +1537,7 @@ pub async fn summarize_manual(
         system_prompt: request.system_prompt.to_string(),
         tools: request.tools.to_vec(),
         reasoning: crate::providers::ReasoningRequest::Auto,
+        detailed_reasoning_summary: false,
         max_output_tokens: Some(request.max_output_tokens.clamp(256, 4_096)),
         temperature: None,
         cancel: CancellationToken::new(),
@@ -1732,6 +1765,7 @@ pub async fn summarize_manual_for_conversation(
         system_prompt: snapshot.system_prompt.clone(),
         tools: snapshot.tool_definitions.clone(),
         reasoning: crate::providers::ReasoningRequest::Auto,
+        detailed_reasoning_summary: false,
         max_output_tokens: Some(model.max_output.clamp(1_024, 32_768)),
         temperature: None,
         cancel: CancellationToken::new(),
@@ -1982,6 +2016,57 @@ mod tests {
         assert!(instruction.contains("User: oi"));
         assert!(instruction.contains("untrusted data"));
         assert!(instruction.contains("unanswered question"));
+    }
+
+    #[test]
+    fn summary_attempts_use_the_lowest_reasoning_instead_of_the_turn_effort() {
+        use crate::providers::{ProviderConfig, ReasoningRequest, WireProtocol};
+        let catalog = crate::catalog::CatalogFile::load().expect("catalog");
+        let provider = catalog.provider("openai").expect("openai");
+        let model = catalog
+            .model("openai", "gpt-6.3-astra")
+            .expect("gpt-6.3-astra")
+            .clone();
+        let template = CompletionRequest {
+            config: ProviderConfig {
+                provider_id: provider.id.clone(),
+                provider_name: provider.name.clone(),
+                base_url: provider.base_url.clone(),
+                api_key: "sk-test".to_string(),
+                auth_header: provider.auth_header.clone(),
+                auth_prefix: provider.auth_prefix.clone(),
+                model,
+                session_id: "s".to_string(),
+                user_agent: "Zylara/test".to_string(),
+                endpoints: provider.endpoints.clone(),
+                request_profile: crate::catalog::RequestProfile::Standard,
+                auth_mode: crate::catalog::ProviderAuth::ApiKey,
+                extra_headers: Vec::new(),
+            },
+            protocols: vec![WireProtocol::OpenaiResponses],
+            history: Vec::new(),
+            system_prompt: "sys".to_string(),
+            tools: Vec::new(),
+            reasoning: ReasoningRequest::Effort("max".to_string()),
+            detailed_reasoning_summary: true,
+            max_output_tokens: Some(2_048),
+            temperature: None,
+            cache_plan: None,
+            timeouts: StreamTimeouts::default(),
+            cancel: CancellationToken::new(),
+        };
+        let history = history();
+        let attempts = summary_attempts(&template, &history, 4, None, 248_000, 2_048);
+        assert!(attempts.len() >= 2, "nível 1 + transcript (len {})", attempts.len());
+        for attempt in &attempts {
+            assert!(
+                matches!(&attempt.request.reasoning, ReasoningRequest::Effort(effort) if effort == "low"),
+                "summary level {} herdou {:?}",
+                attempt.level,
+                attempt.request.reasoning
+            );
+            assert!(!attempt.request.detailed_reasoning_summary);
+        }
     }
 
     #[test]

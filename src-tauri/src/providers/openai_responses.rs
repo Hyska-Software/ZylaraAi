@@ -102,7 +102,7 @@ fn build_body(request: &CompletionRequest) -> Value {
             body["max_output_tokens"] = json!(max_output_tokens(request));
         }
         // ChatGPT-plan path (SIWC): stateless streaming, no output/temperature
-        // controls, system prompt only through `instructions`.
+        // controls. The system prompt rides in `input` as a developer message.
         RequestProfile::ChatgptPlan => {
             body["store"] = json!(false);
             if CHATGPT_PLAN_INCLUDE_REASONING {
@@ -110,10 +110,10 @@ fn build_body(request: &CompletionRequest) -> Value {
             }
         }
     }
-    let system = system_text(request);
-    if !system.is_empty() {
-        body["instructions"] = json!(system);
-    }
+    // GPT-6.2+ appends top-level `instructions` after `input`, beyond eligible
+    // cache breakpoints, and bills those tokens at the uncached input rate on
+    // every request. The stable system prompt goes inside `input` as a leading
+    // developer message instead, where implicit prompt caching covers it.
     if !request.tools.is_empty() {
         body["tools"] = json!(tools_value(request));
     }
@@ -130,16 +130,29 @@ fn build_body(request: &CompletionRequest) -> Value {
             }
         }
     }
-    reasoning::apply(
-        WireProtocol::OpenaiResponses,
-        &request.config.model,
-        &request.reasoning,
-        &mut body,
-    );
+    apply_responses_reasoning(request, &mut body);
     if matches!(profile, RequestProfile::ChatgptPlan) {
         apply_chatgpt_plan_whitelist(&mut body);
     }
     body
+}
+
+/// Applies the neutral reasoning request and honours the opt-in detailed
+/// summary. `reasoning.summary: "detailed"` is billed output and gets replayed
+/// on later steps; without the opt-in the field is dropped so the provider
+/// keeps its default summary behavior.
+fn apply_responses_reasoning(request: &CompletionRequest, body: &mut Value) {
+    reasoning::apply(
+        WireProtocol::OpenaiResponses,
+        &request.config.model,
+        &request.reasoning,
+        body,
+    );
+    if !request.detailed_reasoning_summary {
+        if let Some(reasoning) = body.get_mut("reasoning").and_then(Value::as_object_mut) {
+            reasoning.remove("summary");
+        }
+    }
 }
 
 /// Wire shape of the request tools (`{type, name, description, parameters}`).
@@ -171,10 +184,6 @@ pub(crate) fn compact_body(request: &CompletionRequest) -> Value {
         "model": request.config.model.id,
         "input": build_input(request),
     });
-    let system = system_text(request);
-    if !system.is_empty() {
-        body["instructions"] = json!(system);
-    }
     if !request.tools.is_empty() {
         body["tools"] = json!(tools_value(request));
     }
@@ -185,12 +194,7 @@ pub(crate) fn compact_body(request: &CompletionRequest) -> Value {
     {
         body["prompt_cache_key"] = json!(key);
     }
-    reasoning::apply(
-        WireProtocol::OpenaiResponses,
-        &request.config.model,
-        &request.reasoning,
-        &mut body,
-    );
+    apply_responses_reasoning(request, &mut body);
     body
 }
 
@@ -245,9 +249,21 @@ fn apply_chatgpt_plan_whitelist(body: &mut Value) {
 
 fn build_input(request: &CompletionRequest) -> Vec<Value> {
     let mut input: Vec<Value> = Vec::new();
+    // Stable developer instructions first: implicit caching anchors on the
+    // initial consecutive developer block. Top-level `instructions` is billed
+    // uncached on GPT-6.2+ (Astra/Sol), so it is not used.
+    let base = request.system_prompt.trim();
+    if !base.is_empty() {
+        input.push(developer_item(base));
+    }
     for message in &request.history {
         match message.role {
-            HistoryRole::System => {}
+            HistoryRole::System => {
+                let text = message.text.trim();
+                if !text.is_empty() {
+                    input.push(developer_item(text));
+                }
+            }
             HistoryRole::User => input.push(user_item(message)),
             HistoryRole::Assistant => append_assistant(message, &mut input),
             HistoryRole::Tool => {
@@ -274,10 +290,17 @@ fn build_input(request: &CompletionRequest) -> Vec<Value> {
             }
         }
     }
-    // The plan route rejects `{role: "system"}` input items outright; the system
-    // prompt goes through `instructions`. Defensive: never emit one.
+    // The plan route rejects `{role: "system"}` input items outright; developer
+    // messages are the supported carrier for system-level instructions.
     input.retain(|item| item.get("role").and_then(Value::as_str) != Some("system"));
     input
+}
+
+fn developer_item(text: &str) -> Value {
+    json!({
+        "role": "developer",
+        "content": [{"type": "input_text", "text": text}],
+    })
 }
 
 fn user_item(message: &HistoryMessage) -> Value {
@@ -1026,6 +1049,7 @@ mod tests {
             data_base64: "abc".to_string(),
         });
         request.history = vec![message];
+        request.system_prompt.clear();
         let input = build_input(&request);
         assert_eq!(input[0]["type"], json!("function_call_output"));
         assert_eq!(input[0]["output"][1]["type"], json!("input_image"));
@@ -1075,6 +1099,7 @@ mod tests {
                 }),
             }],
             reasoning,
+            detailed_reasoning_summary: false,
             max_output_tokens: Some(2_048),
             temperature: Some(0.3),
             cache_plan: None,
@@ -1103,16 +1128,29 @@ mod tests {
             body.get("include").is_none(),
             "include é só do perfil do plano"
         );
-        assert_eq!(
-            body["instructions"],
-            json!("You are Zylara.\n\nsystem from history")
+        assert!(
+            body.get("instructions").is_none(),
+            "system prompt vai como developer message no input"
         );
         assert_eq!(body["tools"][0]["type"], json!("function"));
         assert_eq!(body["tools"][0]["name"], json!("echo"));
         assert!(body.get("temperature").is_some(), "temperatura preservada");
 
-        // system message from the history never becomes an input item.
-        for item in body["input"].as_array().expect("input array") {
+        // The stable prompt opens the input as a developer message and the
+        // system message in history becomes a developer item too.
+        let input = body["input"].as_array().expect("input array");
+        assert_eq!(input[0]["role"], json!("developer"));
+        assert_eq!(
+            input[0]["content"],
+            json!([{"type": "input_text", "text": "You are Zylara."}])
+        );
+        assert_eq!(input[1]["role"], json!("developer"));
+        assert_eq!(
+            input[1]["content"],
+            json!([{"type": "input_text", "text": "system from history"}])
+        );
+        assert_eq!(input[2]["role"], json!("user"));
+        for item in input {
             assert_ne!(item["role"], json!("system"));
         }
     }
@@ -1133,10 +1171,11 @@ mod tests {
 
         assert_eq!(body["model"], json!("gpt-6.1-sol"));
         assert_eq!(body["input"], json!(build_input(&request)));
-        assert_eq!(
-            body["instructions"],
-            json!("You are Zylara.\n\nsystem from history")
+        assert!(
+            body.get("instructions").is_none(),
+            "compactação também leva o system prompt como developer message"
         );
+        assert_eq!(body["input"][0]["role"], json!("developer"));
         assert_eq!(body["tools"][0]["type"], json!("function"));
         assert_eq!(body["tools"][0]["name"], json!("echo"));
         assert_eq!(body["prompt_cache_key"], json!("k".repeat(64)));
@@ -1223,11 +1262,16 @@ mod tests {
             );
         }
 
-        // Preserved: instructions, client function tools, reasoning.
+        // System prompt goes inside `input` as a developer message (top-level
+        // `instructions` is billed uncached on GPT-6.2+).
+        assert!(body.get("instructions").is_none());
+        let input = body["input"].as_array().expect("input array");
+        assert_eq!(input[0]["role"], json!("developer"));
         assert_eq!(
-            body["instructions"],
-            json!("You are Zylara.\n\nsystem from history")
+            input[0]["content"],
+            json!([{"type": "input_text", "text": "You are Zylara."}])
         );
+        assert_eq!(input[1]["role"], json!("developer"));
         assert_eq!(body["tools"][0]["type"], json!("function"));
         assert_eq!(body["tools"][0]["name"], json!("echo"));
         assert_eq!(body["reasoning"]["effort"], json!("high"));
@@ -1239,14 +1283,32 @@ mod tests {
             assert!(body.get("include").is_none());
         }
 
-        // Never a `{role:"system"}` input item: system goes to `instructions`.
-        for item in body["input"].as_array().expect("input array") {
+        // Never a `{role:"system"}` input item.
+        for item in input {
             assert_ne!(
                 item["role"],
                 json!("system"),
                 "item de sistema no input: {item}"
             );
         }
+    }
+
+    #[test]
+    fn detailed_reasoning_summary_is_opt_in() {
+        let mut disabled = plan_request();
+        disabled.detailed_reasoning_summary = false;
+        let body = build_body(&disabled);
+        assert_eq!(body["reasoning"]["effort"], json!("high"));
+        assert!(
+            body["reasoning"].get("summary").is_none(),
+            "summary detalhado não é default: {body}"
+        );
+
+        let mut enabled = plan_request();
+        enabled.detailed_reasoning_summary = true;
+        let body = build_body(&enabled);
+        assert_eq!(body["reasoning"]["effort"], json!("high"));
+        assert_eq!(body["reasoning"]["summary"], json!("detailed"));
     }
 
     #[test]
@@ -1276,14 +1338,16 @@ mod tests {
         ];
         let body = build_body(&request);
         let items = body["input"].as_array().expect("input array");
+        assert_eq!(items[0]["role"], json!("developer"));
         assert_eq!(
             items.len(),
-            3,
-            "user + reasoning cifrado + mensagem: {body}"
+            4,
+            "developer + user + reasoning cifrado + mensagem: {body}"
         );
-        assert_eq!(items[1]["type"], json!("reasoning"));
-        assert_eq!(items[1]["encrypted_content"], json!("enc-1"));
-        assert_eq!(items[2]["type"], json!("message"));
+        assert_eq!(items[1]["role"], json!("user"));
+        assert_eq!(items[2]["type"], json!("reasoning"));
+        assert_eq!(items[2]["encrypted_content"], json!("enc-1"));
+        assert_eq!(items[3]["type"], json!("message"));
     }
 
     #[test]

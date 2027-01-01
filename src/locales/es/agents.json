@@ -413,6 +413,9 @@
       "title": "Costo de la sesión",
       "aria": "Costo de la sesión: {{cost}}",
       "ariaUnpriced": "Costo de la sesión: sin precio en el catálogo para este modelo",
+      "apiEquivalentTitle": "Equivalente API de la sesión",
+      "ariaApiEquivalent": "Costo equivalente de API: {{cost}} (no facturado)",
+      "apiEquivalentNote": "Esta sesión se ejecutó en una suscripción: el valor es el precio equivalente de API como referencia, no un cargo.",
       "breakdownAria": "Desglose del costo",
       "rows": {
         "input": "Entrada",

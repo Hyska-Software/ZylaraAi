@@ -968,6 +968,16 @@
     "context": "{{window}} context",
     "includedInPlan": "Included in the ChatGPT plan",
     "reasoningNote": "The reasoning default applies to the chosen model; models without support ignore this setting.",
+    "reasoningSummary": {
+      "label": "Detailed reasoning summaries",
+      "description": "Asks OpenAI responses for detailed reasoning summaries. They are billed as output tokens and replayed on later steps; off keeps the provider default.",
+      "aria": "Enable detailed reasoning summaries"
+    },
+    "turnMaxSteps": {
+      "label": "Model steps per turn",
+      "description": "Caps the tool loop of a turn. 0 disables the cap. Subagents inherit the same limit.",
+      "aria": "Model steps per turn"
+    },
     "slider": {
       "label": "Sliding level selector",
       "description": "Shows reasoning strength as a slider with a different color per level. Applies to every thinking selector in the app.",

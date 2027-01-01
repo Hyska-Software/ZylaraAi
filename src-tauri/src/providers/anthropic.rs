@@ -739,6 +739,7 @@ mod tests {
                 }),
             }],
             reasoning,
+            detailed_reasoning_summary: false,
             max_output_tokens: Some(64),
             temperature: Some(0.5),
             cache_plan: None,

@@ -229,14 +229,47 @@ describe('CodeContextMeterChip — medidor do header Code', () => {
 
     fireEvent.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
-    expect(within(dialog).getByText('Custo da sessão')).toBeTruthy();
+    // OpenCode Go is a subscription: the value is API-equivalent, not a charge.
+    expect(within(dialog).getByText('Session API-equivalente')).toBeTruthy();
     expect(within(dialog).getByText('Entrada')).toBeTruthy();
     expect(within(dialog).getByText('Saída')).toBeTruthy();
     expect(within(dialog).getByText('1.0K · $0.0001')).toBeTruthy();
     expect(within(dialog).getByText('1.0K · $0.0005')).toBeTruthy();
     expect(
+      within(dialog).getByText(
+        'Esta sessão rodou em assinatura: o valor é o preço equivalente de API para referência, não uma cobrança.',
+      ),
+    ).toBeTruthy();
+    expect(
       within(dialog).getByText('Preços oficiais de API do catálogo; assinaturas não são cobradas por token.'),
     ).toBeTruthy();
+  });
+
+  it('mostra "Custo da sessão" quando a rota é API key (cobrança por token)', async () => {
+    seedCode(makeContext());
+    useAppStore.setState({
+      auth: [
+        {
+          providerId: 'openai',
+          mode: 'api-key',
+          state: 'signed-in',
+          planUsage: false,
+          scopes: [],
+        },
+      ],
+    });
+    seedMessages([
+      assistantMessage(
+        { inputTokens: 1_000, outputTokens: 1_000 },
+        { providerId: 'openai', modelId: 'gpt-6.3-astra' },
+      ),
+    ]);
+    render(<CodeContextMeterChip conversationId={CONVERSATION_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Contexto usado: 44%' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
+    expect(within(dialog).getByText('Custo da sessão')).toBeTruthy();
+    expect(within(dialog).queryByText('Session API-equivalente')).toBeNull();
   });
 
   it('inclui os subagentes no custo do turno', async () => {

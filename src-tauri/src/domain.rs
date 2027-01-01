@@ -1564,6 +1564,13 @@ pub struct Settings {
     pub default_provider: String,
     pub default_model: String,
     pub reasoning_default: String,
+    /// OpenAI Responses `reasoning.summary` opt-in (`auto` | `detailed`).
+    /// `auto` (default) omits the field: the summary is billed output and is
+    /// replayed as input on later steps.
+    pub reasoning_summary: String,
+    /// Step cap applied to turns without an explicit internal budget
+    /// (0 disables the cap).
+    pub turn_max_steps: u32,
     pub system_prompt: String,
     pub web_search_enabled: bool,
     pub file_creation_enabled: bool,
@@ -1783,8 +1790,8 @@ pub struct Settings {
     /// inside the same 10-minute window never hits the providers twice.
     #[serde(default = "default_true")]
     pub catalog_auto_refresh: bool,
-    /// Local context window override for ChatGPT plan requests; `None` uses model metadata.
-    #[serde(default)]
+    /// Local context window for ChatGPT plan requests; `None`/unset normalizes
+    /// to the default (248k) so requests stay under the 272k price tier.
     pub openai_plan_context_window: Option<u32>,
     /// ZylaraAI models the user disabled in the picker. The provider list itself
     /// comes from `GET /v1/models` and the local models cache; this only filters
@@ -1838,7 +1845,11 @@ impl Default for Settings {
             locale: "en".into(),
             default_provider: "opencode-go".into(),
             default_model: "deepseek-v4.1-flash".into(),
-            reasoning_default: "max".into(),
+            // Provider default (omitted effort -> medium). The old `max` default
+            // forced the highest reasoning tier on every request.
+            reasoning_default: "auto".into(),
+            reasoning_summary: "auto".into(),
+            turn_max_steps: 40,
             system_prompt: String::new(),
             web_search_enabled: true,
             file_creation_enabled: true,
@@ -1925,7 +1936,9 @@ impl Default for Settings {
             diff_open_mode: "tab".into(),
             cache: CacheSettings::default(),
             catalog_auto_refresh: true,
-            openai_plan_context_window: None,
+            // Keep ChatGPT plan requests below the 272k long-context price tier
+            // (Codex defaults GPT-6.3 Astra to 272k; 85% compaction triggers at ~211k).
+            openai_plan_context_window: Some(248_000),
             zylara_ai_disabled_models: Vec::new(),
             provider_headers_timeout_secs: 120,
             provider_first_event_timeout_secs: 180,

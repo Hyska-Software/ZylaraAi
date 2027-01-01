@@ -1115,11 +1115,10 @@ export function ProvidersTab() {
             description={t('providers.chatgptContext.description')}
           >
             <Select
-              value={String(settings.openaiPlanContextWindow ?? 'default')}
+              value={String(settings.openaiPlanContextWindow ?? 248_000)}
               onValueChange={(value) => {
                 void saveSettings({
-                  openaiPlanContextWindow:
-                    value === '248000' ? 248_000 : value === '512000' ? 512_000 : null,
+                  openaiPlanContextWindow: value === '512000' ? 512_000 : 248_000,
                 });
               }}
             >
@@ -1127,7 +1126,6 @@ export function ProvidersTab() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="default">{t('providers.chatgptContext.default')}</SelectItem>
                 <SelectItem value="248000">{t('providers.chatgptContext.248k')}</SelectItem>
                 <SelectItem value="512000">{t('providers.chatgptContext.512k')}</SelectItem>
               </SelectContent>
