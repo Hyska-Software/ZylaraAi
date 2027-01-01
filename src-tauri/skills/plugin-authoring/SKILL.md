@@ -1,6 +1,6 @@
 ---
 name: plugin-authoring
-description: Author, modify, debug, validate, package and install any Zylara plugin (.zplugin) from Chat without a workspace or from any Code workspace. Self-contained workflow for declarative, sandboxed and trusted plugins; routes to the complete manifest, UI, GenUI, agent, trusted and packaging references.
+description: Use when authoring, changing, validating, packaging or installing any Zylara plugin (.zplugin) in Chat or Code; routes to the manifest, UI, GenUI, agent, trusted and packaging references.
 ---
 
 # Authoring Zylara plugins

@@ -1514,6 +1514,7 @@ fn code_prompt_snapshot(
     tool_prompts: &[code::prompt::ToolPrompt],
     mcp_prompt_section: &str,
     agent: Option<&crate::agents::Agent>,
+    skills: &[crate::tools::skills::Skill],
 ) -> FrozenPromptSnapshot {
     let prompt_ctx = ctx.prompt_context();
     let config_hash = cache::snapshot::code_config_hash(
@@ -1530,6 +1531,7 @@ fn code_prompt_snapshot(
         &options.plugin_fingerprint,
         settings.genui_enabled,
         &settings.system_prompt,
+        skills,
         tool_definitions,
     );
     let base_key = cache::snapshot::snapshot_key(
@@ -1587,6 +1589,13 @@ fn code_prompt_snapshot(
             tools::genui::GenUiSurface::Code
         },
     );
+    // Skills catalog (progressive disclosure): subagents have a reduced toolset
+    // without `list_skills`/`read_skill`, so the catalog is only advertised to
+    // top-level Code/Agents turns. It is part of the frozen snapshot (the hash
+    // includes the skills fingerprint).
+    if !ctx.subagent {
+        system_prompt.push_str(&prompt::code_skills_section(skills));
+    }
     // Agent persona on top of the coding profile: identity, instructions and
     // the optional memory guidance. It never grants permissions.
     if let Some(agent) = agent {
@@ -3251,28 +3260,35 @@ pub async fn run_turn(
             &code_tool_prompts_list,
             &mcp_prompt_section,
             agent.as_ref(),
+            &skills,
         )),
         _ => None,
     };
     let system_prompt = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => match code_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
-            None => code::prompt::build_system_prompt_with_settings(
-                &model,
-                &code_ctx.prompt_context(),
-                &code_tool_prompts_list,
-                std::env::consts::OS,
-                &session_date,
-                &settings.locale,
-                settings.genui_enabled,
-                if agent.is_some() {
-                    tools::genui::GenUiSurface::AgentBubble
-                } else {
-                    tools::genui::GenUiSurface::Code
-                },
-                &settings,
-                &options,
-            ),
+            None => {
+                let mut text = code::prompt::build_system_prompt_with_settings(
+                    &model,
+                    &code_ctx.prompt_context(),
+                    &code_tool_prompts_list,
+                    std::env::consts::OS,
+                    &session_date,
+                    &settings.locale,
+                    settings.genui_enabled,
+                    if agent.is_some() {
+                        tools::genui::GenUiSurface::AgentBubble
+                    } else {
+                        tools::genui::GenUiSurface::Code
+                    },
+                    &settings,
+                    &options,
+                );
+                if !code_ctx.subagent {
+                    text.push_str(&prompt::code_skills_section(&skills));
+                }
+                text
+            }
         },
         _ => match chat_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
@@ -14485,6 +14501,7 @@ mod agent_loop_tests {
         model: &ModelInfo,
         settings: &Settings,
         options: &TurnOptions,
+        skills: &[crate::tools::skills::Skill],
         tools: &[crate::providers::ToolDefinition],
     ) -> String {
         let prompt_ctx = ctx.prompt_context();
@@ -14502,6 +14519,7 @@ mod agent_loop_tests {
             &options.plugin_fingerprint,
             settings.genui_enabled,
             &settings.system_prompt,
+            skills,
             tools,
         );
         cache::snapshot::snapshot_key(
@@ -15345,6 +15363,12 @@ mod agent_loop_tests {
             .expect("provider");
         let tools =
             cache::snapshot::canonical_tools(&code_tool_definitions(&ctx, &settings, 0, false));
+        let skills = crate::tools::skills::catalog_enabled_with_roots(
+            key_deps.data_dir.as_deref().expect("data_dir dos testes"),
+            &settings.disabled_skills,
+            key_deps.skills_roots.as_deref().unwrap_or_default(),
+        )
+        .expect("catálogo de skills");
         let key = code_snapshot_key_for(
             &conversation,
             &ctx,
@@ -15352,6 +15376,7 @@ mod agent_loop_tests {
             &model,
             &settings,
             &code_payload(&conversation).options,
+            &skills,
             &tools,
         );
         let record = temp
@@ -15361,6 +15386,16 @@ mod agent_loop_tests {
             .expect("snapshot de código gravado");
         assert_eq!(record.profile, "code");
         assert_eq!(record.system_text, first.system_prompt);
+        // The Code prompt advertises the skills catalog (progressive disclosure).
+        assert!(
+            first.system_prompt.contains("# Skills"),
+            "code prompt sem a seção de skills"
+        );
+        assert!(
+            first.system_prompt.contains("`pdf` (bundled)"),
+            "catálogo do Code sem skills embutidas"
+        );
+        assert!(first.system_prompt.contains("`read_skill(name)`"));
         assert_eq!(
             record.stable_hash,
             cache::snapshot::stable_hash(&first.system_prompt)
@@ -15412,6 +15447,12 @@ mod agent_loop_tests {
             options.delegation_depth,
             options.subagent_write,
         ));
+        let skills = crate::tools::skills::catalog_enabled_with_roots(
+            key_deps.data_dir.as_deref().expect("data_dir dos testes"),
+            &settings.disabled_skills,
+            key_deps.skills_roots.as_deref().unwrap_or_default(),
+        )
+        .expect("catálogo de skills");
         let key = code_snapshot_key_for(
             &conversation,
             &ctx,
@@ -15419,6 +15460,7 @@ mod agent_loop_tests {
             &model,
             &settings,
             &options,
+            &skills,
             &tools,
         );
         let mut record = temp

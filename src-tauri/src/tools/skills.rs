@@ -785,15 +785,36 @@ fn collect_files(dir: &Path, out: &mut Vec<String>, depth: usize) -> anyhow::Res
             t_args("tools.skills.inspectEntryFailed", &[("path", &path)])
         })?;
         if file_type.is_dir() {
+            if is_ignored_skill_entry(&path, true) {
+                continue;
+            }
             collect_files(&path, out, depth + 1)?;
         } else if file_type.is_file() {
             if path.file_name().and_then(|name| name.to_str()) == Some(SKILL_FILE) {
+                continue;
+            }
+            if is_ignored_skill_entry(&path, false) {
                 continue;
             }
             out.push(path.to_string_lossy().into_owned());
         }
     }
     Ok(())
+}
+
+/// Bytecode/editor/VCS junk that can appear next to skill helpers after a
+/// manual run (for example `python -m py_compile`). It is never listed to the
+/// model.
+fn is_ignored_skill_entry(path: &Path, is_dir: bool) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    if is_dir {
+        matches!(name, "__pycache__" | ".git" | "node_modules")
+    } else {
+        name.ends_with(".pyc") || name.ends_with(".pyo") || name == ".DS_Store"
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -992,9 +1013,9 @@ pub fn list_definition() -> ToolDefinition {
     ToolDefinition {
         name: "list_skills".to_string(),
         description: "List the installed skills (local instruction packages that teach how to \
-                      produce specific file formats). Returns a JSON array of \
-                      {name, description, source}. Always available; does not count towards the \
-                      data-tool budget."
+                      produce specific file formats or follow a workflow). Returns a JSON array \
+                      of {name, description, source}. Always available; does not count towards \
+                      the data-tool budget."
             .to_string(),
         parameters: json!({
             "type": "object",
@@ -1008,9 +1029,10 @@ pub fn read_definition() -> ToolDefinition {
     ToolDefinition {
         name: "read_skill".to_string(),
         description: "Read a skill: returns its full instructions plus the absolute paths of its \
-                      helper files (baseDir/files). Call this before generating PDF/DOCX/XLSX/PPTX \
-                      or running helper scripts. Always available; does not count towards the \
-                      data-tool budget."
+                      helper files (baseDir/files). Call this before generating PDF/DOCX/XLSX/PPTX, \
+                      starting a workflow (planning, review, security, data, writing) or running \
+                      helper scripts. Always available; does not count towards the data-tool \
+                      budget."
             .to_string(),
         parameters: json!({
             "type": "object",
@@ -1498,6 +1520,113 @@ mod tests {
                 .unwrap_or_else(|| panic!("skill embutida `{name}` não carregou"));
             assert_eq!(skill.source, SkillSource::Bundled);
         }
+    }
+
+    /// Every bundled skill must obey the contract documented in
+    /// `src-tauri/skills/README.md`: folder == name, valid slug, one-line
+    /// trigger-first description (≤200 chars so the prompt catalog never clips
+    /// it), bounded body and helper files (UTF-8 text, stdlib-only scripts).
+    #[test]
+    fn bundled_skills_parse_and_follow_the_contract() {
+        const BUNDLED_CATALOG_BUDGET_CHARS: usize = 10_000;
+        const MAX_SKILL_FILE_BYTES: u64 = 200 * 1024;
+        const PROMPT_DESCRIPTION_CHARS: usize = 200;
+
+        let temp = TempDir::new();
+        let skills = catalog_with_roots(&temp.path, &[]).expect("catálogo");
+        let bundled: Vec<&Skill> = skills
+            .iter()
+            .filter(|skill| skill.source == SkillSource::Bundled)
+            .collect();
+        // The document skills other tests/runtime flows rely on stay bundled.
+        for required in ["pdf", "office-docx", "office-xlsx", "office-pptx", "imagens"] {
+            assert!(
+                bundled.iter().any(|skill| skill.name == required),
+                "skill embutida obrigatória ausente: {required}"
+            );
+        }
+
+        let mut catalog_chars = 0usize;
+        for skill in &bundled {
+            assert!(
+                is_valid_skill_name(&skill.name),
+                "nome inválido: {}",
+                skill.name
+            );
+            assert_eq!(
+                skill.dir.file_name().and_then(|name| name.to_str()),
+                Some(skill.name.as_str()),
+                "nome do frontmatter difere da pasta: {}",
+                skill.dir.display()
+            );
+            assert!(!skill.description.trim().is_empty());
+            assert!(
+                !skill.description.contains('\n') && !skill.description.contains('\r'),
+                "descrição deve ser uma linha: {}",
+                skill.name
+            );
+            assert!(
+                skill.description.chars().count() <= PROMPT_DESCRIPTION_CHARS,
+                "descrição de `{}` tem {} chars (limite do catálogo: {PROMPT_DESCRIPTION_CHARS})",
+                skill.name,
+                skill.description.chars().count()
+            );
+            assert!(
+                skill.body.len() <= MAX_BODY_BYTES,
+                "corpo grande demais: {}",
+                skill.name
+            );
+            // Catalog line: `- \`name\` (bundled): description\n`.
+            catalog_chars += skill.name.chars().count() + skill.description.chars().count() + 24;
+
+            let files = skill.files().expect("arquivos da skill");
+            assert!(files.len() <= MAX_SKILL_FILES, "arquivos demais: {}", skill.name);
+            for file in files {
+                let path = std::path::Path::new(&file);
+                let metadata = std::fs::metadata(path).expect("metadados do arquivo");
+                assert!(metadata.is_file(), "não é arquivo: {file}");
+                assert!(
+                    metadata.len() <= MAX_SKILL_FILE_BYTES,
+                    "arquivo grande demais ({}) em `{}`: {}",
+                    metadata.len(),
+                    skill.name,
+                    path.display()
+                );
+                let text = std::fs::read_to_string(path)
+                    .unwrap_or_else(|_| panic!("arquivo da skill não é UTF-8: {file}"));
+                if path.extension().and_then(|ext| ext.to_str()) == Some("py") {
+                    assert!(
+                        !text.contains("pip install"),
+                        "script não pode depender de pip: {}",
+                        path.display()
+                    );
+                }
+            }
+        }
+        assert!(
+            bundled.len() >= 46,
+            "catálogo embutido incompleto: {} skills",
+            bundled.len()
+        );
+        assert!(
+            catalog_chars <= BUNDLED_CATALOG_BUDGET_CHARS,
+            "catálogo embutido estourou o orçamento do prompt ({catalog_chars} > {BUNDLED_CATALOG_BUDGET_CHARS} chars)"
+        );
+    }
+
+    #[test]
+    fn code_skills_section_lists_the_catalog_and_hides_when_empty() {
+        let temp = TempDir::new();
+        let skills = catalog_with_roots(&temp.path, &[]).expect("catálogo");
+        let section = crate::harness::prompt::code_skills_section(&skills);
+        assert!(section.contains("# Skills\n"));
+        assert!(section.contains("## Installed skills"));
+        assert!(section.contains("`pdf` (bundled)"));
+        assert!(section.contains("`read_skill(name)`"));
+        assert!(section.contains("Subagents"));
+        let empty = crate::harness::prompt::code_skills_section(&[]);
+        assert!(empty.contains("No skills installed at the moment."));
+        assert!(!empty.contains("## Installed skills"));
     }
 
     #[test]

@@ -1667,6 +1667,44 @@ pub async fn summarize_manual_for_conversation(
         options.subagent_write,
     );
     tool_prompts.retain(|prompt| crate::tools::tool_allowed(&options, prompt.name));
+    // The Code prompt snapshot advertises the skills catalog and its cache key
+    // includes the skills fingerprint; rebuild the same list the normal turn
+    // uses so the frozen prompt matches (and is reused byte-for-byte).
+    let skills_data_dir = match deps.data_dir.clone() {
+        Some(dir) => dir,
+        None => match deps.app.as_ref() {
+            Some(app) => crate::config::data_dir(app)?,
+            None => std::path::PathBuf::new(),
+        },
+    };
+    let mut skills_roots = deps
+        .skills_roots
+        .clone()
+        .unwrap_or_else(crate::tools::skills::standard_external_roots);
+    if let Some(manager) = crate::plugins::global_manager() {
+        if !skills_data_dir.as_os_str().is_empty()
+            && manager.data_dir() == skills_data_dir.as_path()
+        {
+            skills_roots.extend(manager.skill_roots());
+        }
+    }
+    let skills = if skills_data_dir.as_os_str().is_empty() {
+        Vec::new()
+    } else {
+        crate::tools::skills::catalog_enabled_with_roots(
+            &skills_data_dir,
+            &settings.disabled_skills,
+            &skills_roots,
+        )
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|skill| {
+            agent
+                .as_ref()
+                .map_or(true, |agent| agent.capabilities.allows_skill(&skill.name))
+        })
+        .collect()
+    };
     let snapshot = code_prompt_snapshot(
         &deps.db,
         conversation,
@@ -1679,6 +1717,7 @@ pub async fn summarize_manual_for_conversation(
         &tool_prompts,
         &mcp_prompt_section,
         agent.as_ref(),
+        &skills,
     );
 
     let messages = deps.db.list_messages(&conversation.id)?;

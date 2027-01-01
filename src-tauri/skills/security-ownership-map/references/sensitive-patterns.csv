@@ -1,0 +1,12 @@
+# Sensitive path patterns for ownership_map.py
+# pattern,tag,weight (one per line; lines starting with # are ignored)
+**/auth/**,auth,1.0
+**/crypto/**,crypto,1.0
+**/security/**,security,1.0
+**/oauth/**,oauth,1.0
+**/jwt/**,auth,1.0
+**/*.pem,secrets,1.0
+**/*.key,secrets,1.0
+**/*secret*,secrets,0.8
+**/*token*,tokens,0.8
+**/*password*,auth,0.8

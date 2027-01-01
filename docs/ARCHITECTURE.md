@@ -449,20 +449,25 @@ written to `artifacts/<id>/` by the same writer as `create_file`
 (`tools::artifacts`) and become artifacts even when the script ends with an error.
 
 Skills are directories with `SKILL.md` (`name`/`description` frontmatter +
-instructions), optionally with `scripts/`. The backend materializes the embedded
-skills (`src-tauri/skills/**`, via `include_dir!`) into
-`<app-data>/skills-bundled/` and scans `<app-data>/skills/` (the user wins by
-name). Besides the Zylara folder, the catalog reads **in read-only mode** the
-standard repositories used by other agents: `~/.agents/skills` (Agent
-Skills), `~/.codex/skills`/`CODEX_HOME`, `~/.claude/skills`/`CLAUDE_CONFIG_DIR`
-and `~/.config/opencode/skills`/XDG (precedence: Zylara > agents > codex >
-claude > opencode > embedded). The catalog enters the system prompt and
-`read_skill` returns `instructions` + `baseDir` + file list,
-allowing the agent to run the skill's stdlib helper via `run_code`. Disabled
-skills (`Settings.disabled_skills`) are filtered from the prompt, from
-`list_skills` and from `read_skill`; management (enable/disable; delete only
-Zylara's) is in the sidebar and in Settings → Tools. Full design,
-limits and security: **`docs/FILES.md`**.
+instructions), optionally with `references/`, `scripts/` and `assets/`. The
+backend materializes the embedded skills (`src-tauri/skills/**`, via
+`include_dir!`) into `<app-data>/skills-bundled/` and scans
+`<app-data>/skills/` (the user wins by name). Besides the Zylara folder, the
+catalog reads **in read-only mode** the standard repositories used by other
+agents: `~/.agents/skills` (Agent Skills), `~/.codex/skills`/`CODEX_HOME`,
+`~/.claude/skills`/`CLAUDE_CONFIG_DIR` and
+`~/.config/opencode/skills`/XDG (precedence: Zylara > agents > codex > claude >
+opencode > embedded). The catalog enters the system prompt in Chat
+(`harness/prompt.rs::skills_section`) and in Code/Agents
+(`harness/prompt.rs::code_skills_section`, appended to the Code prompt snapshot
+and its fallback for non-subagent turns; the code config hash includes the
+skills fingerprint so catalog changes rebuild the snapshot once). `read_skill`
+returns `instructions` + `baseDir` + file list, allowing the agent to run the
+skill's stdlib helper via `run_code` (or `run_command`). Disabled skills
+(`Settings.disabled_skills`) are filtered from the prompt, from `list_skills`
+and from `read_skill`; management (enable/disable; delete only Zylara's) is in
+the sidebar and in Settings → Tools. Full design, catalog packs, limits and
+security: **`docs/FILES.md`**.
 
 ### 8.3 Code harness (`code` profile)
 

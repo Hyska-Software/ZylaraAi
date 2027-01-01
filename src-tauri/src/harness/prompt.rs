@@ -24,7 +24,7 @@ use crate::tools::skills::Skill;
 /// Part of the persisted `prompt_snapshots` identity (`snapshot_key`, F2a):
 /// bump it whenever the prompt text/sections change so a session never reuses a
 /// snapshot built by an older prompt.
-pub const PROMPT_VERSION: u32 = 13;
+pub const PROMPT_VERSION: u32 = 14;
 
 /// Session date (`YYYY-MM-DD`) frozen from the conversation creation time.
 ///
@@ -460,9 +460,10 @@ fn skills_section(skills: &[Skill], options: &TurnOptions) -> String {
     let mut section = String::from(
         "# Skills\n\
          Skills are local packages of instructions (Markdown) that teach *how* to produce specific \
-         formats. Browse the catalog with `list_skills` and read a skill with `read_skill(name)` \
-         before generating PDF/DOCX/XLSX/PPTX; `read_skill` returns the full instructions, the \
-         `baseDir`, and the `files` (absolute paths to the skill's files).\n\
+         formats or follow a workflow. Browse the catalog with `list_skills` and read a skill with \
+         `read_skill(name)` before generating PDF/DOCX/XLSX/PPTX or following a workflow skill \
+         (planning, review, security, data, writing); `read_skill` returns the full instructions, \
+         the `baseDir`, and the `files` (absolute paths to the skill's files).\n\
          - `list_skills` and `read_skill` are **always available** and do not count toward the \
          6-call data-tool budget.\n",
     );
@@ -495,6 +496,16 @@ fn skills_section(skills: &[Skill], options: &TurnOptions) -> String {
         return section;
     }
     section.push_str("\n## Installed skills\n");
+    section.push_str(&skills_catalog_lines(skills));
+    section.push('\n');
+    section
+}
+
+/// Catalog lines shared by the Chat and Code/Agents skills sections:
+/// `- \`name\` (source[ · read-only]): description` (description clipped to
+/// `SKILL_CATALOG_DESCRIPTION_CHARS`; the full description comes from `read_skill`).
+pub(crate) fn skills_catalog_lines(skills: &[Skill]) -> String {
+    let mut out = String::new();
     for skill in skills {
         // External repositories are read-only; the marker tells the model not to
         // try to edit/delete them (the app never writes outside `<app-data>`).
@@ -505,14 +516,41 @@ fn skills_section(skills: &[Skill], options: &TurnOptions) -> String {
         };
         // Real repositories ship descriptions far longer than the model needs to
         // choose a skill; the full instructions/description come from `read_skill`.
-        section.push_str(&format!(
+        out.push_str(&format!(
             "- `{}` ({}{}): {}\n",
             skill.name,
-            &skill.source_label(),
+            skill.source_label(),
             read_only,
             catalog_description(&skill.description)
         ));
     }
+    out
+}
+
+/// Skills section for the Code/Agents profile (stable prompt prefix).
+///
+/// Mirrors the Chat catalog lines with Code-specific guidance: helper scripts
+/// run with the workspace tools, subagents do not receive `read_skill`, and
+/// external repositories are read-only.
+pub(crate) fn code_skills_section(skills: &[Skill]) -> String {
+    let mut section = String::from(
+        "# Skills\n\
+         Skills are local packages of instructions (Markdown) that teach *how* to produce specific \
+         formats or follow a workflow. Browse the catalog with `list_skills` and read a skill with \
+         `read_skill(name)`; `read_skill` returns the full instructions, the `baseDir` and the \
+         `files` (absolute paths to the skill's files). Run a skill's helper scripts with \
+         `run_command` (when shell is available) from that `baseDir`.\n\
+         - Subagents have a reduced toolset and do not receive `read_skill`: copy any instructions \
+         they need into the `task` prompt.\n\
+         - Skills from external repositories (`agents`, `codex`, `claude`, `opencode`) are \
+         **read-only**: use them normally, but do not edit or delete them.\n",
+    );
+    if skills.is_empty() {
+        section.push_str("\nNo skills installed at the moment.\n\n");
+        return section;
+    }
+    section.push_str("\n## Installed skills\n");
+    section.push_str(&skills_catalog_lines(skills));
     section.push('\n');
     section
 }

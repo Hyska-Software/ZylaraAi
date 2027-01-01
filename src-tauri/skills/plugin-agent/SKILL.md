@@ -1,6 +1,6 @@
 ---
 name: plugin-agent
-description: Complete Zylara plugin agent reference: tool contributions and handlers, backend JS lifecycle, mediated RPC methods, prompt sections, packaged skills, providers, events, storage/network/secrets and quotas.
+description: Use when authoring or debugging a Zylara plugin's agent surface: tool handlers, backend JS, mediated RPC, prompt sections, packaged skills, providers, storage, network, secrets and quotas.
 ---
 
 # Plugin agent surface

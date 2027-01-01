@@ -12,19 +12,20 @@ skill only when a task matches.
 
 ## Bundled skills
 
-| Skill | Teaches |
-| --- | --- |
-| `office-docx` | Word documents: headings, paragraphs, tables, styles |
-| `office-xlsx` | Excel workbooks: sheets, formulas, number formats |
-| `office-pptx` | PowerPoint decks: slides, titles, bullets, notes |
-| `pdf` | PDF files with text and basic layout |
-| `imagens` | Raster and SVG images, sizes and formats |
+| Pack | Skills | Teaches |
+| --- | --- | --- |
+| Documents | `office-docx`, `office-xlsx`, `office-pptx`, `pdf`, `imagens` | Word documents, Excel workbooks, PowerPoint decks, PDFs and raster/SVG images |
+| Authoring | `skill-creator`, `skill-installer` | Creating, testing and installing skills (SKILL.md + references/scripts) |
+| Engineering | `brainstorming`, `implementation-plan`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `code-review`, `receiving-code-review`, `delegate-work`, `ship-changes`, `fix-ci`, `address-pr-comments` | Design before coding, plan mode, tests first, root-cause debugging, verification, review, delegation, commits/PRs, CI failures and review comments |
+| Security | `security-review`, `threat-model`, `fix-security-finding`, `dependency-alert-triage`, `security-ownership-map` | Security review checklist, STRIDE threat models, fixing findings, dependency alerts and git ownership/bus-factor maps |
+| Web & design | `frontend-design`, `frontend-app-builder`, `web-artifacts`, `webapp-testing`, `mcp-builder`, `data-visualization` | Visual direction, frontend apps, single-file HTML artifacts, Playwright testing, MCP servers and honest charts |
+| Data | `data-analysis`, `business-analysis`, `jupyter-notebook` | Profiling/cleaning datasets, metric diagnostics and KPIs, notebooks |
+| Writing | `doc-coauthoring`, `internal-comms` | Co-authoring docs/specs; status updates, incident reports, FAQs and announcements |
+| Zylara-native | `genui-blocks`, `research`, `agent-automation`, `connectors`, `browser-automation` | Validated `ui` blocks, web research with citations, memory/routines/tasks, Composio + MCP connectors, browser/desktop control |
+| Plugins | `plugin-authoring`, `plugin-manifest`, `plugin-ui`, `plugin-genui`, `plugin-agent`, `plugin-trusted`, `plugin-package` | The in-app plugin creator — see [Plugins](/docs/plugins) |
 
-Plugin-authoring skills (`plugin-authoring`, `plugin-manifest`, `plugin-ui`, `plugin-genui`,
-`plugin-agent`, `plugin-trusted`, `plugin-package`) are also bundled and drive the in-app
-plugin creator — see [Plugins](/docs/plugins).
-
-Bundled skills cannot be deleted, only disabled.
+Bundled skills cannot be deleted, only disabled. Every bundled skill is listed in
+the prompt for Chat, Code and Agents (subagents do not load skills).
 
 ## Your own skills
 
@@ -101,10 +102,14 @@ file.
 
 ## Writing a good skill
 
-1. State the goal in one sentence and the output format precisely.
-2. List the required fields of the spec the agent must build.
-3. Provide a helper that validates its input and exits non-zero with a clear message.
-4. Keep the body short; long reference tables belong in a separate file the agent can read.
-5. Test it by asking for the format with the skill enabled and no other instructions.
+1. Write the `description` as a trigger ("Use when …") with concrete symptoms and keywords, ≤ 200
+   characters — it is clipped to 200 in the prompt catalog.
+2. Keep one job per skill; state the goal and the output format precisely.
+3. Prefer steps and examples over theory; name the exact tools and arguments.
+4. Move long tables and checklists to `references/` and say when to read them; use standard-library
+   scripts for deterministic helpers.
+5. Test it: `list_skills`/`read_skill` must show the skill, and the test prompts should trigger it
+   (including a near-miss that should not). In Agents, `skill_save` writes instruction-only user
+   skills; scripts/references are copied into the skills folder.
 
 Next: [Customization](/docs/customization).

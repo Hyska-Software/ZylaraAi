@@ -1,6 +1,6 @@
 ---
 name: plugin-trusted
-description: Complete Zylara trusted plugin reference: opt-in/consent, trusted loader, shared React, host API registration, component overrides and wrappers, shell replacement, trusted GenUI, global CSS, host stores and cleanup.
+description: Use when building a Zylara trusted plugin: opt-in and consent, trusted loader, shared React, host API registration, overrides, wrappers, shell replacement, trusted GenUI, CSS and cleanup.
 ---
 
 # Trusted plugins

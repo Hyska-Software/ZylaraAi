@@ -139,18 +139,7 @@ pub fn config_hash(
     let mut disabled = settings.disabled_skills.clone();
     disabled.sort();
     disabled.dedup();
-    let mut skills: Vec<&Skill> = skills.iter().collect();
-    skills.sort_by(|left, right| left.name.cmp(&right.name));
-    let skills: Vec<Value> = skills
-        .iter()
-        .map(|skill| {
-            json!({
-                "name": skill.name,
-                "source": skill.source_label(),
-                "description": skill.description,
-            })
-        })
-        .collect();
+    let skills = skills_fingerprint(skills);
     let canonical = json!({
         "version": 1,
         "model": { "id": model.id, "name": model.name },
@@ -180,12 +169,30 @@ pub fn config_hash(
     stable_hash(&canonical.to_string())
 }
 
+/// Canonical skills fingerprint for the prompt config hashes: the prompt only
+/// carries name/source/description (sorted by name), never the body or paths.
+fn skills_fingerprint(skills: &[Skill]) -> Vec<Value> {
+    let mut skills: Vec<&Skill> = skills.iter().collect();
+    skills.sort_by(|left, right| left.name.cmp(&right.name));
+    skills
+        .iter()
+        .map(|skill| {
+            json!({
+                "name": skill.name,
+                "source": skill.source_label(),
+                "description": skill.description,
+            })
+        })
+        .collect()
+}
+
 /// Hash of every **stable** Code prompt input that can change the frozen text.
 ///
 /// Includes the model/environment, workspace name/path, repository instruction
 /// content (`AGENTS.md`/`CLAUDE.md`/`.zylara/instructions.md`),
 /// detected project (kind/name/checks), platform, shell/delegation gates, the
-/// global Settings instructions and the canonical tool catalog. The volatile
+/// global Settings instructions, the skills catalog (name/source/description —
+/// the prompt advertises it) and the canonical tool catalog. The volatile
 /// session state (git, tree, todos, plan,
 /// permission mode) is intentionally **absent**: it goes to `surface_items`,
 /// never to the frozen system prompt (F3a).
@@ -204,6 +211,7 @@ pub fn code_config_hash(
     plugin_fingerprint: &str,
     genui_enabled: bool,
     system_prompt: &str,
+    skills: &[Skill],
     tools: &[ToolDefinition],
 ) -> String {
     let project = project.map(|project| {
@@ -223,7 +231,7 @@ pub fn code_config_hash(
         })
     });
     let canonical = json!({
-        "version": 1,
+        "version": 2,
         "kind": "code-prompt-config",
         "model": { "id": model.id },
         "workspace": { "name": workspace_name, "path": workspace_path },
@@ -237,6 +245,7 @@ pub fn code_config_hash(
         "pluginFingerprint": plugin_fingerprint,
         "genuiEnabled": genui_enabled,
         "systemPrompt": system_prompt,
+        "skills": skills_fingerprint(skills),
         "toolsHash": tools_hash(tools),
     });
     stable_hash(&canonical.to_string())
@@ -487,6 +496,7 @@ mod tests {
             "",
             false,
             "",
+            &skills,
             &tools,
         );
         assert_ne!(
@@ -505,6 +515,7 @@ mod tests {
                 "",
                 false,
                 "Global user rules",
+                &skills,
                 &tools,
             )
         );
@@ -538,6 +549,7 @@ mod tests {
 
     #[test]
     fn code_config_hash_covers_the_stable_prompt_inputs() {
+        let skills = skills();
         let tools = vec![tool("read_file"), tool("edit_file")];
         let project = crate::domain::ProjectInfo {
             kind: "node".to_string(),
@@ -563,6 +575,7 @@ mod tests {
             "",
             true,
             "",
+            &skills,
             &tools,
         );
         // Estável com os mesmos inputs.
@@ -582,13 +595,14 @@ mod tests {
                 "",
                 true,
                 "",
+                &skills,
                 &tools,
             )
         );
         assert_eq!(base.len(), 64);
 
-        // AGENTS.md/CLAUDE.md, projeto, workspace, platform, shell, delegation, override
-        // e catálogo de tools mudam a identidade do snapshot.
+        // AGENTS.md/CLAUDE.md, projeto, workspace, platform, shell, delegation, override,
+        // catálogo de skills e catálogo de tools mudam a identidade do snapshot.
         assert_ne!(
             base,
             code_config_hash(
@@ -605,6 +619,7 @@ mod tests {
                 "",
                 true,
                 "",
+                &skills,
                 &tools
             )
         );
@@ -630,6 +645,7 @@ mod tests {
                 "",
                 true,
                 "",
+                &skills,
                 &tools
             )
         );
@@ -649,6 +665,7 @@ mod tests {
                 "",
                 true,
                 "",
+                &skills,
                 &tools
             )
         );
@@ -668,6 +685,7 @@ mod tests {
                 "",
                 true,
                 "",
+                &skills,
                 &[tool("read_file")]
             )
         );
@@ -688,6 +706,7 @@ mod tests {
                 "",
                 true,
                 "",
+                &skills,
                 &tools
             )
         );
@@ -708,6 +727,31 @@ mod tests {
                 "",
                 false,
                 "",
+                &skills,
+                &tools
+            )
+        );
+        // The skills catalog is advertised in the Code prompt, so changing it
+        // (install/disable/edit) rebuilds the frozen snapshot.
+        let mut changed_skills = skills.clone();
+        changed_skills[0].description = "outra".to_string();
+        assert_ne!(
+            base,
+            code_config_hash(
+                &model(),
+                Some("demo"),
+                Some("C:/dev/zylara"),
+                Some("# Regras do projeto"),
+                Some(&project),
+                "Windows",
+                true,
+                0,
+                None,
+                "pt-BR",
+                "",
+                true,
+                "",
+                &changed_skills,
                 &tools
             )
         );

@@ -1,6 +1,6 @@
 ---
 name: plugin-manifest
-description: Complete Zylara plugin manifest reference: v1/v2 fields, contribution types, permissions, ids, limits, validation rules, action kinds and the exact contract tables. Read before writing or changing manifest.json.
+description: Use before writing or changing a Zylara plugin manifest.json: v1/v2 fields, contribution types, permissions, ids, limits, validation rules, action kinds and contract tables.
 ---
 
 # Plugin manifest

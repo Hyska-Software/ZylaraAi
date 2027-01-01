@@ -1,6 +1,6 @@
 ---
 name: plugin-ui
-description: Complete Zylara plugin UI reference: declarative and sandbox contributions, slots, pages, nav, panels, settings tabs, commands, themes, variants, presets, CSS/i18n and the exact sandbox SDK. Read before writing UI files or UI contributions.
+description: Use when writing Zylara plugin UI: declarative and sandbox contributions, slots, pages, nav, panels, settings tabs, commands, themes, variants, presets, CSS/i18n and the sandbox SDK.
 ---
 
 # Plugin UI

@@ -1,6 +1,6 @@
 ---
 name: plugin-package
-description: Complete Zylara plugin packaging reference: plugin_studio actions and arguments, file layout, Ed25519 signature, .zplugin format, validation, install/activation, validate_plugin/install_plugin and troubleshooting.
+description: Use for Zylara plugin packaging: plugin_studio actions and arguments, file layout, Ed25519 signature, .zplugin format, validation, install/activation and troubleshooting.
 ---
 
 # Plugin packaging
